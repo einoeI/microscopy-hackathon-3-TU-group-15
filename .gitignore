@@ -49,3 +49,18 @@ lightning_logs/
 Thumbs.db
 Zone.Identifier
 *:Zone.Identifier
+
+# Local agent instructions and settings
+AGENTS*.md
+CLAUDE*.md
+GEMINI*.md
+.agents/
+.codex/
+.claude/
+.cursor/
+.github/copilot-instructions.md
+*.env
+*.env.*
+
+# Local Session Orchestrator data
+.orchestrator/
