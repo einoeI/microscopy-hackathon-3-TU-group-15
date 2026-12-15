@@ -1,0 +1,33 @@
+# Trust the Fill · Forschungsstand und Einstieg
+
+**TU Gruppe 15 · Challenge 1.27 · Stand 15. Dezember 2026**
+
+Wie gut lässt sich ein fehlender Messwert aus seiner Umgebung vorhersagen? Die wichtigste Unterscheidung ist, ob auf beiden Seiten der Lücke Messwerte liegen. Eine übersprungene Zeile lässt sich häufig interpolieren. Nach einem Scanabbruch muss man vorhersagen, wie lange beobachtete Strukturen weiterlaufen. Auch ein sehr plausibles Bild kann dabei neue Defekte verbergen.
+
+**Unsere Empfehlung für den ersten Vergleich** ist eine richtungsabhängige Interpolation mit empirisch geschätzter Unsicherheit. Für PFM und KPFM einen lokalen Gaußprozess ergänzen, für STEM einen periodischen Ansatz. Die Scanfortsetzung jeweils separat gegen eine einfache konstante Vorhersage prüfen. Diese Auswahl ist ein Vorschlag für die Experimente. Einen Gesamtsieger auf den geheimen Testdaten kennen wir nicht.
+
+## Lesepfade
+
+| Frage | Notiz |
+|---|---|
+| Was passiert auf unseren Daten? | [PFM-Vorversuch mit sechs Maskenarten](PFM-Probe.md) |
+| Welche Methoden gibt es für gewöhnliche Bilder? | [Inpainting von Grund auf](Inpainting.md) |
+| Wo helfen generative Modelle und wann erfinden sie Details? | [Generative Verfahren und aktuelle Forschung](Generativ.md) |
+| Wie bleiben Höhen, Domänenwände und Potentiale messbar? | [AFM, PFM und KPFM](Mikroskopie.md) |
+| Wie erkennt man ein zu perfektes Kristallgitter? | [HAADF-STEM](STEM.md) |
+| Was muss eine verlässliche Standardabweichung leisten? | [Unsicherheit und Kalibrierung](Unsicherheit.md) |
+| Wann lohnt sich der Wechsel von der CPU zur GPU? | [Laufzeiten, CUDA und Apple Silicon](GPU.md) |
+| Wie setzen wir den Vergleich auf? | [Versuchsplan und Schnittstelle](Versuchsplan.md) |
+
+## Was die Studien für unsere Entscheidung leisten
+
+- **Verteilte Messpunkte.** [Kelley et al.](https://doi.org/10.1002/smll.202002878) für PFM und [Samaniego et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC10632481/) für KPFM zeigen, dass sich aus sparsamen Spiralbahnen Strukturen rekonstruieren lassen. Beim Scanabbruch fehlt die räumliche Abdeckung eines ganzen Bildteils. Hier ist die Evidenz schwächer.
+- **Strukturtreue.** [Ede und Beanland](https://doi.org/10.1038/s41598-020-65261-0) zeigen für STEM, wie ein realistischerer Bildeindruck mit größerem numerischem Fehler einhergehen kann. Für unsere Auswertung gehören deshalb Gitterabstände, Peaklagen oder Wandprofile neben die Bildmetriken.
+- **Aktuelle Bildmodelle.** [Wei et al.](https://arxiv.org/abs/2603.14850) zeigen den Nutzen einer Anpassung an Rastersondendaten. Offen bleibt, wie gut sich die Streuung generierter Bilder auf unbekannten Proben als Fehlermaß eignet. [Forschung zur Verteilungstreue von Diffusionsverfahren](https://arxiv.org/abs/2602.04189) liefert dafür eigene Prüfkriterien.
+- **Rechenzeit.** Viele parallele Rekonstruktionen können die Schätzung der Streuung verbessern. Wenn alle Stichproben denselben systematischen Fehler teilen, bleibt dieser auch bei höherem Durchsatz bestehen.
+
+## Abgrenzung und Quellen
+
+Gezielte Literaturübersicht mit Schwerpunkt auf Primärarbeiten, relevanten Grundlagen und neueren Arbeiten bis 2026. Gesucht wurde unter anderem nach *image inpainting*, *sparse scanning probe microscopy*, *compressed STEM*, *scan dropout*, *posterior uncertainty*, *image regression calibration* und *GPU inpainting solver*. Ausgewählt wurden Arbeiten mit Bezug zu Maskengeometrie, Messgröße, Unsicherheit oder Rechenaufwand. Es handelt sich um eine narrative Auswahl ohne Anspruch auf Vollständigkeit. Vorabfassungen und Simulationen sind bei der Übertragung gesondert zu gewichten. Zahlen aus unterschiedlichen Datensätzen bilden keine gemeinsame Rangliste.
+
+Die Quellen stehen direkt bei den Aussagen. Eigene Messwerte beschränken sich auf den PFM-Vorversuch. Für die Spielregeln gelten [Aufgabenbeschreibung](../../challenge/Introduction.md) und [Scoring-Client](../../challenge/scoring_client.py). Diese Links und der Python-Code liegen außerhalb des Vaults und lassen sich im Repository öffnen.
