@@ -1,6 +1,6 @@
 # Vom Literaturbefund zum Vergleich auf Challenge 1.27
 
-[Start](Start.md) · [PFM-Vorversuch](PFM-Probe.md) · [Unsicherheit](Unsicherheit.md) · [GPU](GPU.md)
+[Start](Start.md) · [Trainingsdaten](Trainingsdaten.md) · [PFM-Vorversuch](PFM-Probe.md) · [Unsicherheit](Unsicherheit.md) · [GPU](GPU.md)
 
 ## Was wir vergleichen
 

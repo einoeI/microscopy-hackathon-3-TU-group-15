@@ -10,6 +10,7 @@ Wie gut lässt sich ein fehlender Messwert aus seiner Umgebung vorhersagen? Die 
 
 | Frage | Notiz |
 |---|---|
+| Welche externen Daten können wir zum Training nutzen? | [Datensätze, Lizenzen und geprüfte Beispieldateien](Trainingsdaten.md) |
 | Was passiert auf unseren Daten? | [PFM-Vorversuch mit sechs Maskenarten](PFM-Probe.md) |
 | Welche Methoden gibt es für gewöhnliche Bilder? | [Inpainting von Grund auf](Inpainting.md) |
 | Wo helfen generative Modelle und wann erfinden sie Details? | [Generative Verfahren und aktuelle Forschung](Generativ.md) |
@@ -30,4 +31,4 @@ Wie gut lässt sich ein fehlender Messwert aus seiner Umgebung vorhersagen? Die 
 
 Gezielte Literaturübersicht mit Schwerpunkt auf Primärarbeiten, relevanten Grundlagen und neueren Arbeiten bis 2026. Gesucht wurde unter anderem nach *image inpainting*, *sparse scanning probe microscopy*, *compressed STEM*, *scan dropout*, *posterior uncertainty*, *image regression calibration* und *GPU inpainting solver*. Ausgewählt wurden Arbeiten mit Bezug zu Maskengeometrie, Messgröße, Unsicherheit oder Rechenaufwand. Es handelt sich um eine narrative Auswahl ohne Anspruch auf Vollständigkeit. Vorabfassungen und Simulationen sind bei der Übertragung gesondert zu gewichten. Zahlen aus unterschiedlichen Datensätzen bilden keine gemeinsame Rangliste.
 
-Die Quellen stehen direkt bei den Aussagen. Eigene Messwerte beschränken sich auf den PFM-Vorversuch. Für die Spielregeln gelten [Aufgabenbeschreibung](../../challenge/Introduction.md) und [Scoring-Client](../../challenge/scoring_client.py). Diese Links und der Python-Code liegen außerhalb des Vaults und lassen sich im Repository öffnen.
+Die Quellen stehen direkt bei den Aussagen. Eigene Rekonstruktionsmessungen beschränken sich auf den PFM-Vorversuch. Für externe Trainingsdaten sind die geprüften Beispieldateien separat ausgewiesen. Für die Spielregeln gelten [Aufgabenbeschreibung](../../challenge/Introduction.md) und [Scoring-Client](../../challenge/scoring_client.py). Diese Links und der Python-Code liegen außerhalb des Vaults und lassen sich im Repository öffnen.

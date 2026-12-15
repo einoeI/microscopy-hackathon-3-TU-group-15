@@ -15,7 +15,7 @@ Uncertainty-aware inpainting of AFM, PFM, KPFM and STEM images. See [`TOPIC.md`]
 
 ## Forschung auf Deutsch
 
-[Zum Forschungs-Vault](research/Vault/Start.md) mit Literatur zu Inpainting, Mikroskopie, Unsicherheit und GPU-Beschleunigung sowie einem [reproduzierbaren PFM-Vorversuch](research/Vault/PFM-Probe.md). In Obsidian den Ordner `research/Vault` als Vault öffnen und mit `Start.md` beginnen. Alle Notizen sind auch direkt auf GitHub lesbar.
+[Zum Forschungs-Vault](research/Vault/Start.md) mit Literatur zu Inpainting, Mikroskopie, Unsicherheit und GPU-Beschleunigung sowie [externen Trainingsdaten](research/Vault/Trainingsdaten.md) und einem [reproduzierbaren PFM-Vorversuch](research/Vault/PFM-Probe.md). In Obsidian den Ordner `research/Vault` als Vault öffnen und mit `Start.md` beginnen. Alle Notizen sind auch direkt auf GitHub lesbar.
 
 ## Starter kit
 

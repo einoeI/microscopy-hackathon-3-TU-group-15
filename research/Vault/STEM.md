@@ -1,6 +1,6 @@
 # HAADF-STEM · Gitter fortsetzen und Defekte prüfen
 
-[Start](Start.md) · [Rastersondenmikroskopie](Mikroskopie.md) · [Aufgabenbeschreibung](../../challenge/Introduction.md)
+[Start](Start.md) · [Trainingsdaten](Trainingsdaten.md) · [Rastersondenmikroskopie](Mikroskopie.md) · [Aufgabenbeschreibung](../../challenge/Introduction.md)
 
 Ein stabiles Gitter liefert eine starke Vorhersage für ungemessene Pixel. Bei Graphen und der geordneten, moiréähnlichen Struktur muss die Baseline sowohl Phase als auch Orientierung und Perioden aus sichtbaren Messungen pro Bild bestimmen. Ein korrekt fortgesetztes Gitter kann an einer versetzten Domäne, Verunreinigung oder Vakanz lokal falsch sein. Die Validierung braucht deshalb getrennte Größen für Bildfehler, Gittergeometrie und lokale Abweichungen. Unter einer vollständig verdeckten Struktur bleibt ihre Identität priorabhängig.
 
