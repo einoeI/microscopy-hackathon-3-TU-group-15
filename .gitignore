@@ -30,6 +30,9 @@ data/
 *.ckpt
 *.onnx
 
+# Scoring-server outputs (ch.save_error_maps)
+error_maps/
+
 # Experiment tracking
 wandb/
 mlruns/
