@@ -13,6 +13,12 @@ Project repository for TU group 15 at the 3rd Machine Learning for Microscopy Ha
 
 Uncertainty-aware inpainting of AFM, PFM, KPFM and STEM images. See [`TOPIC.md`](TOPIC.md) for the summary.
 
+## Forschung auf Deutsch
+
+[Zum Forschungs-Vault](research/Vault/Start.md) mit Literatur zu Inpainting, Mikroskopie, Unsicherheit und GPU-Beschleunigung sowie [externen Trainingsdaten](research/Vault/Trainingsdaten.md) und einem [reproduzierbaren PFM-Vorversuch](research/Vault/PFM-Probe.md). In Obsidian den Ordner `research/Vault` als Vault öffnen und mit `Start.md` beginnen. Alle Notizen sind auch direkt auf GitHub lesbar.
+
+## Starter kit
+
 The challenge starter kit from the hackathon repo is in [`challenge/`](challenge/):
 
 - [`Introduction.md`](challenge/Introduction.md): full description of the data, mask types and scoring
