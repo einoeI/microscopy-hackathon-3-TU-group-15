@@ -1,0 +1,9 @@
+# Challenge 1.27 starter kit
+numpy
+matplotlib
+gradio_client
+
+# Jupyter (to run the notebooks)
+jupyterlab
+ipykernel
+nbconvert

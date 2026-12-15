@@ -37,6 +37,7 @@ Build a method that fills in the missing parts of real AFM, PFM, KPFM and STEM i
 ## Resources
 
 - **GitHub:** [Challenge repo](https://github.com/KalininGroup/2026_ML_for_Microscopy/tree/main/1.%20Data%20Analysis%20%26%20Reconstruction/1.27_Trust%20the%20Fill%20-%20Uncertainty-Aware%20Inpainting%20of%20AFM%2C%20PFM%2C%20KPFM%20and%20STEM%20Images) (local copy in [`challenge/`](challenge/))
+- **Scoring server and dataset:** https://huggingface.co/spaces/adityaraghavan98/mic-hackathon-1.27-scoring. The masked images are downloaded from here with `scoring_client.get_data(...)`, and predictions are scored here with `scoring_client.check(...)`. The ground truth stays on the server.
 
 ## Contact
 
