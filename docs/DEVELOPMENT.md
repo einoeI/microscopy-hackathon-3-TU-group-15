@@ -2,9 +2,33 @@
 
 TU Gruppe 15 · Planungsstand 16.12.2026 · Alle Uhrzeiten in Wien
 
-**Stand der Implementierung am 16.12.2026** · Die [Offline-Evaluierung](OFFLINE.md) läuft mit 122 Eingaben und 3.660 Fällen. Quick, Standard und alle fünf Full-Rotationen sind mit den Referenzen geprüft. Die 30 Gruppen sind für die Methodenentwicklung verfügbar. Die Aufteilung der Forschungsarbeiten bleibt beim Team.
+**Stand der Implementierung am 16.12.2026** · Die [Offline-Evaluierung](OFFLINE.md) läuft mit 122 Eingaben und 3.660 Fällen. Quick, Standard und alle fünf Full-Rotationen sind mit den Referenzen geprüft. Alle vier Methodenpakete können parallel starten.
 
 [Evaluierungsvertrag](EVALUATION.md) · [Challenge](../challenge/Introduction.md) · [Forschungsübersicht](../research/Vault/Start.md) · [Philipps Datenauswahl](../research/Vault/Pretraining.md)
+
+## Arbeitspakete für das Team und seine Agents
+
+Die Zuständigkeiten sind vereinbart. Die konkreten Varianten sind Vorschläge innerhalb des jeweiligen Pakets. Zuerst eine Methode durch Quick und Standard bringen, dann nach Zeitbudget weitere Varianten ergänzen.
+
+| Person | Eigenes Paket | Erster Vergleich | Weitere Kandidaten |
+|---|---|---|---|
+| Philipp | Deep Learning | Kleines maskenbewusstes U-Net gegen `axes` | CNN-Varianten, externes Vortraining mit anschließendem Fine-Tuning gegen dasselbe Netz ohne Vortraining |
+| Tobias | Fourier und Patchverfahren | Periodische Rekonstruktion mit Phasenanpassung auf sichtbaren STEM-Pixeln gegen `axes` | Non-Local Means oder PatchMatch als eigenständige Kandidaten |
+| Leonie | Numerische Rekonstruktion | Total Variation gegen `axes` | Harmonische und biharmonische Fortsetzung, Compressed Sensing |
+| Jan | Bereits begonnene trainingsfreie Verfahren, Gaußprozesse und Kalman | Bestehende Ansätze an die gemeinsame API anbinden | Kalman mit und ohne RTS bei inneren Zeilenlücken, gedämpfte Fortsetzung bei Scanabbruch |
+
+**Gemeinsame Übergabe.** Alle verwenden eigene Adapter, Konfigurationen und Tests nach der [Offline-Anleitung](OFFLINE.md#eigene-methode). Pro Kandidat den reproduzierbaren Aufruf, unterstützte Gruppen, Manifest-Prüfsumme, Vergleich zu `axes`, Laufzeit und einen typischen Fehlerfall festhalten. Vorhersagen für die spätere Auswahl lokal aufbewahren. Spezialisten auf den passenden Gruppen vergleichen.
+
+**Tobias übernimmt danach die Ensembles.** Sobald für dieselben Fälle mehrere nutzbare Kandidaten vorliegen, zuerst selbstüberwachte Gewichtung mit inneren Prüfmasken untersuchen. Für einen trainierten bildweisen Selektor werden zusätzlich Vorhersagen auf zurückgehaltenen Gruppen benötigt. Den Selektor selbst auf getrennten Gruppen beurteilen. [Vergleichsregeln](EVALUATION.md) beachten. Serielle Kombinationen und pixelweise Ensembles erst in einer späteren Phase behandeln.
+
+### Freie Zusatzaufgaben bei Restzeit
+
+Keine feste Zuweisung. Erst nach Übergabe des eigenen Ergebnisses eine noch freie Aufgabe im Team abstimmen. Agents können ihrer Person die passende Aufgabe vorschlagen.
+
+- Datenherkunft und Gruppierung prüfen, insbesondere die fehlenden Zuordnungen der STEM-Kacheln.
+- Bei identischem Mittelwert konstante, distanzabhängige und gegebenenfalls native kalibrierte Streuung vergleichen.
+- Strukturtreue und Fehlerfälle anhand von PFM-Wandprofilen, STEM-Peaks oder der Entfernung zum Scanende aufbereiten.
+- Gemeinsame Finalistenkonfiguration zusammenstellen, GPU-Zeit koordinieren und Reproduzierbarkeit prüfen.
 
 ## Entscheidungsstand
 
@@ -25,9 +49,8 @@ Bis zum Zwischenstand am **Donnerstag, 17.12., 15:00** bleiben höchstens acht a
 
 | Arbeitszeit | Meilenstein und Kürzungsregel |
 |---|---|
-| 0–0,5 h | Gemeinsames Datenformat, Split, Referenz und Gewichte festhalten. |
-| 0,5–2 h | A, B und C parallel. Hauptagent integriert Quick. Falls die Integration stockt, gemeinsam den ersten vollständigen Lauf herstellen. |
-| 2–4 h | Standard für die Referenz. Team verteilt Methoden und übergreifende Aufgaben. Nach stabiler Schnittstelle parallel erste Spezialisten anbinden. Vergleichstabelle früh sichern. |
+| 0–2 h | Gemeinsames Framework und Referenzläufe. Dieser Schritt ist abgeschlossen. |
+| 2–4 h | Alle vier Methodenpakete parallel anbinden, Quick und anschließend Standard ausführen. Vergleichstabelle früh sichern. |
 | 4–6 h | Kandidaten auf exakt denselben Fällen vergleichen. Bei identischem Mittelwert konstante gegen räumliche Streuung testen. Wenn möglich Full bereits starten. |
 | 6–7 h | Zwischenstand einfrieren. Zwei anschauliche Fälle, 5×6-Tabelle, Abdeckung nach Abstand und einen Fehlschlag auswählen. Weitere Läufe dürfen im Hintergrund fortfahren. |
 | 7–8 h | Präsentation zusammenstellen, Zahlen gegen Berichte prüfen, Ablauf proben. Puffer für Integrationsprobleme. |
@@ -45,6 +68,5 @@ Für den Zwischenstand dieselbe Rekonstruktion mit zwei Unsicherheitskarten zeig
 
 ## Noch im Team zu entscheiden
 
-- Welche [Methoden und Trainingsvarianten](../research/Vault/Methoden.md) haben nach der Pipeline Vorrang? Welche davon rechtfertigen GPU-Zeit oder Vortraining? Die Referenz im Framework legt keine Reihenfolge der Forschungsprojekte fest.
-- Wer übernimmt welche Methoden und jeweils eine übergreifende Verantwortung? Bei der Verteilung Tobias’ Erfahrung mit Bildverarbeitung, Deep Learning und HPC, Philipps Physik- und Segmentierungshintergrund, Jans Systemidentifikation und numerische Modellierung sowie Leonies Optimierungs- und Softwareerfahrung berücksichtigen. Keine personellen Zusagen vorwegnehmen.
+- Welche weiteren [Methoden und Trainingsvarianten](../research/Vault/Methoden.md) rechtfertigen nach dem ersten Vergleich die verbleibende Zeit und GPU-Kapazität?
 - Wie sollen Finalisten bei Zielkonflikten ausgewählt werden? Vor Serverkontakt Rangregel und Umgang mit Strukturfehlern festhalten. **Offene Frage** bleibt, ob und wie ein möglicher Selection Bias der finalen Auswahl in Präsentation und Bericht angesprochen wird.
