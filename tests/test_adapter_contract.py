@@ -21,7 +21,8 @@ from trustfill.runner import validate
     ],
 )
 def test_adapter_experiment(name, predict, datasets, calibration):
-    config = json.loads(Path(f"configs/{name}.json").read_text())
+    path = Path(__file__).resolve().parents[1] / "configs" / f"{name}.json"
+    config = json.loads(path.read_text())
     validate(config)
     assert sorted(config["datasets"]) == sorted(datasets)
     assert sorted(config["masks"]) == sorted(MASKS)

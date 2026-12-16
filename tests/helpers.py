@@ -2,12 +2,14 @@
 
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from trustfill.adapters import checked_prediction
 from trustfill.api import DATASETS, Input, Prediction, Reconstructor
+from trustfill.storage import encode
 
 
 def assert_masked_prediction(
@@ -58,16 +60,29 @@ def assert_rejects_bad_pairs(run, report):
     original = path.read_bytes()
     rows = json.loads(original)
     first, *rest = rows
+    prediction = Path(first["prediction"])
+    original_prediction = prediction.read_bytes()
     try:
         for bad, reason in [
             (rest, "Missing validation"),
             (rows + [first], "Invalid pair"),
             ([dict(first, fold=(first["fold"] + 1) % 5), *rest], "Invalid pair"),
             ([dict(first, calibration_id="wrong"), *rest], "Invalid pair"),
-            ([dict(first, seed=-1), *rest], "unpaired"),
+            ([dict(first, inference_s=first["inference_s"] + 1), *rest], "unpaired"),
         ]:
             path.write_text(json.dumps(bad))
             with pytest.raises(ValueError, match=reason):
                 report(run)
+
+        # Both rows agree. Only the seed derived from the case can expose the error.
+        wrong_seed = dict(first, seed=first["seed"] ^ 1)
+        path.write_text(json.dumps([wrong_seed, *rest]))
+        with np.load(prediction, allow_pickle=False) as archive:
+            arrays = dict(archive)
+        arrays["row"] = encode(wrong_seed)
+        np.savez(prediction, **arrays)
+        with pytest.raises(ValueError, match="unpaired"):
+            report(run)
     finally:
         path.write_bytes(original)
+        prediction.write_bytes(original_prediction)
