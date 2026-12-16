@@ -264,6 +264,41 @@ def subsets(c):
         yield "without_stem_cutoff"
 
 
+def group_sensitivity(records):
+    """Drop one whole origin at a time, keeping predictions and cell support fixed."""
+    peers = ("harmonic", "selector", "image")
+    cases = [c for c, _ in records]
+    deltas = np.array(
+        [
+            [np.subtract(r["scores"]["pixel"], r["scores"][name]) for name in peers]
+            for _, r in records
+        ]
+    )
+    cells = {(c.dataset, c.mask_kind) for c in cases}
+    groups = sorted({c.group_id for c in cases})
+    reduced = []
+    for group in groups:
+        keep = [i for i, c in enumerate(cases) if c.group_id != group]
+        other = [cases[i] for i in keep]
+        if {(c.dataset, c.mask_kind) for c in other} == cells:
+            reduced.append(
+                np.average(deltas[keep], axis=0, weights=fit.case_weights(other))
+            )
+    return {
+        "origins": len(groups),
+        "comparable": len(reduced),
+        "ranges": {
+            name: {
+                "min": values.min(axis=0).tolist(),
+                "max": values.max(axis=0).tolist(),
+            }
+            for name, values in zip(peers, np.swapaxes(reduced, 0, 1), strict=True)
+        }
+        if reduced
+        else {},
+    }
+
+
 def summarize(records):
     """The same row contributes to every comparison, including the seed replicates."""
     methods = [*COMPETITORS, "oracle"]
@@ -412,6 +447,16 @@ def compare(run, bank, cases, lookup_run, selector_run, standard=None):
         "lookup_run": lookup_run.name,
         "selector_run": selector_run.name,
         "summary": {k: summarize(v) for k, v in summaries.items()},
+        "leave_one_group_out": {
+            label: group_sensitivity(summaries[label])
+            for label in (
+                "fold1/all",
+                "fold1/without_stem",
+                "all/all",
+                "all/without_stem",
+            )
+            if label in summaries and mode == "full"
+        },
         "paths": diag.path_summary(paths),
         "edges": {k: diag.edge_summary(v) for k, v in transitions.items()},
         "routes": {

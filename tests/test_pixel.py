@@ -631,3 +631,20 @@ def test_bank_restricts_access_by_role_case_and_member(tmp_path):
     )
     with pytest.raises(ValueError, match="reader"):
         pixel_bank.reader(tmp_path)
+
+
+def test_group_sensitivity_omits_whole_groups_and_retains_all_cells():
+    rows = []
+    for c, value in (
+        (sample(), 1),
+        (sample(rep=1), 1),
+        (sample(number=1), 5),
+        (sample(number=2, channel="kpfm"), 0),
+    ):
+        values = {k: [0, 0] for k in ("harmonic", "selector", "image")}
+        values["pixel"] = [value, value * 2]
+        rows.append((c, {"scores": values}))
+    result = comparison.group_sensitivity(rows)
+    assert result["origins"] == 3 and result["comparable"] == 2
+    assert result["ranges"]["harmonic"] == {"min": [0.5, 1.0], "max": [2.5, 5.0]}
+    assert comparison.group_sensitivity(rows[:1])["ranges"] == {}
