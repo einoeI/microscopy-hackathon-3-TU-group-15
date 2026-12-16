@@ -1,0 +1,7 @@
+# Reference environment for the offline CLI (Python 3.12+)
+numpy==2.5.5
+scipy==1.18.1
+scikit-image==0.26.0
+matplotlib==3.11.2
+pytest==9.2.0
+filelock==4.6.1

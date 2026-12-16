@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "reference": "axes",
+  "scaling": "relative_loss",
+  "metrics": {
+    "nrmse": {"direction": "lower", "loss": "identity"},
+    "nmae": {"direction": "lower", "loss": "identity"},
+    "psnr": {"direction": "higher", "loss": "ceiling_gap", "ceiling": 100},
+    "ssim": {"direction": "higher", "loss": "one_minus_half"},
+    "pearson": {"direction": "higher", "loss": "one_minus_half"},
+    "crps": {"direction": "lower", "loss": "identity"},
+    "calib_error": {"direction": "lower", "loss": "identity"},
+    "coverage_90": {"direction": "target", "loss": "target_gap", "target": 0.9},
+    "unc_err_corr": {"direction": "higher", "loss": "one_minus_half"}
+  },
+  "rankings": {
+    "reconstruction": {
+      "primary": "nrmse",
+      "weights": {"nrmse": 0.7, "ssim": 0.3}
+    },
+    "probabilistic": {
+      "primary": "crps",
+      "weights": {"crps": 0.4, "nrmse": 0.2, "ssim": 0.15, "calib_error": 0.15, "unc_err_corr": 0.1}
+    }
+  }
+}

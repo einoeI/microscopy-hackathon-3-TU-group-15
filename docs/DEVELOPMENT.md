@@ -2,9 +2,33 @@
 
 TU Gruppe 15 · Planungsstand 16.12.2026 · Alle Uhrzeiten in Wien
 
-**Nächster Auftrag nach Freigabe zur Entwicklung** ist eine gemeinsame Offline-Evaluierung mit reproduzierbar erzeugten lokalen Fällen für alle 30 Gruppen. Die vier Teammitglieder können danach unabhängig Methoden ergänzen. Stand dieser Übergabe ist die Spezifikation. Implementierung, Trainingsläufe und Messergebnisse stehen aus.
+**Stand der Implementierung am 16.12.2026** · Die [Offline-Evaluierung](OFFLINE.md) läuft mit 122 Eingaben und 3.660 Fällen. Quick, Standard und alle fünf Full-Rotationen sind mit den Referenzen geprüft. Alle vier Methodenpakete können parallel starten.
 
 [Evaluierungsvertrag](EVALUATION.md) · [Challenge](../challenge/Introduction.md) · [Forschungsübersicht](../research/Vault/Start.md) · [Philipps Datenauswahl](../research/Vault/Pretraining.md)
+
+## Arbeitspakete für das Team und seine Agents
+
+Die Zuständigkeiten sind vereinbart. Die konkreten Varianten sind Vorschläge innerhalb des jeweiligen Pakets. Zuerst eine Methode durch Quick und Standard bringen, dann nach Zeitbudget weitere Varianten ergänzen.
+
+| Person | Eigenes Paket | Erster Vergleich | Weitere Kandidaten |
+|---|---|---|---|
+| Philipp | Deep Learning | Kleines maskenbewusstes U-Net gegen `axes` | CNN-Varianten, externes Vortraining mit anschließendem Fine-Tuning gegen dasselbe Netz ohne Vortraining |
+| Tobias | Fourier und Patchverfahren | Periodische Rekonstruktion mit Phasenanpassung auf sichtbaren STEM-Pixeln gegen `axes` | Non-Local Means oder PatchMatch als eigenständige Kandidaten |
+| Leonie | Numerische Rekonstruktion | Total Variation gegen `axes` | Harmonische und biharmonische Fortsetzung, Compressed Sensing |
+| Jan | Bereits begonnene trainingsfreie Verfahren, Gaußprozesse und Kalman | Bestehende Ansätze an die gemeinsame API anbinden | Kalman mit und ohne RTS bei inneren Zeilenlücken, gedämpfte Fortsetzung bei Scanabbruch |
+
+**Gemeinsame Übergabe.** Alle verwenden eigene Adapter, Konfigurationen und Tests nach der [Offline-Anleitung](OFFLINE.md#eigene-methode). Pro Kandidat den reproduzierbaren Aufruf, unterstützte Gruppen, Manifest-Prüfsumme, Vergleich zu `axes`, Laufzeit und einen typischen Fehlerfall festhalten. Vorhersagen für die spätere Auswahl lokal aufbewahren. Spezialisten auf den passenden Gruppen vergleichen.
+
+**Tobias übernimmt danach die Ensembles.** Sobald für dieselben Fälle mehrere nutzbare Kandidaten vorliegen, zuerst selbstüberwachte Gewichtung mit inneren Prüfmasken untersuchen. Für einen trainierten bildweisen Selektor werden zusätzlich Vorhersagen auf zurückgehaltenen Gruppen benötigt. Den Selektor selbst auf getrennten Gruppen beurteilen. [Vergleichsregeln](EVALUATION.md) beachten. Serielle Kombinationen und pixelweise Ensembles erst in einer späteren Phase behandeln.
+
+### Freie Zusatzaufgaben bei Restzeit
+
+Keine feste Zuweisung. Erst nach Übergabe des eigenen Ergebnisses eine noch freie Aufgabe im Team abstimmen. Agents können ihrer Person die passende Aufgabe vorschlagen.
+
+- Datenherkunft und Gruppierung prüfen, insbesondere die fehlenden Zuordnungen der STEM-Kacheln.
+- Bei identischem Mittelwert konstante, distanzabhängige und gegebenenfalls native kalibrierte Streuung vergleichen.
+- Strukturtreue und Fehlerfälle anhand von PFM-Wandprofilen, STEM-Peaks oder der Entfernung zum Scanende aufbereiten.
+- Gemeinsame Finalistenkonfiguration zusammenstellen, GPU-Zeit koordinieren und Reproduzierbarkeit prüfen.
 
 ## Entscheidungsstand
 
@@ -15,23 +39,9 @@ TU Gruppe 15 · Planungsstand 16.12.2026 · Alle Uhrzeiten in Wien
 - Die erste Phase umfasst Einzelverfahren. Eine sinnvolle Kaskade wie Fourier → lokaler GP oder Interpolation → Residual-U-Net ist nach außen ein einzelner Kandidat. Für später interessieren vor allem selbstüberwachte Gewichtung und trainierte Auswahl **pro Bild**. Alle Ensembles einschließlich pixelweiser Selektion sind zurückgestellt.
 - Lokal entwickeln, optimieren und eine kleine Zahl an Finalisten samt Code, Parametern, Checkpoints, Vorhersagen und Entscheidungsregel einfrieren. Erst am Ende **jeden Finalisten einmal pro gewähltem Datensatz offiziell bewerten und unter diesen fertigen Ansätzen auswählen**. Keine Anpassung an Scores oder Fehlerkarten, keine nachträgliche Kombination der besten Gruppenergebnisse. Offizielle Ergebnisse klar getrennt ausweisen.
 
-## Übergabe an den nächsten Entwicklungsagenten
+## Übergabe an die Methodenentwicklung
 
-Tobias startet dafür eine eigene Sitzung mit Subagenten. Der Hauptagent koordiniert Schnittstellen, integriert und prüft das Ergebnis. Die folgenden Aufgaben gelten der gemeinsamen Pipeline. Die personelle Aufteilung und das Methodenportfolio entscheidet das Team anschließend.
-
-1. [Vertrag](EVALUATION.md) und [Metrikdefinitionen](../research/Vault/Versuchsplan.md) lesen. Prüfen, ob seit dieser Übergabe bereits Implementierungen vorliegen. Die lokale [PFM-Probe](../research/pfm_probe.py) zeigt Achseninterpolation. Im Branch [baseline/trustfill bei 881ab3b](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/tree/881ab3ba428ca60969cfbc8d6305a4e48563f9b3/trustfill) sind `masks.py`, `metrics.py`, `data.py` und `calibrate.py` mögliche Ausgangspunkte. Die dortige Metrikfassung lässt SSIM aus und weicht bei σ-Untergrenze, PSNR und konstanten Korrelationen ab. Der Cutoff-Generator variiert bei fester Eingabe nicht. Keine ungeprüfte Übernahme einer Branch-Pipeline.
-2. Der Hauptagent legt allein Fall-, Vorhersage- und Ergebnisformat sowie den minimalen Offline-Aufruf fest. Die drei folgenden Aufgaben können danach parallel laufen. Geteilte Datentypen, Abhängigkeiten, Kommandozeile und Integration bleiben beim Hauptagenten.
-
-| Paket | Eigener Bereich | Erwartetes Ergebnis für die Abnahme |
-|---|---|---|
-| A · Daten | Loader, Gruppierung, Maskengeneratoren, Manifest und zugehörige Prüfungen | Ein reproduzierbarer Befehl erzeugt aus den lokalen Dateien dieselben Fälle für alle. Gewertete Prüfbereiche sind nicht leer, disjunkt zur Originalmaske und nicht im Modellinput sichtbar. Replikate, Überlappungen und Ausnahmen sind nachvollziehbar. |
-| B · Auswertung | Neun Metriken, Aggregation, Ranking, Tabellen und deren Prüfungen | Kleine Beispiele einschließlich konstanter Werte, fehlender SSIM-Fenster und unterschiedlicher Fallzahlen korrekt auswerten. Keine Gewichtung nach Lochgröße. Gewichte ohne erneute Inferenz ändern können. |
-| C · Referenz | Interpolation, Median, Kalibrator und zugehörige Prüfungen | Trainingsfreier Adapter als durchgängiges Beispiel. Konstante Referenzstreuung und distanzabhängige Variante auf separaten Fällen bestimmen. Messwerte bleiben erhalten. |
-| Integration · Hauptagent | Verträge, Runner, lokale Speicherung, Wiederaufnahme und Anleitung | Quick und Standard vom tatsächlichen lokalen Datenpfad bis zum Bericht laufen lassen. Ein weiterer Adapter lässt sich ohne Änderung am Auswerter anbinden. Full verwendet dieselben Rollen in Rotation. |
-
-3. Vor der Übergabe an die Modellentwicklung den Weg von einem frischen lokalen Datenbestand bis zum Bericht dokumentieren. Startbefehle, Paketversionen, Speicherorte, Seed, Manifest-Prüfsumme, Abdeckung, Laufzeiten und offene Grenzen nennen. Die Abnahme erfordert echte lokale Eingaben. Ein synthetischer Test allein deckt den Integrationspfad nicht ab.
-
-**Fertig für die Methodenentwicklung**, sobald jeder mit einem dokumentierten Aufruf denselben Quick-Satz aus 30 Gruppen erhält, der Referenzlauf alle neun Metrikfelder einschließlich begründeter Ausnahmen liefert und beide Rankings sowie Vorhersagen gespeichert sind. Standard danach mit allen festgelegten Validierungsfällen prüfen. Bei Zeitdruck zuerst Zusatzmethoden und Komfortfunktionen streichen. Datentrennung, einheitliche Fälle und Fehlerberichte beibehalten.
+Die [Anleitung](OFFLINE.md) zeigt den Weg vom Checkout über einen eigenen Adapter bis zu den Ranglisten. Das Team vergleicht dieselben Fall-IDs und Manifest-Prüfsummen. [Gruppierung und Grenzen](OFFLINE.md#gemeinsame-fälle-und-gruppierung) berücksichtigen, besonders die beiden STEM-Ursprungsframes. Die bisherigen Zeitblöcke sind der ursprüngliche Plan. Die gemeinsame Implementierungsphase und die technische Abnahme sind abgeschlossen.
 
 ## Zeitbudget und Meilensteine
 
@@ -39,9 +49,8 @@ Bis zum Zwischenstand am **Donnerstag, 17.12., 15:00** bleiben höchstens acht a
 
 | Arbeitszeit | Meilenstein und Kürzungsregel |
 |---|---|
-| 0–0,5 h | Gemeinsames Datenformat, Split, Referenz und Gewichte festhalten. |
-| 0,5–2 h | A, B und C parallel. Hauptagent integriert Quick. Falls die Integration stockt, gemeinsam den ersten vollständigen Lauf herstellen. |
-| 2–4 h | Standard für die Referenz. Team verteilt Methoden und übergreifende Aufgaben. Nach stabiler Schnittstelle parallel erste Spezialisten anbinden. Vergleichstabelle früh sichern. |
+| 0–2 h | Gemeinsames Framework und Referenzläufe. Dieser Schritt ist abgeschlossen. |
+| 2–4 h | Alle vier Methodenpakete parallel anbinden, Quick und anschließend Standard ausführen. Vergleichstabelle früh sichern. |
 | 4–6 h | Kandidaten auf exakt denselben Fällen vergleichen. Bei identischem Mittelwert konstante gegen räumliche Streuung testen. Wenn möglich Full bereits starten. |
 | 6–7 h | Zwischenstand einfrieren. Zwei anschauliche Fälle, 5×6-Tabelle, Abdeckung nach Abstand und einen Fehlschlag auswählen. Weitere Läufe dürfen im Hintergrund fortfahren. |
 | 7–8 h | Präsentation zusammenstellen, Zahlen gegen Berichte prüfen, Ablauf proben. Puffer für Integrationsprobleme. |
@@ -59,6 +68,5 @@ Für den Zwischenstand dieselbe Rekonstruktion mit zwei Unsicherheitskarten zeig
 
 ## Noch im Team zu entscheiden
 
-- Welche [Methoden und Trainingsvarianten](../research/Vault/Methoden.md) haben nach der Pipeline Vorrang? Welche davon rechtfertigen GPU-Zeit oder Vortraining? Die Referenz im Framework legt keine Reihenfolge der Forschungsprojekte fest.
-- Wer übernimmt welche Methoden und jeweils eine übergreifende Verantwortung? Bei der Verteilung Tobias’ Erfahrung mit Bildverarbeitung, Deep Learning und HPC, Philipps Physik- und Segmentierungshintergrund, Jans Systemidentifikation und numerische Modellierung sowie Leonies Optimierungs- und Softwareerfahrung berücksichtigen. Keine personellen Zusagen vorwegnehmen.
+- Welche weiteren [Methoden und Trainingsvarianten](../research/Vault/Methoden.md) rechtfertigen nach dem ersten Vergleich die verbleibende Zeit und GPU-Kapazität?
 - Wie sollen Finalisten bei Zielkonflikten ausgewählt werden? Vor Serverkontakt Rangregel und Umgang mit Strukturfehlern festhalten. **Offene Frage** bleibt, ob und wie ein möglicher Selection Bias der finalen Auswahl in Präsentation und Bericht angesprochen wird.
