@@ -94,6 +94,74 @@ def test_paths_only_include_active_members_and_score_the_right_method():
     )
 
 
+def test_biharmonic_region_in_original_gap_is_not_counted_on_h():
+    truth = np.arange(400, dtype=np.float32).reshape(20, 20)
+    truth[1:3, 1:3] = np.nan
+    h = np.zeros_like(truth, dtype=bool)
+    h[9:17, 9:17] = True
+    c = replace(case(), truth=truth, holdout=h)
+    meta = {
+        "params": {"max_depth": 1.0},
+        "fallback_pixels": 40,
+        "depth_fallback_pixels": 36,
+        "fallback_regions": 1,
+        "fallback_reasons": {"excursion": 1},
+    }
+    parts = dict(report.biharmonic_pixels(c, meta))
+    assert not parts["excursion"].any()
+    assert parts["depth"].sum() == 36 and parts["depth"][10:16, 10:16].all()
+    assert parts["solved"].sum() == 28
+    np.testing.assert_array_equal(sum(parts.values()), h)
+    # The same two components, but now the large one on H was rejected.
+    meta.update(fallback_pixels=64, depth_fallback_pixels=0)
+    parts = dict(report.biharmonic_pixels(c, meta))
+    np.testing.assert_array_equal(parts["excursion"], h)
+    assert not parts["solved"].any() and not parts["depth"].any()
+    # Never infer the path from the coincidence of two predicted values.
+    h[11:, :] = h[:, 11:] = False
+    with pytest.raises(ValueError, match="Ambiguous"):
+        dict(report.biharmonic_pixels(c, dict(meta, fallback_pixels=4)))
+
+
+def test_biharmonic_pixel_paths_use_each_methods_own_calibrated_arrays():
+    c = case()
+    meta = {
+        "params": {"max_depth": 1.0},
+        "fallback_pixels": 13,
+        "depth_fallback_pixels": 13,
+        "fallback_regions": 0,
+        "fallback_reasons": {},
+    }
+    details = {
+        "biharmonic": meta,
+        "tv": {"converged": False},
+        "strongweight": {
+            "candidates": {"biharmonic": meta},
+            "checks": [{"fourier_fallback": None}],
+            "gram": [[1]],
+        },
+    }
+    arrays = {
+        name: (c.truth + value, np.ones_like(c.truth))
+        for value, name in enumerate(("axes", "biharmonic", "strongweight"))
+    }
+    scores = {name: {"nrmse": 0.9, "crps": 0.8} for name in (*arrays, "hard", "tv")}
+    routes = {
+        name: (count, values)
+        for name, count, values in report.path_rows(
+            c, scores, arrays, details, "biharmonic"
+        )
+    }
+    for route, n in (("depth", 13), ("solved", 8)):
+        group = "biharmonic/pixels/" + route
+        assert routes[group][0] == routes["control/" + group][0] == n
+        assert routes[group][1][0] == pytest.approx(2 / 63)
+        assert routes["control/" + group][1][0] == pytest.approx(1 / 63)
+        assert routes[group][1][2:] == routes["control/" + group][1][2:]
+    with pytest.raises(ValueError, match="Inconsistent"):
+        dict(report.biharmonic_pixels(c, dict(meta, depth_fallback_pixels=1)))
+
+
 def test_mask_channel_subsets_and_group_weighted_sensitivity():
     c = case()
     assert "stem_cutoff" in report.scopes(c)

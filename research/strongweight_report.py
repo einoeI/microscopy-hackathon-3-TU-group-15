@@ -7,8 +7,9 @@ from pathlib import Path
 from time import perf_counter
 
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 
-from examples import selfweight, strongweight
+from examples import biharmonic, selfweight, strongweight
 from research import lookup_fit, lookup_report, selector_fit
 from research import lookup_oof as oof
 from research import strongweight_oof as bank
@@ -18,7 +19,8 @@ from trustfill.adapters import checked_array, checked_prediction, make_input
 from trustfill.api import Prediction
 from trustfill.calibration import Calibrator
 from trustfill.metrics import METRICS, evaluate
-from trustfill.storage import checksum, save_json
+from trustfill.report import report
+from trustfill.storage import checksum, digest, save_json
 
 METHODS = (
     "strongweight",
@@ -188,6 +190,36 @@ def biharmonic_path(meta):
     return "+".join(reasons) or "solved"
 
 
+def biharmonic_pixels(case, meta):
+    """Localize the frozen #17 routes on H without re-solving or guessing by value."""
+    h = case.holdout
+    missing = h | np.isnan(case.truth)
+    rejected = np.zeros_like(h)
+    if meta["fallback_regions"]:
+        # #17 counts rejected pixels separately from the depth limit on solved
+        # regions. A single rejected component of unique size is identifiable.
+        n = meta["fallback_pixels"] - meta["depth_fallback_pixels"]
+        labels, _ = biharmonic.regions(missing)
+        choices = 1 + np.flatnonzero(np.bincount(labels.ravel())[1:] == n)
+        if meta["fallback_regions"] != 1 or len(choices) != 1:
+            raise ValueError(f"Ambiguous biharmonic region on {case.case_id}")
+        rejected = labels == choices[0]
+        (reason,) = meta["fallback_reasons"]
+        yield reason, h & rejected
+    deep = np.zeros_like(h)
+    if meta["depth_fallback_pixels"]:
+        deep = (
+            distance_transform_edt(missing) > meta["params"]["max_depth"]
+        ) & ~rejected
+    if (
+        deep.sum() != meta["depth_fallback_pixels"]
+        or (deep | rejected).sum() != meta["fallback_pixels"]
+    ):
+        raise ValueError(f"Inconsistent biharmonic depth on {case.case_id}")
+    yield "depth", h & deep
+    yield "solved", h & ~(deep | rejected)
+
+
 def validation(root, run, case, members, rows, params, cal, refs, live=None):
     """Match the live adapter to the index and evaluate the frozen controls."""
     key = case.case_id
@@ -204,6 +236,9 @@ def validation(root, run, case, members, rows, params, cal, refs, live=None):
         raise ValueError(f"Different axes in bank for {key}")
     meta = details["strongweight"]
     means, hard = controls(root, case, members, params, arrays["strongweight"][0], meta)
+    rebuilt_std = cal["strongweight"].predict(x, Prediction(arrays["strongweight"][0]))
+    if not np.array_equal(rebuilt_std.astype(np.float32), arrays["strongweight"][1]):
+        raise ValueError(f"Different strongweight spread on {key}")
     if live:
         for name, (predict, timings) in live.items():
             start = perf_counter()
@@ -211,11 +246,22 @@ def validation(root, run, case, members, rows, params, cal, refs, live=None):
             timings.append(perf_counter() - start)
             if not np.array_equal(direct.mean, means[name]):
                 raise ValueError(f"{name}: replay differs from live inference on {key}")
+    identity = oof.identity(case, oof.settings()["seed"])
     for name, mean in means.items():
         std = checked_array(
             cal[name].predict(x, Prediction(mean)), x, "std", sigma=True
         )
-        scores[name] = evaluate(case.truth, case.holdout, mean, std)
+        scores[name] = dict(
+            evaluate(case.truth, case.holdout, mean, std),
+            **identity,
+            method=name,
+            case_id=key,
+            status="ok",
+            mode="full",
+            calibration="constant",
+        )
+        if name == "biharmonic":
+            arrays[name] = mean, std
     for name, member in members.items():
         with np.load(root / member["path"], allow_pickle=False) as archive:
             if name in DERIVED:
@@ -279,6 +325,42 @@ def path_rows(case, scores, arrays, details, hard):
         if count != size:
             subset = {n: evaluate(case.truth, pixels, *arrays[n]) for n in PAIR}
         yield name, count, lookup_report.scores(subset, path_pair(name))
+    # A fallback somewhere in the original gaps M need not touch H. Separate
+    # the exact target subsets for the standalone candidate and the mixture.
+    member = details["strongweight"]["candidates"].get("biharmonic")
+    meta = details["biharmonic"]
+    if member and any(
+        member[k] != meta[k]
+        for k in (
+            "fallback_pixels",
+            "depth_fallback_pixels",
+            "fallback_reasons",
+            "params",
+        )
+    ):
+        raise ValueError(f"Different biharmonic fallback on {case.case_id}")
+    for route, pixels in biharmonic_pixels(case, meta):
+        count = int(pixels.sum())
+        if not count:
+            continue
+        subset = scores
+        if count != size:
+            subset = {
+                n: evaluate(case.truth, pixels, *arrays[n])
+                for n in (
+                    ("axes", "biharmonic", "strongweight")
+                    if member
+                    else ("axes", "biharmonic")
+                )
+            }
+        name = "biharmonic/pixels/" + route
+        yield (
+            "control/" + name,
+            count,
+            lookup_report.scores(subset, ("biharmonic", "axes")),
+        )
+        if member:
+            yield name, count, lookup_report.scores(subset, PAIR)
     for name in ("biharmonic", "tv"):
         path = (
             biharmonic_path(details[name])
@@ -368,12 +450,24 @@ def compare(root, cases, quick, standard, full, lookup, selector):
         save_json(folder / f"metrics-{fold}.json", raw)
         print(f"Fold {fold}: {len(raw)} matched cases", flush=True)
 
+    ranking = oof.read("configs/ranking.json")
+    for run_name, scope in (("standard", "0/all"), ("full", "full/all")):
+        out = folder / run_name
+        # The STEM-only specialist has no complete 30-cell ranking.
+        report(
+            [scores[n] for _, _, scores in groups[scope] for n in METHODS],
+            ranking,
+            out,
+            calibration="constant",
+        )
+        save_json(out / "ranking.json", ranking)
     quick_rows = [
         (c, int(c.holdout.sum()), smoke[c.case_id])
         for c in data.select(cases, "quick", 0, "validation")
     ]
     result = {
         "manifest": info["manifest"],
+        "ranking_sha256": digest(ranking),
         "overlap": overlap,
         "quick": summarize(quick_rows, PAIR),
         "live_controls": {
