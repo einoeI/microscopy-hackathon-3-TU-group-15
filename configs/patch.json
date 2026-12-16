@@ -1,0 +1,14 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "patch": {
+      "predict": "examples.patch:predict",
+      "params": {"radius": 10, "stride": 4, "iterations": 3, "blend_steps": 96},
+      "calibration": "constant"
+    }
+  }
+}

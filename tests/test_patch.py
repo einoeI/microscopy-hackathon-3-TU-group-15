@@ -1,0 +1,161 @@
+"""Contract and failure cases for the training-free PatchMatch adapter."""
+
+import json
+from base64 import b64decode
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from examples import patch
+from trustfill.adapters import checked_prediction
+from trustfill.api import DATASETS, MASKS, Input
+from trustfill.reference import axes
+
+
+def _input(image, mask, *, kind="lakes", seed=17, config=None):
+    observed = np.where(mask, np.nan, image)
+    observed.flags.writeable = mask.flags.writeable = False
+    return Input(observed, mask, "stem", kind, config or {}, seed)
+
+
+def _fallback(x, p):
+    bitmap = np.frombuffer(b64decode(p.metadata["fallback_bits"]), dtype=np.uint8)
+    fallback = np.zeros_like(x.mask)
+    fallback[x.mask] = np.unpackbits(bitmap, count=x.mask.sum())
+    assert fallback.sum() == p.metadata["fallback"]
+    assert x.mask.sum() - fallback.sum() == p.metadata["voted"]
+    return fallback
+
+
+def test_seeded_search_ignores_hidden_payload_and_preserves_input():
+    rng = np.random.default_rng(42)
+    image = rng.normal(size=(49, 53))
+    mask = rng.random(image.shape) < 0.3
+    x = _input(image, mask)
+    original = x.image.copy()
+    p = patch.predict(x)
+    different = patch.predict(replace(x, seed=18))
+    poisoned = replace(x, image=np.where(mask, 1e30, image))
+    repeat = patch.predict(poisoned)
+    assert p.metadata == repeat.metadata
+    assert p.metadata["matches"] > 0
+    assert p.metadata["voted"] > 0
+    assert not np.array_equal(p.mean, different.mean)
+    np.testing.assert_array_equal(p.mean, repeat.mean)
+    np.testing.assert_array_equal(x.image, original)
+    np.testing.assert_array_equal(p.mean[~mask], image[~mask])
+    assert np.isfinite(checked_prediction(x, p).mean).all()
+    json.dumps(p.metadata, allow_nan=False)
+
+
+def test_periodic_exemplars_restore_a_hole_beyond_axis_interpolation():
+    tile = np.random.default_rng(51).normal(size=(6, 6))
+    image = np.tile(tile, (16, 16))
+    mask = np.zeros_like(image, dtype=bool)
+    mask[35:48, 35:48] = True
+    x = _input(image, mask, seed=45)
+    p = patch.predict(x)
+    assert not _fallback(x, p).any()
+    assert np.mean((axes(x).mean[mask] - image[mask]) ** 2) > 0.1
+    np.testing.assert_allclose(p.mean[mask], image[mask], atol=1e-3)
+
+
+def test_matches_use_only_shared_support_and_offer_real_measurements():
+    rng = np.random.default_rng(33)
+    values = rng.random((30, 42), dtype=np.float32)
+    mask = rng.random(values.shape) < 0.45
+    field = patch._search(values, mask, 4, 3, 2, rng)
+    assert len(field.target) > 20
+    # Compute support directly, independently of the padded window views.
+    offsets = np.mgrid[-4:5, -4:5].reshape(2, -1).T
+    for target, source, bias in zip(
+        field.target, field.source, field.bias, strict=True
+    ):
+        t, s = target + offsets, source + offsets
+        inside = ((t >= 0) & (t < mask.shape) & (s >= 0) & (s < mask.shape)).all(axis=1)
+        ti, si = tuple(t[inside].T), tuple(s[inside].T)
+        both = ~mask[ti] & ~mask[si]
+        assert both.sum() >= 12
+        assert (mask[ti] & ~mask[si]).any()
+        assert bias == pytest.approx((values[ti] - values[si])[both].mean(), abs=1e-6)
+
+
+@pytest.mark.parametrize("kind", ["lakes", "cutoff"])
+def test_deep_hole_uses_axes_only_where_no_donor_can_vote(kind):
+    image = np.arange(70 * 60, dtype=float).reshape(70, 60)
+    mask = np.zeros_like(image, dtype=bool)
+    mask[27:] = True
+    x = _input(image, mask, kind=kind)
+    p = patch.predict(x)
+    fallback = _fallback(x, p)
+    assert fallback[-1].all() and not fallback[27].all()
+    np.testing.assert_array_equal(p.mean[fallback], axes(x).mean[fallback])
+
+
+def test_insufficient_support_no_gaps_and_no_measurements():
+    image = np.arange(15.0).reshape(3, 5)
+    mask = np.ones_like(image, dtype=bool)
+    mask[0, 0] = False
+    x = _input(image, mask)
+    p = patch.predict(x)
+    assert _fallback(x, p).sum() == 14
+    np.testing.assert_array_equal(p.mean, axes(x).mean)
+    complete = _input(image, np.zeros_like(mask))
+    np.testing.assert_array_equal(patch.predict(complete).mean, image)
+    with pytest.raises(ValueError, match="visible"):
+        patch.predict(_input(image, np.ones_like(mask)))
+
+
+def test_experiment_covers_all_groups_and_keeps_constant_scale():
+    experiment = json.loads(Path("configs/patch.json").read_text())
+    assert set(experiment["datasets"]) == set(DATASETS)
+    assert set(experiment["masks"]) == set(MASKS)
+    methods = experiment["methods"]
+    assert methods["axes"]["predict"] == "trustfill.reference:axes"
+    assert methods["patch"]["predict"] == "examples.patch:predict"
+    assert (
+        methods["axes"]["calibration"] == methods["patch"]["calibration"] == "constant"
+    )
+
+
+def test_missing_donor_and_unsupported_neighbors_do_not_supply_values():
+    image = np.arange(49, dtype=np.float32).reshape(7, 7)
+    mask = np.zeros_like(image, dtype=bool)
+    mask[1, 1] = True
+    mask[5, 5:7] = True
+    field = patch._Matches(
+        np.array([[5, 5]]), np.array([[1, 1]]), np.array([0.25]), np.array([0.0])
+    )
+    votes, confidence, filled = patch._vote(image, mask, field, 1)
+    assert not filled[5, 5] and filled[5, 6]
+    assert votes[5, 6] == pytest.approx(image[1, 2] + 0.25)
+    assert confidence[5, 6] == pytest.approx(1.0)
+    # Unknown pixels with no vote cannot anchor their neighbors to zero, axes,
+    # or a value left behind by a previous calculation.
+    votes[~filled] = 100.0
+    votes[5, 6] = 1.0
+    blended = patch._blend(
+        np.ones_like(image), mask, votes, confidence * 0.1, filled, 5
+    )
+    assert blended[5, 6] == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("level", [0.0, -2.0, 7.0e-11])
+def test_constant_scans_keep_their_units(level):
+    image = np.full((33, 37), level)
+    mask = np.zeros_like(image, dtype=bool)
+    mask[8:24] = True
+    x = _input(image, mask)
+    np.testing.assert_array_equal(patch.predict(x).mean, image)
+
+
+@pytest.mark.parametrize(
+    "name,bad",
+    [("iterations", 0), ("stride", False), ("radius", 1.5), ("blend_steps", -1)],
+)
+def test_invalid_search_parameters_fail_clearly(name, bad):
+    mask = np.zeros((3, 5), dtype=bool)
+    with pytest.raises(ValueError, match="positive integers"):
+        patch.predict(_input(np.ones(mask.shape), mask, config={name: bad}))
