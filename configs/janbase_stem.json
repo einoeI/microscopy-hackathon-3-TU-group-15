@@ -1,0 +1,13 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "janbase_fused": {"predict": "examples.janbase:predict", "params": {"experts": "fused", "selfcal": 0}, "calibration": "scale"},
+    "janbase_nosqrt": {"predict": "examples.janbase:predict", "params": {"experts": "fused", "selfcal": 0, "stem_sqrt": false}, "calibration": "scale"},
+    "janbase_norot": {"predict": "examples.janbase:predict", "params": {"experts": "fused", "selfcal": 0, "stem_rotated": false}, "calibration": "scale"},
+    "janbase_plain": {"predict": "examples.janbase:predict", "params": {"experts": "fused", "selfcal": 0, "stem_sqrt": false, "stem_rotated": false}, "calibration": "scale"}
+  }
+}
