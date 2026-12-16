@@ -214,6 +214,24 @@ def test_diagnostics_reject_misaligned_fallback_counts():
         fallback_map(mask, {**p.metadata, "fallback_bits": ""})
 
 
+def test_edge_example_excludes_contrast_explained_by_either_control():
+    from research.patch_report import _edges
+    from trustfill.api import Case
+
+    truth = np.zeros((3, 5))
+    holdout = np.zeros_like(truth, dtype=bool)
+    holdout[1, 0:4] = True
+    case = Case("sample", "stem", "s", "g", 0, "blobs", 0, 1, truth, holdout)
+    candidate, smooth, support = (truth.copy() for _ in range(3))
+    candidate[1, :4] = [0, 4, 7, 9]
+    smooth[1, :4] = [0, 4, 4, 4]
+    support[1, :4] = [0, 0, 3, 3]
+    predictions = [(candidate, None), (truth, None)]
+    edges = list(_edges(case, holdout, predictions, 10, [smooth, support]))
+    selected = {k: pos for k, _, pos in edges if k in ("example", "vs_controls")}
+    assert selected == {"example": ((1, 0), 1), "vs_controls": ((1, 2), 1)}
+
+
 def _params():
     return json.loads(Path("configs/patch.json").read_text())["methods"]["patch"][
         "params"

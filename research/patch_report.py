@@ -75,7 +75,7 @@ def _contributions(paths, metric=0, suffix=""):
     }
 
 
-def _edges(case, voted, predictions, span):
+def _edges(case, voted, predictions, span, controls=()):
     """Excess contrast across visible/holdout seams and within voted holdout."""
     visible = np.isfinite(case.truth) & ~case.holdout
     for axis in (0, 1):
@@ -101,11 +101,21 @@ def _edges(case, voted, predictions, span):
                 yield label, len(excess[0]), (np.sum(excess, axis=1), worse)
         # Find a spurious edge between two voted pixels with weak true contrast.
         weak = inside & (np.abs(truth) <= 0.01)
-        gap = np.abs(candidate) - np.maximum(np.abs(baseline), np.abs(truth))
-        if weak.any():
+        if not weak.any():
+            continue
+        reference = np.maximum(np.abs(baseline), np.abs(truth))
+        references = {"example": reference}
+        if controls:
+            # A large edge vs axes may already be produced by smoothing alone.
+            for mean in controls:
+                contrast = np.diff(mean.astype(float), axis=axis) / span
+                reference = np.maximum(reference, np.abs(contrast))
+            references["vs_controls"] = reference
+        for label, ref in references.items():
+            gap = np.abs(candidate) - ref
             pos = np.unravel_index(np.where(weak, gap, -np.inf).argmax(), gap.shape)
             if gap[pos] > 0:
-                yield "example", gap[pos], (pos, axis)
+                yield label, gap[pos], (pos, axis)
 
 
 def _trace(case, config, position, axis, predictions, span):
@@ -237,15 +247,18 @@ def report(run):
             if path == "fallback" and c.mask_kind != "cutoff":
                 paths["non_cutoff", path].append(record)
         if c.mask_kind in ("lakes", "blobs"):
-            for name, count, value in _edges(c, voted, predictions, span):
-                if name == "example":
-                    examples[c.mask_kind].append((count, c, value, span))
+            controls = [
+                means[m] for m in ("patch_smooth", "patch_support") if m in means
+            ]
+            for name, count, value in _edges(c, voted, predictions, span, controls):
+                if name in ("example", "vs_controls"):
+                    examples[name, c.mask_kind].append((count, c, value, span))
                 else:
                     sums, worse = value
                     edges[c.mask_kind, name].append((count, sums, worse))
 
-    traces = {}
-    for kind, choices in examples.items():
+    traces = defaultdict(dict)
+    for (name, kind), choices in examples.items():
         for _, case, (pos, axis), span in sorted(choices, key=lambda e: -e[0]):
             predictions, _ = _load_pair(rows, case, methods)
             trace = _trace(case, config, pos, axis, predictions, span)
@@ -254,7 +267,7 @@ def report(run):
                     if method in ("patch_smooth", "patch_support"):
                         end = float(mean[tuple(trace["end"])])
                         trace[method] = (end - float(mean[tuple(pos)])) / span
-                traces[kind] = trace
+                traces[name][kind] = trace
                 break
 
     summaries = {
@@ -286,7 +299,8 @@ def report(run):
             }
             for (kind, name), values in edges.items()
         },
-        "examples": traces,
+        "examples": traces["example"],
+        "examples_vs_controls": traces["vs_controls"],
     }
 
 
