@@ -103,8 +103,9 @@ garantiert weder bessere Fehler noch stufenlose Übergänge.
   Einheiten mit s / R. R ist nur im Verlust die Spannweite aller vor der
   Zusatzmaske bekannten Werte des Falls, bei null eins. Außerhalb H den
   Fehler vor der Reduktion ausblenden, keine NaN-Multiplikation.
-  Für einen definierten Gradienten bei perfektem Fit wird nur beim
-  Rückwärtslauf im normierten Wurzelargument 10⁻¹² addiert.
+  Für einen definierten Gradienten bei perfektem Fit steht im
+  Trainingsverlust √(MSE / R² + 10⁻¹²), wobei MSE in Originaleinheiten
+  gemessen wird. Für innere Prüfung und Auswertung entfällt der Zusatz.
 - Addiere 0,0002 × Mittel über H der Summe (wᵢ − 1/K)² über die K aktiven
   Verfahren. Bei der Auswahl zählt nur der unregularisierte Fehler.
   Das Fallgewicht ist 1 / (30 × Bilder dieser Zelle × Wiederholungen dieses
