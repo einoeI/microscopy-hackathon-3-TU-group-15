@@ -1,0 +1,14 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "fourier": {
+      "predict": "examples.fourier:predict",
+      "params": {"max_peaks": 12, "phase_sigma": 4.0},
+      "calibration": "constant"
+    }
+  }
+}
