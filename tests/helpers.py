@@ -1,11 +1,35 @@
 """Shared checks and synthetic inputs for the offline tests."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from trustfill.api import DATASETS
+from trustfill.adapters import checked_prediction
+from trustfill.api import DATASETS, Input, Prediction, Reconstructor
+
+
+def assert_masked_prediction(
+    predict: Reconstructor, x: Input, *, hidden=1e30, repeat_seed=None
+) -> Prediction:
+    """Compare raw predictions before the runner can restore measured pixels."""
+    image, mask = x.image.copy(), x.mask.copy()
+    payload = np.where(mask, hidden, image)
+    seed = x.seed if repeat_seed is None else repeat_seed
+    altered = replace(x, image=payload.copy(), seed=seed)
+
+    p = predict(x)
+    repeat = predict(altered)
+    np.testing.assert_array_equal(x.image, image)
+    np.testing.assert_array_equal(x.mask, mask)
+    np.testing.assert_array_equal(altered.image, payload)
+    np.testing.assert_array_equal(p.mean[~mask], image[~mask])
+    np.testing.assert_array_equal(p.mean, repeat.mean)
+    np.testing.assert_equal(p.metadata, repeat.metadata)
+    json.dumps(p.metadata, allow_nan=False)
+    assert np.isfinite(checked_prediction(x, p).mean).all()
+    return p
 
 
 def write_cutoff_source(source, *, noise_seed=None):
