@@ -1,0 +1,21 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "axes_distance": {"predict": "trustfill.reference:axes", "calibration": "distance"},
+    "nlm": {
+      "predict": "examples.nlm:predict",
+      "params": {
+        "patch_size": 13,
+        "min_overlap": 8,
+        "local_radius": 4,
+        "search_radius": 48,
+        "extra_shifts": 36
+      },
+      "calibration": "distance"
+    }
+  }
+}
