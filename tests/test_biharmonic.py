@@ -137,6 +137,47 @@ def test_solver_error_falls_back(monkeypatch):
     np.testing.assert_allclose(p.mean, axes(x).mean, rtol=0, atol=1e-12)
 
 
+def test_nonfinite_solution_falls_back(monkeypatch):
+    def nan_solver(work, roi, region):
+        return np.full(int(region.sum()), np.nan)
+
+    monkeypatch.setattr(biharmonic, "_solve_region", nan_solver)
+    truth, mask = textured(seed=8), holes()
+    x = make(truth, mask)
+    p = biharmonic.predict(x)
+    assert p.metadata["fallback_reasons"] == {"nonfinite": 3}
+    assert np.all(np.isfinite(p.mean))
+    np.testing.assert_allclose(p.mean, axes(x).mean, rtol=0, atol=1e-12)
+
+
+def test_excursion_guard_falls_back_and_can_be_disabled(monkeypatch):
+    def blown_up(work, roi, region):
+        return np.full(int(region.sum()), 1e3)  # far outside the visible range
+
+    monkeypatch.setattr(biharmonic, "_solve_region", blown_up)
+    truth, mask = textured(seed=9), holes()
+    x = make(truth, mask, max_depth=None)
+    p = biharmonic.predict(x)
+    assert p.metadata["fallback_reasons"] == {"excursion": 3}
+    np.testing.assert_allclose(p.mean, axes(x).mean, rtol=0, atol=1e-12)
+    unguarded = biharmonic.predict(make(truth, mask, max_depth=None, max_excursion=None))
+    assert unguarded.metadata["fallback_regions"] == 0
+    assert unguarded.mean[mask].max() > truth.max() + 100
+
+
+def test_excursion_guard_on_real_step_overshoot():
+    # Same step as above: the true solve overshoots, so a zero tolerance
+    # must reject the region and use axes there.
+    truth = np.where(np.indices((40, 40))[1] <= 20, 0.0, 1.0)
+    mask = np.zeros_like(truth, dtype=bool)
+    mask[15:25, 22:30] = True
+    x = make(truth, mask, max_excursion=0.0)
+    p = biharmonic.predict(x)
+    assert p.metadata["fallback_reasons"] == {"excursion": 1}
+    np.testing.assert_allclose(p.mean, axes(x).mean, rtol=0, atol=1e-12)
+    assert p.metadata["overshoot_pixels"] == 0
+
+
 def test_cutoff_block_beyond_depth_takes_axes_median():
     truth, mask = textured((60, 40), seed=7), np.zeros((60, 40), dtype=bool)
     mask[30:, :] = True  # cutoff: everything below row 30 is missing
