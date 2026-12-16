@@ -22,7 +22,7 @@ def make_input(case: Case, config: dict, seed: int) -> Input:
     image.flags.writeable = mask.flags.writeable = False
     # Fresh arrays: even views of the model input cannot expose hidden values.
     key = f"{seed}/{case.seed}/{case.case_id}".encode()
-    derived = int.from_bytes(hashlib.sha256(key).digest()[:8], "little")
+    derived = int.from_bytes(hashlib.sha256(key).digest()[:4], "little")
     return Input(
         image, mask, case.dataset, case.mask_kind, copy.deepcopy(config), derived
     )

@@ -34,3 +34,24 @@ def test_native_shapes_groups_and_visible_scaling(tmp_path):
     for kind in ("cutoff", "lakes"):
         with pytest.raises(ValueError):
             d.example(0, "stem", kind, 1)
+
+
+def test_cutoff_horizons_vary_reproducibly(tmp_path):
+    path = tmp_path / "mos2.npz"
+    np.savez(
+        path,
+        images=np.ones((1, 64, 64), dtype=np.float32),
+        sample_ids=["a"],
+        source="test",
+        license="test",
+    )
+    d = load_pretraining(path)
+
+    def starts():
+        return [
+            np.nonzero(d.example(0, "afm_height", "cutoff", s).holdout)[0].min()
+            for s in range(40)
+        ]
+
+    assert len(set(starts())) == 5
+    assert starts() == starts()

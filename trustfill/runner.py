@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 import numpy as np
+from filelock import FileLock
 
 from . import data
 from .adapters import Examples, checked_array, checked_prediction, make_input, resolve
@@ -54,11 +57,13 @@ def split(cases, config, fold):
     return roles
 
 
-def model_config(method, train_cases, seed, folder, fold):
+def model_config(method, train_cases, seed, folder, fold, allowed_train_ids=None):
     config = method.get("params", {}).copy()
     if "checkpoint" in config:
         raise ValueError("use method.checkpoint, not params.checkpoint")
     train_ids = {c.image_id for c in train_cases}
+    if allowed_train_ids is None:
+        allowed_train_ids = train_ids
     if "checkpoint" in method:
         config["checkpoint"] = method["checkpoint"].format(fold=fold)
         initial = Path(config["checkpoint"])
@@ -68,7 +73,7 @@ def model_config(method, train_cases, seed, folder, fold):
             origin = json.loads(read_json(metadata))
             if (
                 origin["sha256"] != checksum(initial)
-                or not set(origin["train_images"]) <= train_ids
+                or not set(origin["train_images"]) <= allowed_train_ids
             ):
                 raise ValueError(
                     "checkpoint hash mismatch or training images outside current Train split"
@@ -103,6 +108,38 @@ def model_config(method, train_cases, seed, folder, fold):
     return config, json.loads(read_json(log))
 
 
+def prepare_model(method, roles, seed, folder, fold, cache, allowed_train_ids):
+    """Share a fit across calibration variants and unrelated run-config changes."""
+    train = roles["train"]
+    if "train" not in method:
+        return model_config(method, train, seed, folder, fold, allowed_train_ids)
+    # cache already identifies the model, software, manifest, seed and initial checkpoint.
+    fit = cache / "training" / digest([fold, seed, [c.case_id for c in train]])
+    fit.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(fit / "training.lock")):
+        # Prefer an already completed run if its shared cache has been pruned.
+        saved = folder / "training.json"
+        if (
+            not (fit / "model.pt").exists()
+            and saved.exists()
+            and (folder / "model.pt").exists()
+        ):
+            previous = json.loads(read_json(saved))
+            if previous["sha256"] == checksum(folder / "model.pt"):
+                with atomic(fit / "model.pt") as tmp:
+                    shutil.copyfile(folder / "model.pt", tmp)
+                save_json(fit / "training.json", previous)
+        params, log = model_config(method, train, seed, fit, fold, allowed_train_ids)
+        # Keep each run independently exportable even if the shared cache is removed.
+        target = folder / "model.pt"
+        if not target.exists() or checksum(target) != log["sha256"]:
+            with atomic(target) as tmp:
+                shutil.copyfile(params["checkpoint"], tmp)
+        save_json(folder / "training.json", log)
+    params["checkpoint"] = str(target)
+    return params, log
+
+
 class Predictor:
     """Lazy factory: a full cache hit needs no model initialization."""
 
@@ -114,13 +151,25 @@ class Predictor:
     def __call__(self, case):
         x = make_input(case, self.params, self.seed)
         path = self.cache / f"{case.case_id}.npz"
-        if path.exists():
-            try:
-                p, seconds = load_prediction(path)
-                self.hits += 1
-                return x, p, seconds
-            except (BadZipFile, ValueError, KeyError, EOFError):
-                pass
+        # Serialize cache misses within a channel. Competing calibration
+        # variants must use the exact same raw prediction, including samples.
+        if path.exists() and (cached := self._read(path)) is not None:
+            return x, *cached
+        self.cache.mkdir(exist_ok=True, parents=True)
+        with FileLock(str(self.cache / f"{case.dataset}.lock")):
+            if path.exists() and (cached := self._read(path)) is not None:
+                return x, *cached
+            return self._infer(x, path)
+
+    def _read(self, path):
+        try:
+            cached = load_prediction(path)
+        except (BadZipFile, ValueError, KeyError, EOFError):
+            return None
+        self.hits += 1
+        return cached
+
+    def _infer(self, x, path):
         start = time.perf_counter()
         if self.predict is None:
             self.predict = (
@@ -166,8 +215,13 @@ def score(case, row, folder, predictor, calibrator):
                     raise BadZipFile("corrupt prediction")
             with np.load(path, allow_pickle=False) as archive:
                 saved = json.loads(str(archive["row"]))
-                if {"mean", "std"} <= set(archive.files) and all(
-                    saved[k] == v for k, v in row.items()
+                if (
+                    (
+                        not saved.get("samples_path")
+                        or Path(saved["samples_path"]).is_file()
+                    )
+                    and {"mean", "std"} <= set(archive.files)
+                    and all(saved[k] == v for k, v in row.items())
                 ):
                     return dict(saved, prediction=str(path)), True
         except (BadZipFile, ValueError, KeyError, EOFError):
@@ -191,11 +245,14 @@ def score(case, row, folder, predictor, calibrator):
         seed=x.seed,
         cutoff=profile,
     )
+    if p.samples is not None:
+        result["samples_path"] = str(predictor.cache / f"{case.case_id}.npz")
+        p = replace(p, samples=None)
     save_prediction(path, p, seconds, std=std, row=encode(result))
     return result, False
 
 
-def rotation(name, method, roles, run, cache, seed, fold, mode):
+def rotation(name, method, roles, run, cache, seed, fold, mode, allowed_train_ids=None):
     start = time.perf_counter()
     folder = run / name / str(fold)
     rows = []
@@ -212,6 +269,7 @@ def rotation(name, method, roles, run, cache, seed, fold, mode):
             "method": name,
             "group_id": c.group_id,
             "calibration_id": calibration_id,
+            "calibration": method["calibration"],
             "case_id": c.case_id,
             "dataset": c.dataset,
             "image_id": c.image_id,
@@ -222,21 +280,29 @@ def rotation(name, method, roles, run, cache, seed, fold, mode):
         }
 
     calibration_channels = {c.dataset for c in roles["calibration"]}
+    calibration_errors = {}
     stage = "training"
     try:
-        params, training = model_config(
-            method, roles["train"], seed + fold, folder, fold
+        params, training = prepare_model(
+            method, roles, seed + fold, folder, fold, cache, allowed_train_ids
         )
         if training:
-            cache = cache / digest([params, training["sha256"]])
+            cache = cache / training["sha256"]
             folder = folder / training["sha256"]
         predictor = Predictor(method, params, seed, cache)
         calibrator = Calibrator(method["calibration"])
         for c in roles["calibration"]:
             stage = f"calibration {c.case_id}"
-            x, p, _ = predictor(c)
-            calibrator.update(x, p, c.truth, c.holdout, c.image_id, c.group_id)
+            if c.dataset in calibration_errors:
+                continue
+            try:
+                x, p, _ = predictor(c)
+                calibrator.update(x, p, c.truth, c.holdout, c.image_id, c.group_id)
+            except Exception as exc:  # noqa: BLE001 - isolate adapter failures by channel
+                calibration_errors[c.dataset] = f"{stage}: {type(exc).__name__}: {exc}"
+                calibrator.discard(c.dataset)
         state = calibrator.state()
+        state["failed_channels"] = calibration_errors
         calibration_id = digest(state)
         save_json(folder / "calibration.json", state)
     except Exception as exc:  # noqa: BLE001 - record adapter failures without discarding other results
@@ -246,6 +312,8 @@ def rotation(name, method, roles, run, cache, seed, fold, mode):
 
     for c in validation:
         try:
+            if c.dataset in calibration_errors:
+                raise ValueError(calibration_errors[c.dataset])
             if c.dataset not in calibration_channels:
                 raise ValueError(
                     f"{c.dataset} has no calibration groups for this rotation"
@@ -292,7 +360,17 @@ def run_method(job):
             ]
         )
         rows.extend(
-            rotation(name, method, roles, run, root / "cache" / key, seed, fold, mode)
+            rotation(
+                name,
+                method,
+                roles,
+                run,
+                root / "cache" / key,
+                seed,
+                fold,
+                mode,
+                {c.image_id for c in data.select(cases, "full", fold, "train")},
+            )
         )
     return rows
 

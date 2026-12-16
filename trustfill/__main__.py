@@ -37,10 +37,21 @@ def main():
         p.add_argument("--ranking", type=Path, default=Path("configs/ranking.json"))
     for p in (rank, charts):
         p.add_argument("run", type=Path)
+    rank.add_argument("others", type=Path, nargs="*", help="other compatible runs")
+    original = commands.add_parser(
+        "export", help="pack original images locally, no upload"
+    )
+    original.add_argument("run", type=Path)
+    original.add_argument("--method", required=True)
+    original.add_argument("--fold", type=int, choices=range(5), required=True)
     args = parser.parse_args()
     start = time.perf_counter()
     if args.action == "rank":
-        rerank(args.run, args.ranking)
+        rerank(args.run, args.ranking, args.others)
+    elif args.action == "export":
+        from .export import export
+
+        print(export(args.run, args.method, args.fold))
     elif args.action == "plot":
         plot(args.run, args.case)
     else:

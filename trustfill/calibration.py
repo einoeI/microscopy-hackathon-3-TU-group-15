@@ -74,7 +74,7 @@ class Calibrator:
     """
 
     def __init__(self, kind: str) -> None:
-        if kind not in {"constant", "distance", "scale"}:
+        if kind not in {"constant", "mask", "distance", "scale"}:
             raise ValueError(f"unknown calibration kind {kind!r}")
         self.kind = kind
         self._images: dict[tuple[str, str, str], dict[int, _MeanSquare]] = {}
@@ -124,6 +124,12 @@ class Calibrator:
                 image.setdefault(int(index), _MeanSquare()).add(
                     float(totals[index] / counts[index])
                 )
+        self._parameters = None
+
+    def discard(self, dataset: str) -> None:
+        """Remove partial evidence before fitting a shared scale on remaining channels."""
+        self._images = {k: v for k, v in self._images.items() if k[0] != dataset}
+        self._groups = {k: v for k, v in self._groups.items() if k[0] != dataset}
         self._parameters = None
 
     def _fit(self) -> dict:
@@ -182,9 +188,13 @@ class Calibrator:
                 "masks": masks,
             }
 
+        single_group = sorted(
+            name for name, stats in datasets.items() if stats["groups"] == 1
+        )
         global_std = _root(float(np.mean(dataset_mse))) if dataset_mse else None
         parameters = {
             "kind": self.kind,
+            "single_group_channels": single_group,
             "cases": cases,
             "images": sum(map(len, images_by_dataset.values())),
             "input_scale": "visible_range_or_one",
@@ -215,11 +225,13 @@ class Calibrator:
         else:
             dataset = params["datasets"].get(x.dataset)
             relative = params["global_relative_std"]
-            if dataset and dataset["groups"] >= _MIN_GROUPS:
+            if dataset:
                 relative = dataset["relative_std"]
             mask = dataset["masks"].get(x.mask_kind) if dataset else None
-            if self.kind == "distance" and mask and mask["groups"] >= _MIN_GROUPS:
+            supported = mask and mask["groups"] >= _MIN_GROUPS
+            if self.kind in {"distance", "mask"} and supported:
                 relative = mask["relative_std"]
+            if self.kind == "distance" and supported:
                 bin_std = [
                     bin_stats["relative_std"]
                     if bin_stats["groups"] >= _MIN_GROUPS
@@ -232,6 +244,13 @@ class Calibrator:
         result = np.zeros(x.image.shape, dtype=np.float64)
         result[x.mask] = np.clip(sigma, floor, _FLOAT32.max)
         return result
+
+    @classmethod
+    def from_state(cls, state: dict):
+        """Restore frozen calibration parameters for offline original-image export."""
+        instance = cls(state["kind"])
+        instance._parameters = deepcopy(state)
+        return instance
 
     def state(self) -> dict:
         """Return fitted parameters and calibration coverage as JSON-native values."""

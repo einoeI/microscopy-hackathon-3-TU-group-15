@@ -95,3 +95,29 @@ def test_calibration_rejects_an_unfitted_prediction_or_a_leaking_holdout():
     with pytest.raises(ValueError, match="subset of the input mask"):
         cal.update(x, p, truth, holdout, "a")
     assert cal.state()["cases"] == 0
+
+
+@pytest.mark.parametrize("kind", ["constant", "mask", "distance"])
+def test_one_calibration_group_uses_channel_not_global(kind):
+    cal = Calibrator(kind)
+    for i, err in enumerate([2, 4]):
+        cal.update(
+            *_case([err], dataset="kpfm", mask_kind=["blobs", "cutoff"][i]),
+            str(i),
+            "pair",
+        )
+    cal.update(*_case([200], dataset="stem"), "other")
+    x, p, *_ = _case([0], dataset="kpfm")
+    assert cal.predict(x, p)[0, -1] == pytest.approx(np.sqrt(10))
+    assert "kpfm" in cal.state()["single_group_channels"]
+
+
+def test_mask_calibration_is_constant_within_mask_and_restorable():
+    cal = Calibrator("mask")
+    for image in ["a", "b"]:
+        cal.update(*_case([1, 3]), image)
+        cal.update(*_case([10, 10], mask_kind="cutoff"), image)
+    restored = Calibrator.from_state(json.loads(json.dumps(cal.state())))
+    for kind, expected in [("blobs", np.sqrt(5)), ("cutoff", 10)]:
+        x, p, *_ = _case([0] * 8, mask_kind=kind)
+        np.testing.assert_allclose(restored.predict(x, p)[x.mask], expected)
