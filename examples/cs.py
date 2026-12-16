@@ -136,7 +136,11 @@ def cs_inpaint(
             u[visible] = f[visible]
             alpha_new = _soft(_forward(u), float(lam))
             iterations += 1
-            change = float(np.linalg.norm(alpha_new - alpha) * scale)
+            # Plain numpy reduction: np.linalg.norm calls multithreaded BLAS
+            # every iteration, which dominated the runtime and made the stop
+            # decision depend on the thread count.
+            step = alpha_new - alpha
+            change = float(np.sqrt(np.sum(step * step)) * scale)
             t_new = 0.5 * (1.0 + np.sqrt(1.0 + 4.0 * t * t))
             y = alpha_new + ((t - 1.0) / t_new) * (alpha_new - alpha)
             alpha, t = alpha_new, t_new

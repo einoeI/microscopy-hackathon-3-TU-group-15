@@ -132,3 +132,10 @@ def test_invalid_parameters(params):
     truth = lattice()
     with pytest.raises(ValueError):
         cs.predict(make_input(truth, hole(), config=params))
+
+
+def test_soft_threshold_keeps_dc_and_shrinks_the_rest():
+    alpha = np.array([[5.0, -0.3], [0.05, 2.0]])
+    out = cs._soft(alpha, 0.1)
+    assert out[0, 0] == 5.0  # DC is not penalised
+    np.testing.assert_allclose(out, [[5.0, -0.2], [0.0, 1.9]])
