@@ -29,6 +29,10 @@ Der [Versuchscode](../pfm_probe.py) braucht nur NumPy (hier 2.5.5). Er prüft, o
 
 Für jede Achse interpolieren wir zwischen den nächsten sichtbaren Werten linear. Am Rand gilt der letzte sichtbare Wert. Fehlt auf einer Achse jede Stützstelle, nutzt die kombinierte Variante allein die andere. Ohne gültige Achse greift der Median aller sichtbaren Werte. Das erklärt den Gleichstand mit dem Median bei horizontalem Füllen komplett fehlender Zeilen.
 
+## Bezug zum Kalman-Filter
+
+Bei `scan_lines` nutzt die lineare Interpolation bereits Messwerte oberhalb und unterhalb der Lücke. Hier muss [Kalman mit RTS](Reddy-Kalinin.md) zeigen, ob die zusätzlich geschätzte Steigung hilft. Bei `cutoff` war der Median besser als das Kopieren der letzten Zeile. Eine fortgeschriebene Steigung könnte noch stärker abdriften. Deshalb im [Folgeversuch](Versuchsplan.md) den Fehler nach Abstand von der letzten Messung aufschlüsseln. Die Tabelle oben enthält bisher nur Median und Interpolation.
+
 ## Was offen bleibt
 
 - Die ursprünglichen Löcher bleiben bestehen. Die Eingaben sind also doppelt maskiert. Besonders bei Scanabbrüchen können sich Masken vollständig überdecken. Es gibt nur drei bis vier Masken pro Typ und wiederverwendete Bilder. Kleine Differenzen sind kein belastbarer Rangvergleich.

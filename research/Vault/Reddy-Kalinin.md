@@ -75,13 +75,9 @@ Bei bekannter Maske liegt TV rund 17 % unter dem Fehler von M10. TV bevorzugt Fl
 
 Im separaten Vergleich mit 120 synthetischen Fällen, zwölf Modellvarianten und zwei Ausgabestufen entstehen 2.880 Einträge. Tabelle S4 berichtet im Mittel 9,50 % weniger RMSE durch Qualitätsgewichtung und 6,61 % weniger durch RTS. Sechs statt zwei Zustandsgrößen bringen keinen klaren Vorteil. Die getestete laterale Korrektur erhöht den Fehler im Mittel um 3,35 %, die konkrete Fusion beider Messrichtungen um 66,26 %. Diese Effekte stammen aus gepaarten Variantenvergleichen. Sie lassen sich weder addieren noch als Ergebnis für M07 allein lesen. Die Autoren weisen auf die Abhängigkeit mehrerer Einträge desselben Falls hin.
 
-## Unser Vergleich auf denselben Bildern
+## Wie wir die Referenz einsetzen
 
-1. **Drei Referenzen fixieren.** Lineare Interpolation aus der [PFM-Probe](PFM-Probe.md), TV mit festgehaltenen Messwerten und eine maskenbewusste S2-Variante mit RTS. Letztere als Anpassung kennzeichnen. Separat auf synthetisch beschädigten vollständigen Zeilen prüfen, wie gut M07 den Defekt selbst entdeckt.
-2. **Die Maske korrekt nutzen.** Bei fehlenden Pixeln das Messupdate überspringen, die Kovarianz weiterpropagieren und diese Pixel aus der Rauschschätzung nehmen. Bei fehlender erster Zeile pro Spalte mit einer breiten Anfangsverteilung starten. Der Originalcode übernimmt direkt die erste Beobachtung. Unveränderte NaNs würden die Rechnung vergiften. Bekannte Pixel vor Ausgabe zurücksetzen.
-3. **Unsere Verbesserungen einzeln testen.** Bei inneren Linienlücken RTS gegen den reinen Vorwärtsfilter messen. Bei `cutoff` die Steigung mit wachsender Entfernung dämpfen und gegen Median und letzte Zeile vergleichen. Bei lokalen Löchern zusätzlich die horizontale Richtung nutzen. Bei STEM eine periodische Alternative prüfen. Die experimentellen Gittertests des Papers betreffen STM, eine andere Messmethode als HAADF-STEM.
-4. **Fair kalibrieren.** Auch TV und Interpolation erhalten eine empirische Fehlerkarte aus Maskentyp, Randabstand und lokalem Kontrast. Für S2 rohe und nachkalibrierte Streuung getrennt zeigen. Alle Varianten auf denselben reservierten Bildern kalibrieren und auf anderen Bildern testen. Keine benachbarten Patches über die Teilmengen verteilen.
-5. **Erfolg vorab definieren.** Vorschlag für die Gruppe ist ein niedrigerer mittlerer CRPS gegenüber beiden starken Referenzen bei mindestens gleich gutem NRMSE. Zusätzlich 90-%-Abdeckung, Kalibrierfehler und Wand- oder Gittertreue pro Maskenart ausweisen. Bei Zielkonflikten klar benennen, welche Messgröße sich verschlechtert. Die [Challenge](../../challenge/Introduction.md#scoring) gibt keine einzelne kombinierte Rangzahl vor.
+Im [Versuchsplan](Versuchsplan.md) stehen die drei Vergleichsverfahren, die Prüfungen pro Maske und das vorgeschlagene Erfolgskriterium. Die [Kalibrierungsnotiz](Unsicherheit.md) beschreibt die Übertragung von M08 auf eine einzelne Aufnahme. Bei [STEM](STEM.md) bleibt die Übertragung eine eigene Hypothese. Die experimentellen Gittertests des Papers betreffen STM, eine andere Messmethode als HAADF-STEM.
 
 ## Lehrversuch reproduzieren
 

@@ -58,7 +58,7 @@ Neuere Arbeiten optimieren nicht alle dasselbe Kriterium. Ergebnisse aus FFHQ/Pl
 ## Empfehlung für den Challenge-Einsatz
 
 - Pro Messkanal und Maskenart dieselben zurückgehaltenen Daten für alle Modelle verwenden. Die [Kalibrierung](Unsicherheit.md) auf getrennten Bildern vornehmen.
-- Erst kostengünstige Interpolations-/scanachsenbasierte und LaMa-ähnliche Baselines vergleichen. Ein Diffusionsmodell nur dann beibehalten, wenn der Scoring-Server messbar bessere Rekonstruktion und CRPS/Kalibrierung ausweist.
+- Den Mittelwert der generierten Bilder mit Interpolation, TV und der [Kalman-RTS-Referenz](Reddy-Kalinin.md) vergleichen. Die Streuung separat gegen deren kalibrierte Fehlerkarten prüfen. Für alle Verfahren denselben [Versuchsplan](Versuchsplan.md) verwenden.
 - Diffusionssamples mit beobachteten Pixeln hart konditionieren, ihre `std` nicht ungeprüft als Fehlerbalken interpretieren und Mittelwert/Standardabweichung auf den fehlenden Pixeln auf getrennten Kalibrierbildern je Maskenklasse prüfen.
 - Zusätzlich die physikalischen Diagnosebilder ansehen: PFM-Wandposition und -schärfe, AFM-Topographiekontinuität, KPFM-Kontrast, STEM-Fourierpeaks/Atomabstände. Solche Prüfungen ergänzen die Challenge-Metriken, ersetzen sie aber nicht.
 - Größere `lakes` und `cutoff` als erwartbar unsicher behandeln. Wenn das Modell mehrere plausible Lösungen gibt, ist das eine Information über die Datenlücke, nicht automatisch ein Anlass, den Mittelwert als exakte Messung auszugeben.

@@ -62,7 +62,7 @@ Die Challenge-Normalisierung erfolgt pro Bild an der wahren Datenrange. Darum so
 
 ## Auswahlregel
 
-Zuerst einfache Referenzen getrennt je Maskenklasse messen (Nearest/linear/cubic, Zeileninterpolation, Fourier-/sparse baseline). Dann LaMa oder ein anderes mask-konditioniertes Netz mit Challenge-ähnlichen synthetischen Masken prüfen. Photoprioren oder Diffusion sind erst sinnvoll, wenn ihr Nutzen im Challenge-Scoring und an Domänen-/Gitterdiagnostik die erhöhten Kosten und Halluzinationsrisiken rechtfertigt. Für `cutoff` kein Versprechen über echte Vorhersagbarkeit machen: die fehlende Scanregion ist extrapoliert, nicht interpoliert.
+Für die Challenge zuerst Interpolation, Total Variation und den [sequenziellen Schätzer von Reddy und Kalinin](Reddy-Kalinin.md) auf denselben Lücken vergleichen. TV bevorzugt kleine räumliche Änderungen und kann einzelne scharfe Übergänge erhalten. Der sequenzielle Schätzer schreibt dagegen die lokale Steigung entlang der Scanrichtung fort. An einer verdeckten Stufe können beide Verfahren scheitern, wenn auch auf unterschiedliche Weise. Deshalb Lage und Höhe der Stufe zusätzlich zum mittleren Fehler prüfen. LaMa und Diffusionsverfahren anschließend mit demselben [Versuchsplan](Versuchsplan.md) bewerten.
 
 ## Literaturauswahl (Primärquellen)
 

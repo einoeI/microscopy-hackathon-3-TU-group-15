@@ -4,13 +4,15 @@
 
 Wie gut lässt sich ein fehlender Messwert aus seiner Umgebung vorhersagen? Die wichtigste Unterscheidung ist, ob auf beiden Seiten der Lücke Messwerte liegen. Eine übersprungene Zeile lässt sich häufig interpolieren. Nach einem Scanabbruch muss man vorhersagen, wie lange beobachtete Strukturen weiterlaufen. Auch ein sehr plausibles Bild kann dabei neue Defekte verbergen.
 
-**Unsere Empfehlung für den ersten Vergleich** ist eine richtungsabhängige Interpolation mit empirisch geschätzter Unsicherheit. Für PFM und KPFM einen lokalen Gaußprozess ergänzen, für STEM einen periodischen Ansatz. Die Scanfortsetzung jeweils separat gegen eine einfache konstante Vorhersage prüfen. Diese Auswahl ist ein Vorschlag für die Experimente. Einen Gesamtsieger auf den geheimen Testdaten kennen wir nicht.
+**Unser Ausgangspunkt ist [Reddy & Kalinin](Reddy-Kalinin.md).** Die Autoren schätzen für jede Spalte den Messwert und seine Änderung von Zeile zu Zeile. Ein Kalman-Filter sagt den Verlauf voraus. Die anschließende Rückwärtsglättung (RTS) nutzt später gemessene Zeilen, um die Schätzung in einer Lücke zu korrigieren. Im [Lehrversuch](RTS.png) sieht man, warum dieser Vorteil beim Scanabbruch wegfällt.
+
+**Was wollen wir übertreffen?** Bei uns sind die Lücken markiert. Im entsprechenden Vergleich des Papers erzielt Total Variation (TV) den kleinsten Fehler. Daher vergleichen wir eigene Verfahren mit einer an bekannte Masken angepassten Kalman-RTS-Variante und mit TV. Die [PFM-Probe](PFM-Probe.md) liefert die einfache Interpolationsreferenz. Der [Versuchsplan](Versuchsplan.md) legt fest, wie wir alle drei auf dieselben Daten anwenden und die Unsicherheit bewerten. Dieser Vergleich steht noch aus.
 
 ## Lesepfade
 
 | Frage | Notiz |
 |---|---|
-| Was müssen wir beim Paper des Opening Speakers übertreffen? | [Reddy & Kalinin mit Grafik, Rechenbeispiel und Vergleichsplan](Reddy-Kalinin.md) |
+| Wie funktioniert die Referenz und was zeigen die Autoren? | [Reddy & Kalinin mit Grafik, Rechenbeispiel und Vergleichsplan](Reddy-Kalinin.md) |
 | Welche externen Daten können wir zum Training nutzen? | [Datensätze, Lizenzen und geprüfte Beispieldateien](Trainingsdaten.md) |
 | Was passiert auf unseren Daten? | [PFM-Vorversuch mit sechs Maskenarten](PFM-Probe.md) |
 | Welche Methoden gibt es für gewöhnliche Bilder? | [Inpainting von Grund auf](Inpainting.md) |

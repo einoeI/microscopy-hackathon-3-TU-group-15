@@ -11,6 +11,7 @@ Die Zielgröße ist der fehlende **Messwert** unter Kenntnis der sichtbaren Pixe
 | Ansatz | Was die Karte liefert | Typischer blinder Fleck |
 |---|---|---|
 | Fehler aus künstlichen Lücken | Empirische Fehlergröße für vergleichbare Geometrien und Umgebungen | Seltene Strukturen und neue Materialien |
+| [Kalman + RTS](Reddy-Kalinin.md) | Streuung des geschätzten Zustands unter dem angenommenen Verlauf von Wert und Steigung | Ein unerwarteter Richtungswechsel hinter dem Scanende kann weit außerhalb des Intervalls liegen |
 | Gaußprozess mit festem Kernel | Bedingte Varianz aus Lage der Messpunkte, Kernel und Rauschmodell | Bei identischer Geometrie unabhängig von den gemessenen Intensitäten |
 | Netz mit zwei Ausgängen | Ortsabhängiger Mittelwert und positive Varianz, z. B. per Softplus | Eine große Varianz kann systematischen Bias verdecken |
 | Ensemble | Variation zwischen Modellen plus deren jeweilige Vorhersagevarianz | Gemeinsamer Trainingsbias bleibt unsichtbar |
@@ -26,6 +27,12 @@ v=K^{-1}\sum_k\left[v_k+(\mu_k-\bar\mu)^2\right].
 $$
 
 Das ist die Varianz der endlichen Mischung. Bei unabhängigen Ziehungen aus einer unbekannten Verteilung stattdessen deren Stichprobenvarianz mit Nenner K−1 schätzen. Für beide Varianten gilt beim Rückweg aus einer Normierung y = a·x + b, dass die Standardabweichung mit |a| multipliziert wird. Der Offset beeinflusst nur den Mittelwert. [Lakshminarayanan et al., NeurIPS 2017](https://proceedings.neurips.cc/paper_files/paper/2017/hash/9ef2ed4b7fd2c810847ffa5fa85bce38-Abstract.html) liefern die Grundlage für den Ensemble-Vergleich.
+
+## Was wir aus der Kalibrierung von Reddy und Kalinin übernehmen
+
+Die Autoren lernen eine monotone Zuordnung von der rohen Unsicherheit zu einer empirisch angepassten Streuung. Bei den beschädigten Pixeln steigt die Abdeckung eines 95-%-Intervalls von 72,23 % auf 90,87 %. Sie bleibt damit 4,13 Prozentpunkte unter dem Ziel. [Tabelle S6 im Supplement, S. 31](https://arxiv.org/pdf/2609.10638v1#page=31) betrifft M08 mit zwei Aufnahmen. Die Zahl 90,87 % ist weder die Challenge-Metrik `coverage_90` noch ein Kalibrierungsnachweis für das Hauptmodell M07.
+
+Für unsere einzelne Aufnahme drei Varianten bei identischem Mittelwert vergleichen. Zuerst die Wurzel der geglätteten Wertvarianz verwenden, dann den globalen Faktor aus Schritt 3 unten, schließlich eine monotone Zuordnung auf separaten Kalibrierbildern. Dazu Pixel nach roher Streuung gruppieren und den beobachteten RMSE je Gruppe monoton anpassen. Bei wenigen unabhängigen Bildern prüfen, ob der einfache Faktor auf neuen Aufnahmen stabiler ist. Abdeckung und CRPS für innere Lücken und Scanenden getrennt berichten. Die empirische Anpassung an Messwerte enthält deren Rauschen bereits.
 
 ## Kalibrierung ohne geheime Referenzbilder
 
