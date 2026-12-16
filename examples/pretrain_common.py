@@ -5,6 +5,7 @@ External data serve only for pretraining, Challenge Train only for fine-tuning.
 Every statistic and every fill comes from the pixels that remain visible.
 """
 
+import copy
 import hashlib
 import json
 import math
@@ -354,6 +355,8 @@ def train_networks(
 ) -> list[dict]:
     """Train one network per family with AdamW, alternating families every step.
 
+    A non-finite loss stops training immediately with FloatingPointError.
+
     Snapshots of networks, optimizers, scalers and step are saved to folder every
     config["checkpoint_every"] steps and reloaded after an interruption. The folder is removed
     after the last step; the caller then saves the final weights.
@@ -410,6 +413,10 @@ def train_networks(
             batch = {key: value.to(device, non_blocking=True) for key, value in next(loaders[family]).items()}
             with torch.autocast(device.type, dtype=autocast_dtype, enabled=autocast_dtype is not None):
                 loss = compute_loss(network, batch)
+            if not torch.isfinite(loss):
+                raise FloatingPointError(
+                    f"{family}: non-finite loss {loss.item()} at step {step + 1} with precision {precision}. "
+                    "Training stopped; try precision float32 or a lower learning rate.")
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
@@ -473,4 +480,42 @@ def evaluate(
             with torch.autocast(device.type, dtype=autocast_dtype, enabled=autocast_dtype is not None):
                 losses.append(compute_loss(network, batch).item())
         result[f"{family}_validation_loss"] = float(np.mean(losses))
+    return result
+
+
+@torch.no_grad()
+def mode_gap(
+    networks: dict[str, nn.Module],
+    batches: dict[str, list[dict[str, torch.Tensor]]],
+    compute_output: Callable[[nn.Module, dict[str, torch.Tensor]], torch.Tensor],
+    device: torch.device,
+    autocast_dtype: torch.dtype | None,
+) -> dict[str, float]:
+    """Compare train and eval mode on identical batches; batch-independent networks agree.
+
+    Args:
+        networks: network per family.
+        batches: fixed batches per family.
+        compute_output: normalized prediction of a network, shape (batch, height, width).
+        device: computation device.
+        autocast_dtype: mixed precision type or None.
+
+    Returns:
+        Per family the holdout loss in both modes and the largest relative output difference
+        |train - eval| / |eval| over the batches.
+    """
+    result = {}
+    for family, family_batches in batches.items():
+        training, evaluation, gaps = [], [], []
+        for batch in family_batches:
+            batch = {key: value.to(device) for key, value in batch.items()}
+            with torch.autocast(device.type, dtype=autocast_dtype, enabled=autocast_dtype is not None):
+                output_eval = compute_output(networks[family].eval(), batch).float()
+                output_train = compute_output(copy.deepcopy(networks[family]).train(), batch).float()
+            evaluation.append(holdout_loss(output_eval, batch).item())
+            training.append(holdout_loss(output_train, batch).item())
+            gaps.append(((output_train - output_eval).norm() / output_eval.norm().clamp_min(1e-12)).item())
+        result[f"{family}_train_mode_loss"] = float(np.mean(training))
+        result[f"{family}_eval_mode_loss"] = float(np.mean(evaluation))
+        result[f"{family}_relative_mode_gap"] = float(np.max(gaps))
     return result

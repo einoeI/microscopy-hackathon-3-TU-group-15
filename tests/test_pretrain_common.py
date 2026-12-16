@@ -141,3 +141,32 @@ def test_external_sources_zoom_weight_and_split_by_group(tmp_path):
     assert counts == {"mos2": 60, "basno3": 4}
     # Both images of a group stay on one side of the split.
     assert all(len(source.images) % 2 == 0 for source in train + held_out)
+
+
+def test_non_finite_loss_stops_training(tmp_path):
+    rng = np.random.default_rng(10)
+    source = common.ImageSource("stem", [rng.normal(size=(32, 32)).astype(np.float32)], ("blobs",), 1.0, True)
+    stream = common.MaskedImageStream([source], _identity, 2, seed=11)
+
+    def loss(network, batch):
+        return common.holdout_loss(network(batch["inputs"])[:, 0, :, :] * float("nan"), batch)
+
+    config = {"steps": 5, "lr": 0.01}
+    with pytest.raises(FloatingPointError, match="stem: non-finite loss .* step 1"):
+        common.train_networks({"stem": torch.nn.Conv2d(2, 1, 3, padding=1)}, {"stem": stream}, loss, config, tmp_path / "state")
+
+
+def test_mode_gap_detects_batch_statistics():
+    rng = np.random.default_rng(12)
+    source = common.ImageSource("stem", [rng.normal(size=(32, 32)).astype(np.float32)], ("blobs",), 1.0, True)
+    batches = {"stem": [common.MaskedImageStream([source], _identity, 4, seed=13).batch(rng)]}
+    torch.manual_seed(0)
+    batch_norm = torch.nn.Sequential(torch.nn.Conv2d(2, 1, 3, padding=1), torch.nn.BatchNorm2d(1))
+    plain = torch.nn.Conv2d(2, 1, 3, padding=1)
+
+    def output(network, batch):
+        return network(batch["inputs"])[:, 0, :, :]
+
+    device = torch.device("cpu")
+    assert common.mode_gap({"stem": batch_norm}, batches, output, device, None)["stem_relative_mode_gap"] > 0.1
+    assert common.mode_gap({"stem": plain}, batches, output, device, None)["stem_relative_mode_gap"] == 0
