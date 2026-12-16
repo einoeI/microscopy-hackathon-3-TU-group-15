@@ -2,7 +2,7 @@
 
 [Adapter](../examples/nlm.py) · [Experiment](../configs/nlm.json) · [Pfadauswertung](../research/nlm_paths.py) · [Offline-Vertrag](EVALUATION.md)
 
-Auf allen **720 gepaarten Standard-Fällen** sinkt die mittlere NRMSE gegenüber `axes` um **2,80 %**, der normierte CRPS um **10,83 %**. Für die Vorhersagen braucht NLM rund 33-mal so lange wie `axes`. Am deutlichsten hilft die Methode bei STEM. Bei fehlenden Scanlinien ist die Achseninterpolation in den vier anderen Kanälen genauer.
+Auf **720 gepaarten Standard-Fällen** senkt NLM gegenüber `axes_distance` bei gleicher Distanzkalibrierung den normierten CRPS um **3,84 %** und die NRMSE um **2,80 %**. Für die Vorhersagen braucht NLM rund 33-mal so lange. Am deutlichsten hilft die Methode bei STEM. Bei PFM-Amplitude ist die NRMSE über alle Masken etwas höher als bei der Achseninterpolation.
 
 ## Reproduktion
 
@@ -34,16 +34,18 @@ Methodenstand `8bf25dc` auf Basis `7873e16`, Seed 152026, Rotation 1. Manifest-S
 
 | Lauf | Methode | Fälle | NRMSE ↓ | CRPS ↓ | SSIM ↑ | Inferenz gesamt |
 |---|---|---:|---:|---:|---:|---:|
-| Quick | axes | 30 | 0,05396 | 0,03590 | 0,67521 | 0,093 s |
-| Quick | axes_distance | 30 | 0,05396 | 0,03198 | 0,67521 | 0,093 s |
 | Quick | nlm | 30 | 0,05264 | 0,03139 | 0,68225 | 3,371 s |
-| Standard | axes | 720 | 0,07154 | 0,04756 | 0,65189 | 2,46 s |
-| Standard | axes_distance | 720 | 0,07154 | 0,04411 | 0,65189 | 2,46 s |
+| Quick | axes_distance | 30 | 0,05396 | 0,03198 | 0,67521 | 0,093 s |
+| Quick | axes | 30 | 0,05396 | 0,03590 | 0,67521 | 0,093 s |
 | Standard | nlm | 720 | **0,06954** | **0,04241** | **0,66126** | 80,42 s |
+| Standard | axes_distance | 720 | 0,07154 | 0,04411 | 0,65189 | 2,46 s |
+| Standard | axes | 720 | 0,07154 | 0,04756 | 0,65189 | 2,46 s |
 
 Die Zeitspalte summiert `inference_s` über alle Validierungsfälle einschließlich wiederverwendeter Vorhersagen. Die Achsenvarianten teilen sich den Rohcache. Quick dauerte 13,12 s, Standard anschließend 177,81 s inklusive Kalibrierung, aller drei Methoden und Berichten. Pro Rekonstruktor stammten 90 Rohvorhersagen aus Quick. Ein CPU-Worker, Ryzen 7 5800X, Python 3.14.4, höchstens 420,44 MiB RSS im Standard-Lauf, keine GPU. Die Standard-Vorhersagen und der Rohcache bleiben lokal für #34 und #38.
 
-Die NRMSE sinkt in 24, der CRPS in 27 von 30 Gruppen. `axes` verwendet eine konstante relative Streuung je Kanal. Bei gleicher Distanzkalibrierung wie `axes_distance` bleibt ein CRPS-Vorteil von **3,84 %**. Die Abdeckung des 90-%-Intervalls liegt bei 85,65 % für NLM und 89,62 % für `axes`. Die NLM-Intervalle sind im Mittel zu eng.
+Bei gleicher Distanzkalibrierung liegt der CRPS von NLM in **23 von 30 Gruppen** unter dem von `axes_distance` (0,04241 gegenüber 0,04411, **−3,84 %**). Die 90-%-Intervalle decken 85,65 % der Zielwerte bei NLM und 86,11 % bei `axes_distance` ab. Gegenüber `axes` mit konstanter relativer Streuung je Kanal sinkt der CRPS in 27 von 30 Gruppen (0,04241 gegenüber 0,04756, −10,83 %). Hier trägt auch die andere Kalibrierung zum Unterschied bei. Die Abdeckung von `axes` beträgt 89,62 %.
+
+Die NRMSE sinkt in 24 von 30 Gruppen. **In sechs Gruppen ist NLM ungenauer** als beide Achsenvarianten. Das betrifft Scanlinien bei AFM-Höhe, KPFM, PFM-Amplitude und Topographie sowie Lakes und ausgelassene Pixel bei PFM-Amplitude. Über alle sechs Masken ist NLM bei PFM-Amplitude damit insgesamt etwas schlechter (NRMSE 0,08767 gegenüber 0,08743).
 
 ## Struktur und Laufzeit
 
@@ -59,13 +61,29 @@ Bei kleinen STEM-Lücken liefern wiederkehrende Nachbarschaften fast überall ei
 
 Über alle fünf Kanäle sind die Gewinne bei Blobs (0,04648 / 0,04838 NRMSE) klarer als bei Lakes (0,08095 / 0,08109). Bei Scanlinien steigt die NRMSE auf 0,04858 / 0,04469. Die vertikale Interpolation nutzt die Messzeilen direkt ober- und unterhalb der Lücke. Für verschobene Patchpaare können gerade diese Zeilen auf einer Seite fehlen.
 
-## Rückfälle im Standard-Lauf
+## Patchmittel und Rückfälle im Standard-Lauf
 
-Die Auswertung verwendet nur H. Pro Zeile werden dieselben Zielpixel für beide Methoden ausgewertet, dann Wiederholungen pro Bild, Bilder pro Gruppe und vorhandene Gruppen gleich gemittelt. Die Pfade haben unterschiedliche Nenner. Ihre Werte lassen sich daher nicht über Pixelanteile zum Gesamtrang addieren. In den Rückfällen sind die Mittelwerte pixelgenau identisch. Unterschiede im CRPS kommen dort allein von der Kalibrierung.
+Die [Pfadauswertung](../research/nlm_paths.py) vergleicht beide Methoden auf denselben Zielpixeln der Prüfmaske H. Sie mittelt zuerst die Wiederholungen pro Bild, dann die Bilder pro Gruppe und schließlich die vorhandenen Gruppen mit gleichem Gewicht. Die Pixelanteile beschreiben die Häufigkeit der Pfade und sind keine Gewichte für das Gesamtergebnis.
 
-| Berechnung des Pixels | Gruppen | Fälle | Zielpixel | NRMSE NLM / axes | CRPS NLM / axes |
+**Der Scanabbruch erklärt 93,21 % des NRMSE-Vorsprungs auf dem Patchpfad.** Bei einem Scanabbruch setzt `axes` überall den Median der sichtbaren Messwerte ein. Nur auf 8,05 % der dort bewerteten Pixel findet NLM eine passende Quelle. Auf diesen Pixeln beträgt die NRMSE 0,07329 gegenüber 0,16218 für den Median. Ohne Scanabbruch schrumpft der Abstand auf **0,04579 gegenüber 0,04708**. Bei Scanlinien ist NLM mit 0,04813 gegenüber 0,04401 schlechter.
+
+Die Tabelle zeigt nur Pixel mit Patchmittel. Die 93,21 % ergeben sich aus dem Anteil der fünf Scanabbruch-Gruppen an der Summe der 30 gruppenweisen NRMSE-Differenzen (`axes` minus NLM). Der CRPS in der Pfadauswertung vergleicht NLM mit dem konstant kalibrierten `axes`.
+
+| Patchpfad nach Maskenart | Gruppen | Fälle | Zielpixel | NRMSE NLM / axes | CRPS NLM / axes |
 |---|---:|---:|---:|---:|---:|
-| Patchmittel | 30 | 718 | 5.926.655 | 0,05037 / 0,06627 | 0,03007 / 0,04389 |
+| Scanabbruch (Median als Referenz) | 5 | 118 | 153.057 | 0,07329 / 0,16218 | 0,04244 / 0,10312 |
+| Scanlinien | 5 | 120 | 3.011.838 | 0,04813 / 0,04401 | 0,02839 / 0,03059 |
+| Zufällige Linien | 5 | 120 | 544.645 | 0,03680 / 0,04264 | 0,02310 / 0,02899 |
+| Blobs | 5 | 120 | 133.726 | 0,04639 / 0,04831 | 0,02775 / 0,03229 |
+| Lakes | 5 | 120 | 194.627 | 0,06815 / 0,06927 | 0,03923 / 0,04234 |
+| Ausgelassene Pixel | 5 | 120 | 1.888.762 | 0,02946 / 0,03119 | 0,01954 / 0,02603 |
+| Ohne Scanabbruch | 25 | 600 | 5.773.598 | 0,04579 / 0,04708 | 0,02760 / 0,03205 |
+| Alle Masken | 30 | 718 | 5.926.655 | 0,05037 / 0,06627 | 0,03007 / 0,04389 |
+
+Auf den übrigen Zielpixeln übernimmt NLM exakt die Mittelwerte von `axes`. Die CRPS-Unterschiede entstehen dort allein durch die Kalibrierung.
+
+| Rückfall nach verfügbarer Messung | Gruppen | Fälle | Zielpixel | NRMSE NLM / axes | CRPS NLM / axes |
+|---|---:|---:|---:|---:|---:|
 | Rückfall gesamt | 24 | 398 | 1.984.588 | 0,10262 / 0,10262 | 0,06767 / 0,06974 |
 | davon beide Achsen | 12 | 151 | 99.823 | 0,09418 / 0,09418 | 0,06661 / 0,06794 |
 | davon eine Achse | 7 | 127 | 135.378 | 0,05396 / 0,05396 | 0,03298 / 0,03597 |
