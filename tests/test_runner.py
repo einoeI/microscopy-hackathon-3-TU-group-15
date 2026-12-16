@@ -107,7 +107,14 @@ def test_offline_resume_and_rerank(tmp_path):
     assert sum(r["reconstruction_status"] == "complete" for r in rows) == 5
 
 
-def test_reused_training_checkpoint_must_stay_inside_train(tmp_path):
+@pytest.mark.parametrize(
+    "train_images, allowed_train_ids",
+    [(["other"], None), (["i", "kpfm_0000"], {"i", "kpfm_0000"})],
+    ids=["current-channel", "additional-train-channel"],
+)
+def test_reused_training_checkpoint_must_stay_inside_train(
+    tmp_path, train_images, allowed_train_ids
+):
     from dataclasses import replace
 
     from trustfill.runner import model_config
@@ -116,14 +123,13 @@ def test_reused_training_checkpoint_must_stay_inside_train(tmp_path):
     checkpoint = tmp_path / "model.pt"
     checkpoint.write_bytes(b"weights")
     (tmp_path / "training.json").write_text(
-        json.dumps({"train_images": ["other"], "sha256": checksum(checkpoint)})
+        json.dumps({"train_images": train_images, "sha256": checksum(checkpoint)})
     )
     method = {"checkpoint": str(checkpoint)}
     with pytest.raises(ValueError, match="outside current Train"):
         model_config(method, [example()], 1, tmp_path, 0)
-    config, _ = model_config(
-        method, [replace(example(), image_id="other")], 1, tmp_path, 1
-    )
+    train = [replace(example(), image_id=train_images[0])]
+    config, _ = model_config(method, train, 1, tmp_path, 1, allowed_train_ids)
     assert config["checkpoint"] == str(checkpoint)
 
 
@@ -180,21 +186,6 @@ def test_training_reused_for_another_calibrator_and_run(tmp_path, monkeypatch):
         method, {"train": [example()]}, 34, tmp_path / "fourth", 1, cache, {"i"}
     )
     assert calls == [33, 34]
-
-
-def test_checkpoint_can_cover_other_train_channels(tmp_path):
-    from trustfill.runner import model_config
-    from trustfill.storage import checksum
-
-    checkpoint = tmp_path / "model.pt"
-    checkpoint.write_bytes(b"weights")
-    (tmp_path / "training.json").write_text(
-        json.dumps({"train_images": ["i", "kpfm_0000"], "sha256": checksum(checkpoint)})
-    )
-    params, _ = model_config(
-        {"checkpoint": str(checkpoint)}, [example()], 1, tmp_path, 0, {"i", "kpfm_0000"}
-    )
-    assert params["checkpoint"] == str(checkpoint)
 
 
 def test_failed_channel_cannot_taint_another_or_drop_it(monkeypatch, tmp_path):
