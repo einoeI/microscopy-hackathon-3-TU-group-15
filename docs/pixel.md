@@ -1,6 +1,17 @@
 # Pixelweise Gewichtung für Trust the Fill · #40
 
-**In Fold 1 schlägt die gelernte Mischung `harmonic` und den bildweisen Selektor bei NRMSE und CRPS, auch ohne STEM.** Über 720 Fälle erreicht das innen gewählte CNN **0,059029 / 0,037079**. Ohne STEM sind es **0,049471 / 0,032241** auf 600 Fällen. Die NRMSE sinkt dort gegenüber `harmonic` um 2,09 % und gegenüber dem Selektor um 3,66 %.
+**Lohnt sich das Netz?** In Fold 1 senkt die räumliche Gewichtung die Fehler gegenüber bildweit gemittelten Gewichten. Auch `harmonic` und der bildweise Selektor liegen bei NRMSE und CRPS hinter `pixel`, mit und ohne STEM. Gegenüber den festen Gewichten aus #39 bleibt ein Vorteil des Netzes offen. `fixedweight` erzielt in Fold 1 mit und ohne STEM sowie in Full ohne STEM die niedrigeren Fehler. In Full mit allen Kanälen hat `fixedweight` die niedrigere NRMSE und `pixel` den knapp niedrigeren CRPS.
+
+**Nachträgliche Referenz aus #39.** Der Vergleich mit [PR #66](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/pull/66) ([Stand `38a387d`](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/blob/38a387d9831edaeb3b6b633c332493e9447a6747/docs/fixedweight.md), Review läuft) war für #40 nicht vorab festgelegt und hatte keinen Einfluss auf die Modellauswahl. Die Tabelle beruht auf den gespeicherten Fallmetriken aus `full-089437ade7a93e20` (#39, `3774ee1`) und `full-173c6df36824a175` (#40, `e760b52`). Manifest, Splits, Fall-IDs und alle neun `axes`-Metriken je Fall stimmen überein.
+
+| Auswahl | Fälle | fixedweight NRMSE / CRPS | pixel NRMSE / CRPS |
+|---|---:|---:|---:|
+| Fold 1 | 720 | 0,058061 / 0,036654 | 0,059029 / 0,037079 |
+| Fold 1 ohne STEM | 600 | 0,047891 / 0,031434 | 0,049471 / 0,032241 |
+| Full | 3.660 | 0,057541 / 0,037128 | 0,058245 / 0,037034 |
+| Full ohne STEM | 3.090 | 0,049868 / 0,032291 | 0,051534 / 0,032997 |
+
+`fixedweight` lernt räumlich feste Gewichte je Kanal und, bei genügend Gruppen, je Maskenart. Zusätzlich stehen `axes`, `patch_smooth` und `biharmonic` zur Wahl, in Fold 3 auch TV. Der größere Kandidatensatz könnte den Unterschied erklären. In **Full ohne STEM** liegt `pixel` mit 0,051534 NRMSE nahe am eigenen Fallorakel mit 0,051273. Das Orakel wählt mit Kenntnis der Zielwerte pro Fall genau einen der drei verfügbaren Kandidaten. Seine NRMSE begrenzt nur diese harte Wahl. Mischungen und größere Kandidatensätze können darunter liegen.
 
 **Was bringt die räumliche Gewichtung?** Ersetzt man die Gewichte durch ihren Mittelwert über alle Lücken desselben Bildes, bleiben Netz und Kandidaten identisch. Gegenüber dieser Kontrolle sinken NRMSE / CRPS in Fold 1 um 0,000318 / 0,000126, ohne STEM um 0,000483 / 0,000185. Der einfachere 1×1-Mischer kommt dem CNN im Mittel über alle 720 Fälle bis auf 0,000022 NRMSE nahe. Ein allgemeiner Vorteil des größeren Netzes lässt sich daraus nicht ableiten.
 
@@ -44,7 +55,9 @@ Für die übrigen 3.090 Fälle sinken NRMSE / CRPS gegenüber `harmonic` um 2,24
 
 ## Woher kommt der Gewinn?
 
-Ein einfaches Mittel hilft bereits. Ohne STEM erreicht `equal` in Fold 1 eine NRMSE von 0,050236 gegenüber 0,050527 für `harmonic`. Die gelernte Mischung senkt den Fehler noch einmal um 0,000765. Über alle Folds ohne STEM sind es 0,000352 gegenüber `equal` und 0,000229 gegenüber `image`. In Fold 2 schneiden beide einfachen Kontrollen ohne STEM besser ab.
+Ein einfaches Mittel hilft bereits. Ohne STEM erreicht `equal` in Fold 1 eine NRMSE von 0,050236 gegenüber 0,050527 für `harmonic`. Die gelernte Mischung senkt den Fehler noch einmal um 0,000765. Über alle Folds ohne STEM sind es 0,000352 gegenüber `equal` und 0,000229 gegenüber `image`.
+
+**Fold 2** zeigt die Grenze dieses Vorteils. Über alle Kanäle liegt `image` bei der NRMSE mit 0,055657 vor `pixel` mit 0,055857. `equal` ist mit 0,055853 knapp besser und praktisch gleichauf. Beim CRPS liegt `image` vor `pixel`, `equal` dahinter. Ohne STEM schneiden beide einfachen Kontrollen in beiden Metriken besser ab.
 
 **STEM-Cutoff verändert den Eindruck stark.** Diese eine Zelle erklärt in Standard 88,7 % des NRMSE-Gewinns gegenüber `image`, in Full 61,2 %. In Fold 1 ist es umgekehrt. Dort vergrößern die sechs STEM-Zellen zusammen die NRMSE gegenüber `image`. Der Vorteil entsteht in den übrigen 24 Zellen. Gegenüber `harmonic` bleibt STEM-Cutoff in Fold 0, Fold 1 und Full eine Schwäche.
 
@@ -127,7 +140,7 @@ Die Tabelle zerlegt die Differenz **pixel minus Vergleich**. Die drei rechten Sp
 
 ## Was wurde vor dem Vergleich festgelegt?
 
-Der [Versuchsplan](learned_ensemble.md) und die [Vorabfestlegung im Issue](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/40#issuecomment-7786027379) legen beide Architekturen, Suchraum, Kontrollen und Rückfall fest. Alle [Entscheidungen und Checkpoints](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/40#issuecomment-7786894633) standen vor der ersten Quick-Vorhersage fest.
+Der [ursprüngliche Versuchsplan](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/blob/dad330e126df74de89b5ab3f706878256dba5b35/docs/learned_ensemble.md) und die [Vorabfestlegung im Issue](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/40#issuecomment-7786027379) legen beide Architekturen, Suchraum, Kontrollen und Rückfall fest. Alle [Auswahlentscheidungen und Checkpoints](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/40#issuecomment-7786894633) standen vor der ersten Quick-Vorhersage fest. Der Vergleich mit #39 kam erst im Review hinzu.
 
 - **Kandidaten.** Drei eingefrorene Verfahren liefern jeweils einen Vorschlag für jede Lücke. Zu [harmonic aus #58](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/pull/58) bei `f0fd88e` kommen [NLM](nlm.md) und [PatchMatch](patch.md). Bei STEM kommt [Fourier](fourier.md) hinzu. Außerhalb von STEM ist dessen Gewicht exakt null. Es gibt keinen freien Ausgabewert. Jede Vorhersage liegt zwischen dem kleinsten und dem größten aktiven Vorschlag.
 - **Gruppen.** Die Basisadapter haben keinen bildübergreifenden Fit. Aus #61 kommen ausschließlich ihre geprüften, unkalibrierten Mittel als Kandidaten. Das Netz sieht außerdem die gemeinsame Maske, messbare Geometrie, standardisierte Abweichungen und den Kanal. Im äußeren Fold k liegen die Vergleichsbilder in k, die Kalibrierbilder in (k+1) mod 5. Nur die drei übrigen Partitionen liefern Lernziele, jeweils auf den zusätzlich verdeckten Pixeln H. Innerhalb von Train dient jede Partition einmal als vollständige Prüfgruppe für die beiden anderen. Gruppen bleiben bei jedem Schritt zusammen.
@@ -141,6 +154,13 @@ Der [Versuchsplan](learned_ensemble.md) und die [Vorabfestlegung im Issue](https
 | 2 | 2.220 | 57 | 0,058931 | 0,058463 | 0,058715 | 0,058215 | **0,058080** | 0,058176 | 4 / 4 | cnn |
 | 3 | 2.160 | 55 | 0,059423 | 0,059712 | 0,059790 | **0,058487** | 0,058943 | 0,059406 | 2 / 2 | cnn |
 | 4 | 2.160 | 55 | 0,059813 | 0,059885 | 0,059846 | 0,059874 | **0,059538** | 0,060019 | 2 / 4 | cnn |
+
+### Nachträgliche Klarstellungen zum Versuchsplan
+
+Zwei Formulierungen im [Versuchsplan](learned_ensemble.md) wurden nach der Validierung an den bereits beim Training verwendeten [Fit aus `83bea9f`](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/blob/83bea9f2bfed4326cc359519bc400f7dac170640/research/pixel_fit.py) angeglichen. Code, Checkpoints und Ergebnisse blieben unverändert.
+
+- **Trainingsverlust.** Die ursprüngliche Fassung erwähnte 10⁻¹² nur für den Rückwärtslauf. [`308bfca`](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/commit/308bfca229673a904283a7b87381bca6d5b6a8d4) korrigierte die Beschreibung. Schon im Vorwärtslauf des Fits steht für die Fall-NRMSE x der Term √(x² + 10⁻¹²). Er glättet den Gradienten nahe null und erhöht diesen Verlustanteil rechnerisch um höchstens 10⁻⁶, erreicht bei x = 0. Die innere Modellauswahl und die berichteten Fehler verwenden die NRMSE ohne diesen Zusatz.
+- **Zellzahl.** Die ursprüngliche Formel nannte pauschal 30. Tatsächlich zählt die Gewichtung die in der jeweiligen Teilmenge vertretenen Kanal-Masken-Zellen. Alle 18 inneren Splits einschließlich Quick hatten auf beiden Seiten 30 Zellen, ebenso alle sechs Train-Mengen für die Refits. Für diese Fits sind beide Formeln identisch. Bei Auswertungen ohne STEM zählen 24 Zellen.
 
 ## Streuung und Einfluss einzelner Gruppen
 

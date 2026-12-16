@@ -7,7 +7,10 @@ Gewichten. Gegen `harmonic` allein zeigt sich, ob der zusätzliche Aufwand
 Referenz. Er hatte keinen harmonischen Kandidaten. Ein Vorteil ihm gegenüber
 würde für sich genommen den Nutzen der Ortsabhängigkeit nicht belegen.
 
-Versuchsplan vom 16.12.2026 vor der ersten Validierung von `pixel`.
+[Ursprünglicher Versuchsplan vom 16.12.2026](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/blob/dad330e126df74de89b5ab3f706878256dba5b35/docs/learned_ensemble.md)
+vor der ersten Validierung von `pixel`. Die [nachträglichen Klarstellungen
+zu Verlust und Zellzahl](pixel.md#nachträgliche-klarstellungen-zum-versuchsplan)
+beschreiben die beim Fit verwendeten Formeln.
 [Vertrag](EVALUATION.md) · [Offline-Protokoll](OFFLINE.md) ·
 [Ausgangslage und bisherige OOF-Mittelwerte](lookup.md).
 
@@ -108,8 +111,10 @@ garantiert weder bessere Fehler noch stufenlose Übergänge.
   gemessen wird. Für innere Prüfung und Auswertung entfällt der Zusatz.
 - Addiere 0,0002 × Mittel über H der Summe (wᵢ − 1/K)² über die K aktiven
   Verfahren. Bei der Auswahl zählt nur der unregularisierte Fehler.
-  Das Fallgewicht ist 1 / (30 × Bilder dieser Zelle × Wiederholungen dieses
-  Bilds in der Zelle). Für jedes Teiltraining neu bestimmen. Jede Epoche
+  **Nachträgliche Klarstellung zur Zellzahl.** Das Fallgewicht ist
+  1 / (Z × Bilder dieser Zelle × Wiederholungen dieses Bilds in der Zelle).
+  Z zählt die in der jeweiligen Teilmenge vertretenen Kanal-Masken-Zellen.
+  Für jedes Teiltraining neu bestimmen. In allen Fits war Z = 30. Jede Epoche
   permutiert alle Fit-Fälle einmal. Bei einer Teilmenge von b Fällen aus N
   ist die Zielfunktion N/b mal die gewichtete Summe. Kein Pixel-Pooling
   über Bilder. Nur im Fit mit Wahrscheinlichkeit 1/2 horizontal spiegeln,
