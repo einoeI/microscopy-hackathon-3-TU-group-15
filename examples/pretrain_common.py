@@ -203,10 +203,13 @@ def masked_sample(
 
 
 class MaskedImageStream(torch.utils.data.IterableDataset):
-    """Endless batches with fresh masks. Each batch comes from one source of the family.
+    """Endless batches with fresh masks, mixing sources of equal crop size within a batch.
 
-    Sources are drawn with probability proportional to their weight, mask kinds uniformly
-    among the permitted ones, cutoff replicates uniformly from 0 to 4.
+    Each sample draws its source with probability proportional to the source weight, so a batch
+    of Challenge channels or of MoS2 and BaSnO3 crops is mixed. Sources with another crop size
+    (Warwick 96 px next to simulated graphene 256 px) form their own batches, chosen with
+    the summed weight of their sources. Mask kinds are drawn uniformly among the permitted
+    ones, cutoff replicates uniformly from 0 to 4.
     """
 
     def __init__(
@@ -232,11 +235,14 @@ class MaskedImageStream(torch.utils.data.IterableDataset):
         self.batch_size = batch_size
         self.seed = seed
         self.offset = 0
-        weights = np.array([source.weight for source in sources], dtype=float)
-        self.probabilities = weights / weights.sum()
+        self.weights = np.array([source.weight for source in sources], dtype=float)
+        sizes = [min(CROP_SIZE, *(min(image.shape) for image in source.images)) for source in sources]
+        self.size_groups = [np.flatnonzero(np.array(sizes) == size) for size in sorted(set(sizes))]
+        group_weights = np.array([self.weights[members].sum() for members in self.size_groups])
+        self.group_probabilities = group_weights / group_weights.sum()
 
     def batch(self, rng: np.random.Generator) -> dict[str, torch.Tensor]:
-        """Draw one batch.
+        """Draw one batch: a crop size group, then a source per sample within that group.
 
         Args:
             rng: random generator.
@@ -244,8 +250,9 @@ class MaskedImageStream(torch.utils.data.IterableDataset):
         Returns:
             Stacked masked_sample arrays with a leading batch dimension.
         """
-        source = self.sources[int(rng.choice(len(self.sources), p=self.probabilities))]
-        samples = [masked_sample(source, rng, self.featurize) for _ in range(self.batch_size)]
+        members = self.size_groups[int(rng.choice(len(self.size_groups), p=self.group_probabilities))]
+        chosen = rng.choice(members, size=self.batch_size, p=self.weights[members] / self.weights[members].sum())
+        samples = [masked_sample(self.sources[index], rng, self.featurize) for index in chosen]
         return {key: torch.from_numpy(np.stack([sample[key] for sample in samples])) for key in samples[0]}
 
     def __iter__(self) -> Iterator[dict[str, torch.Tensor]]:

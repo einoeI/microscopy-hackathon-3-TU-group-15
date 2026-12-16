@@ -62,6 +62,17 @@ def test_stream_respects_warwick_masks_and_balances_sources():
     assert batch["inputs"].shape[:2] == (2, 2) and batch["holdout"].dtype == torch.bool
 
 
+def test_stream_mixes_sources_of_equal_size_within_a_batch():
+    rng = np.random.default_rng(8)
+    scattered = common.ImageSource("afm_height", [rng.normal(size=(32, 32)).astype(np.float32)], ("dropped_pixels",), 1.0, False)
+    cut = common.ImageSource("kpfm", [rng.normal(size=(48, 32)).astype(np.float32)], ("cutoff",), 1.0, False)
+    stream = common.MaskedImageStream([scattered, cut], _identity, 16, seed=9)
+    # Both sources crop to 32 px; a cutoff holdout covers the complete last row, 30 % dropped pixels never do.
+    for _ in range(5):
+        cutoff_samples = int(stream.batch(rng)["holdout"][:, -1, :].all(dim=1).sum())
+        assert 0 < cutoff_samples < 16
+
+
 def test_holdout_loss_averages_per_image_first():
     prediction = torch.zeros(2, 4, 4)
     target = torch.ones(2, 4, 4)
