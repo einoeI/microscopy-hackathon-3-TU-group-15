@@ -3,6 +3,10 @@ numpy
 matplotlib
 gradio_client
 
+# Baseline (trustfill)
+scipy
+scikit-image
+
 # Jupyter (to run the notebooks)
 jupyterlab
 ipykernel

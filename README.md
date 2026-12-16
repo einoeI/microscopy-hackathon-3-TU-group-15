@@ -27,6 +27,10 @@ The challenge starter kit from the hackathon repo is in [`challenge/`](challenge
 
 The masked data is downloaded into `challenge/data/` and is not committed (see `.gitignore`).
 
+## Baseline
+
+[`trustfill/`](trustfill/README.md) is our baseline pipeline: fill → raw σ → calibration, scored locally on held-out visible pixels with the server's metrics. Run it with `python -m trustfill.baseline`. Its README has the protocol, first results and next steps.
+
 ## Setup
 
 Requires Python 3.10+ (tested with 3.12). From the repo root:

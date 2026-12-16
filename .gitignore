@@ -64,3 +64,6 @@ GEMINI*.md
 
 # Local Session Orchestrator data
 .orchestrator/
+
+# Local baseline outputs
+results/
