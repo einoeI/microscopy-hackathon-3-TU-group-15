@@ -21,7 +21,9 @@
 - [Offline-Anleitung](docs/OFFLINE.md) lesen. Im Stamm mit Python 3.12+ und
   `python -m pip install -r requirements-eval.txt` starten. `python -m trustfill prepare`
   prüft oder erzeugt die lokalen Fälle, `python -m trustfill run --mode quick`
-  testet alle 30 Gruppen. Zum Prüfen `python -m pytest -q` ausführen.
+  testet alle 30 Gruppen. Für den Umstieg von v2 bei beiden Befehlen
+  `--root runs/v3` ergänzen und neu rechnen. [Gruppen](configs/groups.json)
+  gelten für alle Challenge-Methoden. Zum Prüfen `python -m pytest -q` ausführen.
 - [Vorlage](examples/free.py) und [Experiment](configs/experiment.json) unter
   eigenem Namen kopieren. `predict(x: Input) -> Prediction` gemäß
   [API](trustfill/api.py) eintragen. Im Adapter nur sichtbare Werte verwenden.
