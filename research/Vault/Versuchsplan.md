@@ -2,7 +2,15 @@
 
 [Start](Start.md) · [Methoden](Methoden.md) · [Pipelines](Pipelines.md) · [Trainingsdaten](Trainingsdaten.md) · [Unsicherheit](Unsicherheit.md) · [GPU](GPU.md)
 
-**Entwurf für einen gemeinsamen Vergleich.** Auswahl der Modelle, Aufteilung der Bilder, primäre Metrik und Aufwand sind offen. Die folgenden Optionen lassen sich unabhängig von der späteren Pipeline verwenden.
+## Entscheidung zur Auswertung vor der Abgabe
+
+**Wir entwickeln lokal und nutzen den offiziellen Scoring-Server für die Schlussbewertung.** Die [Aufgabenbeschreibung](../../challenge/Introduction.md#scoring) sieht die Serverauswertung ausdrücklich vor und erlaubt mehrere Aufrufe.
+
+1. **Lokal vergleichen.** Für Training, Modellwahl, Ensemblegewichte und Kalibrierung verwenden wir eigene Vergleichsdaten mit bekannten Zielwerten. Welche Methoden, Aufteilungen und Hauptmetriken wir wählen, bleibt offen.
+2. **Finalisten festhalten.** Vor der Serverauswertung dokumentieren wir für jeden ausgewählten Ansatz den Code-Stand, die Konfiguration und gegebenenfalls den Modellcheckpoint. So ist später nachvollziehbar, welche Vorhersagen bewertet wurden.
+3. **Vor der Abgabe einordnen.** Über [`ch.check(predictions, dataset)`](../../challenge/scoring_client.py) bewerten wir die fertigen Ansätze auf den echten Lücken. Wir berichten die Ergebnisse insgesamt und je Maskenart getrennt von den lokalen Werten. Die Fehlerkarten helfen uns, Schwächen und zu enge oder zu breite Unsicherheitsintervalle zu erklären.
+
+Die Serverscores und Fehlerkarten fließen weder ins Training noch in die Nachjustierung von Modellwahl, Gewichten oder Unsicherheiten ein. Für die offizielle Bewertung genügt der bereitgestellte Client. Die dokumentierten Formeln allein liefern ohne die verborgenen Messwerte keinen offiziellen Score.
 
 ## Was der Server bewertet
 
