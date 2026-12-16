@@ -2,7 +2,7 @@
 
 TU Gruppe 15 · Planungsstand 16.12.2026 · Alle Uhrzeiten in Wien
 
-**Nächster Auftrag nach Freigabe zur Entwicklung** ist eine gemeinsame Offline-Evaluierung mit reproduzierbar erzeugten lokalen Fällen für alle 30 Gruppen. Die vier Teammitglieder können danach unabhängig Methoden ergänzen. Stand dieser Übergabe ist die Spezifikation. Implementierung, Trainingsläufe und Messergebnisse stehen aus.
+**Stand der Implementierung am 16.12.2026** · Die [Offline-Evaluierung](OFFLINE.md) läuft mit 122 Eingaben und 3.660 Fällen. Quick, Standard und alle fünf Full-Rotationen sind mit den Referenzen geprüft. Die 30 Gruppen sind für die Methodenentwicklung verfügbar. Die Aufteilung der Forschungsarbeiten bleibt beim Team.
 
 [Evaluierungsvertrag](EVALUATION.md) · [Challenge](../challenge/Introduction.md) · [Forschungsübersicht](../research/Vault/Start.md) · [Philipps Datenauswahl](../research/Vault/Pretraining.md)
 
@@ -15,23 +15,9 @@ TU Gruppe 15 · Planungsstand 16.12.2026 · Alle Uhrzeiten in Wien
 - Die erste Phase umfasst Einzelverfahren. Eine sinnvolle Kaskade wie Fourier → lokaler GP oder Interpolation → Residual-U-Net ist nach außen ein einzelner Kandidat. Für später interessieren vor allem selbstüberwachte Gewichtung und trainierte Auswahl **pro Bild**. Alle Ensembles einschließlich pixelweiser Selektion sind zurückgestellt.
 - Lokal entwickeln, optimieren und eine kleine Zahl an Finalisten samt Code, Parametern, Checkpoints, Vorhersagen und Entscheidungsregel einfrieren. Erst am Ende **jeden Finalisten einmal pro gewähltem Datensatz offiziell bewerten und unter diesen fertigen Ansätzen auswählen**. Keine Anpassung an Scores oder Fehlerkarten, keine nachträgliche Kombination der besten Gruppenergebnisse. Offizielle Ergebnisse klar getrennt ausweisen.
 
-## Übergabe an den nächsten Entwicklungsagenten
+## Übergabe an die Methodenentwicklung
 
-Tobias startet dafür eine eigene Sitzung mit Subagenten. Der Hauptagent koordiniert Schnittstellen, integriert und prüft das Ergebnis. Die folgenden Aufgaben gelten der gemeinsamen Pipeline. Die personelle Aufteilung und das Methodenportfolio entscheidet das Team anschließend.
-
-1. [Vertrag](EVALUATION.md) und [Metrikdefinitionen](../research/Vault/Versuchsplan.md) lesen. Prüfen, ob seit dieser Übergabe bereits Implementierungen vorliegen. Die lokale [PFM-Probe](../research/pfm_probe.py) zeigt Achseninterpolation. Im Branch [baseline/trustfill bei 881ab3b](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/tree/881ab3ba428ca60969cfbc8d6305a4e48563f9b3/trustfill) sind `masks.py`, `metrics.py`, `data.py` und `calibrate.py` mögliche Ausgangspunkte. Die dortige Metrikfassung lässt SSIM aus und weicht bei σ-Untergrenze, PSNR und konstanten Korrelationen ab. Der Cutoff-Generator variiert bei fester Eingabe nicht. Keine ungeprüfte Übernahme einer Branch-Pipeline.
-2. Der Hauptagent legt allein Fall-, Vorhersage- und Ergebnisformat sowie den minimalen Offline-Aufruf fest. Die drei folgenden Aufgaben können danach parallel laufen. Geteilte Datentypen, Abhängigkeiten, Kommandozeile und Integration bleiben beim Hauptagenten.
-
-| Paket | Eigener Bereich | Erwartetes Ergebnis für die Abnahme |
-|---|---|---|
-| A · Daten | Loader, Gruppierung, Maskengeneratoren, Manifest und zugehörige Prüfungen | Ein reproduzierbarer Befehl erzeugt aus den lokalen Dateien dieselben Fälle für alle. Gewertete Prüfbereiche sind nicht leer, disjunkt zur Originalmaske und nicht im Modellinput sichtbar. Replikate, Überlappungen und Ausnahmen sind nachvollziehbar. |
-| B · Auswertung | Neun Metriken, Aggregation, Ranking, Tabellen und deren Prüfungen | Kleine Beispiele einschließlich konstanter Werte, fehlender SSIM-Fenster und unterschiedlicher Fallzahlen korrekt auswerten. Keine Gewichtung nach Lochgröße. Gewichte ohne erneute Inferenz ändern können. |
-| C · Referenz | Interpolation, Median, Kalibrator und zugehörige Prüfungen | Trainingsfreier Adapter als durchgängiges Beispiel. Konstante Referenzstreuung und distanzabhängige Variante auf separaten Fällen bestimmen. Messwerte bleiben erhalten. |
-| Integration · Hauptagent | Verträge, Runner, lokale Speicherung, Wiederaufnahme und Anleitung | Quick und Standard vom tatsächlichen lokalen Datenpfad bis zum Bericht laufen lassen. Ein weiterer Adapter lässt sich ohne Änderung am Auswerter anbinden. Full verwendet dieselben Rollen in Rotation. |
-
-3. Vor der Übergabe an die Modellentwicklung den Weg von einem frischen lokalen Datenbestand bis zum Bericht dokumentieren. Startbefehle, Paketversionen, Speicherorte, Seed, Manifest-Prüfsumme, Abdeckung, Laufzeiten und offene Grenzen nennen. Die Abnahme erfordert echte lokale Eingaben. Ein synthetischer Test allein deckt den Integrationspfad nicht ab.
-
-**Fertig für die Methodenentwicklung**, sobald jeder mit einem dokumentierten Aufruf denselben Quick-Satz aus 30 Gruppen erhält, der Referenzlauf alle neun Metrikfelder einschließlich begründeter Ausnahmen liefert und beide Rankings sowie Vorhersagen gespeichert sind. Standard danach mit allen festgelegten Validierungsfällen prüfen. Bei Zeitdruck zuerst Zusatzmethoden und Komfortfunktionen streichen. Datentrennung, einheitliche Fälle und Fehlerberichte beibehalten.
+Die [Anleitung](OFFLINE.md) zeigt den Weg vom Checkout über einen eigenen Adapter bis zu den Ranglisten. Das Team vergleicht dieselben Fall-IDs und Manifest-Prüfsummen. [Gruppierung und Grenzen](OFFLINE.md#gemeinsame-fälle-und-gruppierung) berücksichtigen, besonders die beiden STEM-Ursprungsframes. Die bisherigen Zeitblöcke sind der ursprüngliche Plan. Die gemeinsame Implementierungsphase und die technische Abnahme sind abgeschlossen.
 
 ## Zeitbudget und Meilensteine
 

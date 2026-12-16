@@ -35,40 +35,23 @@ The challenge starter kit from the hackathon repo is in [`challenge/`](challenge
 
 The masked data is downloaded into `challenge/data/` and is not committed (see `.gitignore`).
 
-## Setup
+## Offline benchmark
 
-Requires Python 3.10+ (tested with 3.12). From the repo root:
+Use Python 3.12+ from the repository root. Place the five local archives and their manifests in `challenge/data/`. Keep the starter notebook separate because it contacts the scoring server.
 
 ```bash
-# 1. Create and activate a virtual environment
-python3 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
-
-# 2. Install the packages
-pip install -r requirements.txt
-
-# 3. Download the masked images of all five datasets into challenge/data/
-cd challenge
-python -c "
-import scoring_client as ch
-for d in ['afm_height', 'pfm_amplitude', 'topography', 'kpfm', 'stem']:
-    ch.get_data(d)
-"
-
-# 4. Open the starter notebook (run Jupyter from inside challenge/)
-jupyter lab inpainting_scan_prediction.ipynb
+python -m pip install -r requirements-eval.txt
+python -m trustfill prepare
+python -m trustfill run --mode quick
+python -m trustfill run --mode standard --workers 4
+python -m pytest -q
 ```
 
-In VS Code, open the notebook and select `.venv` as the kernel instead of step 4.
+[Developer guide](docs/OFFLINE.md) · [Typed adapter API](trustfill/api.py) · [Minimal method](examples/free.py) · [Experiment](configs/experiment.json) · [Ranking weights](configs/ranking.json)
 
-Step 3 is optional: the notebook downloads the dataset you choose by itself. Downloads are skipped when the files are already in `challenge/data/`.
-
-To run the whole notebook from the command line without opening it:
-
-```bash
-cd challenge
-jupyter nbconvert --to notebook --execute inpainting_scan_prediction.ipynb --output /tmp/executed.ipynb
-```
+The CLI prints the path to the report under `runs/`. Start with `overall.csv` and `groups.csv`. Quick checks all 30 groups. Standard uses one rotation and Full rotates all five folds. Ground truth exists locally only for additional masks on observed pixels. The 19 STEM tiles come from two frames whose assignments are unknown. Treat STEM as exploratory. Use the optional group mapping for verified relationships.
 
 ### Downloaded data (`challenge/data/`)
 
@@ -80,4 +63,4 @@ jupyter nbconvert --to notebook --execute inpainting_scan_prediction.ipynb --out
 | KPFM | `kpfm` | 10 | `kpfm.npz` |
 | HAADF-STEM | `stem` | 19 | `stem.npz` |
 
-Each `.npz` holds `masked` (missing pixels are `NaN`) and `mask` (`True` = missing) for every image, and `<dataset>_manifest.json` lists each image's mask type and missing fraction. Load them with `data, manifest = ch.load_data("<dataset>")`. The ground truth stays on the scoring server, so scores come only from `ch.check(predictions, "<dataset>")`.
+Each `.npz` holds `masked` (missing pixels are `NaN`) and `mask` (`True` = missing) for every image, and `<dataset>_manifest.json` lists each image's mask type and missing fraction. Local scores are development estimates. Official ground truth remains hidden.

@@ -2,7 +2,7 @@
 
 Planungsstand 16.12.2026 · [Arbeitsauftrag](DEVELOPMENT.md) · [Offizielle Aufgabe](../challenge/Introduction.md) · [Metrikdefinitionen und Quellen](../research/Vault/Versuchsplan.md)
 
-**Ziel für den nächsten Entwicklungsauftrag** ist ein reproduzierbarer lokaler Datensatz und ein modellunabhängiger Vergleich von Einzelverfahren. Dieses Dokument beschreibt die geplante Schnittstelle. Implementierung und Messwerte stehen aus. Die Aufteilung und Startgewichte sind [beschlossen](DEVELOPMENT.md). Maskenparameter und Skalierung sind Umsetzungsvorschläge.
+Die [Offline-Implementierung](OFFLINE.md) setzt diesen Vertrag um. Dort stehen Aufrufe, das optionale Gruppenmapping, die Vorlagen und alle Dateiformate. Die [Startgewichte](../configs/ranking.json) sind für lokale Vergleiche bestimmt.
 
 ## Ein Datensatz, vier Rollen
 
@@ -21,6 +21,8 @@ Die **fünf vollständigen Beispiele** sind für separate Referenzmessungen und 
 
 ### Einmal gruppieren, dann maskieren
 
+**Grenze des Entwicklungsbenchmarks** · Laut Philipps Herkunftsanalyse stammen die 19 STEM-Kacheln aus nur zwei Frames (15 + 4). Die Einzelzuordnung fehlt. Eine unabhängige 60/20/20-Trennung ist hier unmöglich. Die operativen Bild-Folds behalten wir für die Vergleichbarkeit. Auch weitere Abhängigkeiten über AFM/PFM-Nummern hinweg sind möglich. Eine Datei mit verifizierten Zuordnungen kann die Standardgruppen und ihre Folds überschreiben. Fehlende Rollen werden ausgewiesen.
+
 Vor jedem Zuschnitt nach Probe, Messsitzung, Sequenz und zusammengehörigen Kanälen gruppieren. Alle Ableitungen bleiben in derselben Gruppe. Bei fehlenden Metadaten Bild als kleinste Einheit verwenden, AFM-Höhe und PFM gleicher Nummer vorsorglich gruppieren und die Annahme ausweisen. Keine Registrierung aus Nummern ableiten. Unbekannte Abhängigkeiten benennen. Fünf möglichst kanalbalancierte Gruppen A–E erstellen und Abdeckung ausgeben. Die sechs Prüfmasken entstehen erst danach je Bild.
 
 | Rotation | Train | Calibration | Validation |
@@ -33,9 +35,9 @@ Vor jedem Zuschnitt nach Probe, Messsitzung, Sequenz und zusammengehörigen Kan�
 
 Dies ergibt näherungsweise 60/20/20 nach Gruppen. Kleine Kanäle wie KPFM bleiben empfindlich gegenüber einzelnen Aufnahmen. Gruppenzuordnung und tatsächliche Fallzahlen je Rolle vor dem Vergleich prüfen. Keine Gruppe aufbrechen, um Prozentziele zu treffen.
 
-| Modus | Geplanter Umfang | Aussage |
+| Modus | Umfang | Aussage |
 |---|---|---|
-| `quick` | Rotation 1, je Kanal ein festes Validierungsbild mit sechs Zusatzmasken, je eine Realisierung. Getrennte Kalibrierfälle für die Unsicherheit. | 30 Gruppen als Funktionsprüfung. Keine Rangentscheidung. |
+| `quick` | Rotation 1, je Kanal ein festes Validierungsbild mit sechs Zusatzmasken, je eine Realisierung. Bis zu zwei getrennte Kalibrierbilder je Kanal für die Unsicherheit. | 30 Gruppen als Funktionsprüfung. Keine Rangentscheidung. |
 | `standard` | Rotation 1, alle Validierungsbilder, bis zu fünf feste Realisierungen je Typ. | Gemeinsames Entwicklungsranking. |
 | `full` | Alle fünf Rotationen für Finalisten, identische Masken wie in Standard bei überlappenden Fällen. | Jedes Bild einmal außerhalb seines Trainings und seiner Kalibrierung vorhersagen. Maximal 122 × 6 × 5 = 3.660 Validierungsfälle. |
 
@@ -77,10 +79,10 @@ Alle neun Kennzahlen gemäß [Versuchsplan](../research/Vault/Versuchsplan.md#wa
 1. Pro Fall nur auf H rechnen. Wiederholungen erst je Bild und Zusatzmaskentyp mitteln, dann Bilder pro Gruppe. Bei Full Vorhersagen aller Rotationen auf Bildebene zusammenführen. Je Kanal sechs Masken gleich gewichten. Der interne Gesamtvergleich gewichtet alle 30 Gruppen gleich. Fehlende Gruppen sichtbar machen und kein vollständiges Gesamtergebnis vortäuschen.
 2. Beide Rankings auf denselben Fällen. Primär NRMSE für den Mittelwert und normierter Gauß-CRPS für die probabilistische Rekonstruktion. Alle Rohmetriken und gepaarte Differenzen zur Referenz zeigen. Vergleichbare Kandidaten zusätzlich nach Strukturtreue und Kalibrierung beurteilen.
 3. Interne gewichtete Übersicht als Entscheidungshilfe. Startwerte für die Rekonstruktion 70 % NRMSE und 30 % SSIM. Für die probabilistische Variante 40 % CRPS, 20 % NRMSE, 15 % SSIM, 15 % `calib_error`, 10 % `unc_err_corr`. NMAE, PSNR, Pearson und `coverage_90` ergänzend zeigen. Abdeckung gegen 0,90 prüfen. Dies sind Teamgewichte, keine offizielle Wertung.
-4. Vorschlag für vergleichbare Skalen pro Gruppe. Fehlermaße unverändert als Verlust verwenden, SSIM und Korrelation in (1 − Wert)/2 umrechnen. Für jeden Verlust L und dieselbe feste Baseline B den Beitrag (B − L)/(B + L) bilden, bei zwei Nullen null. Höher ist besser, Gleichstand mit der Baseline ergibt null. Baseline ist Achseninterpolation mit Median bei fehlender Stütze, bei Cutoff Median, dazu je Kanal konstante kalibrierte relative Streuung. Keine Normalisierung am Kandidatenfeld. Gewichte und Referenz vor dem Vergleich versionieren.
+4. Skalierung pro Gruppe. Fehlermaße unverändert als Verlust verwenden, SSIM und Korrelation in (1 − Wert)/2 umrechnen. Für jeden Verlust L und dieselbe feste Baseline B den Beitrag (B − L)/(B + L) bilden, bei zwei Nullen null. Höher ist besser, Gleichstand mit der Baseline ergibt null. Baseline ist Achseninterpolation mit Median bei fehlender Stütze, bei Cutoff Median, dazu je Kanal konstante kalibrierte relative Streuung. Keine Normalisierung am Kandidatenfeld. Gewichte und Referenz vor dem Vergleich versionieren.
 5. Ist etwa SSIM für eine Gruppe geometrisch unmöglich, gemeinsamen verfügbaren Metriksatz und effektive Gewichte dokumentieren und für alle identisch normieren. Bei methodenspezifischen Ausfällen kein besseres Ranking durch Auslassen. Unvollständige Läufe separat ausweisen. Überdeckung und Fehler zusätzlich nach Randabstand, PFM-Wandprofilen oder STEM-Peaks prüfen, wo Referenzen vorliegen.
 
-**Anforderung an die spätere Implementierung.** Eine einzige versionierte, menschenlesbare Konfigurationsdatei für beide Gewichtssätze, Referenz, Metrikrichtungen und Skalierung vorsehen. Keine Gewichte im Modellcode. Unbekannte Kennzahlen, negative oder nicht endliche Gewichte und Summen ungleich eins mit klarer Meldung zurückweisen. Ein Agent muss eine neue Variante allein durch Änderung dieser Datei aus gespeicherten Rohmetriken berechnen können. Effektive Konfiguration, Versionskennung und Prüfsumme je Bericht speichern. Frühere Ranglisten erhalten. Vor dem Serververgleich die verwendete Version fixieren.
+**Rankingkonfiguration.** Eine einzige versionierte, menschenlesbare Konfigurationsdatei für beide Gewichtssätze, Referenz, Metrikrichtungen und Skalierung vorsehen. Keine Gewichte im Modellcode. Unbekannte Kennzahlen, negative oder nicht endliche Gewichte und Summen ungleich eins mit klarer Meldung zurückweisen. Ein Agent muss eine neue Variante allein durch Änderung dieser Datei aus gespeicherten Rohmetriken berechnen können. Effektive Konfiguration, Versionskennung und Prüfsumme je Bericht speichern. Frühere Ranglisten erhalten. Vor dem Serververgleich die verwendete Version fixieren.
 
 ## Ergebnisse für spätere Vergleiche
 
