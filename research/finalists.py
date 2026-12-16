@@ -5,7 +5,7 @@ from pathlib import Path
 from statistics import mean
 
 from research.lookup_fit import id_hash
-from research.lookup_oof import identity, read
+from research.lookup_oof import identity, member_record, read
 from trustfill import data, runner
 from trustfill.api import DATASETS, MASKS
 from trustfill.storage import checksum, digest, fingerprint, save_json
@@ -186,6 +186,7 @@ def record(run, cases):
                 "calibration_ids": [states[name, k] for k in info["folds"]],
             }
     measurements = {name: {} for name in models}
+    hashes = {name: {} for name in models}
     for row in read(run / "results.json"):
         key, name, fold = row["case_id"], row["method"], row["fold"]
         if (
@@ -202,11 +203,17 @@ def record(run, cases):
             or not (run / name / str(fold) / f"{key}.npz").is_file()
         ):
             raise ValueError(f"Missing, duplicate or unpaired result: {name}/{key}")
+        hashes[name][key] = member_record(cases_by_id[key], run, row)["sha256"]
         measurements[name][key] = row["inference_s"]
     for name, values in measurements.items():
         if values.keys() != cases_by_id.keys():
             raise ValueError(f"Incomplete results for {name}")
         models[name]["inference_s_per_image"] = mean(values.values())
+        models[name]["means_sha256"] = digest(hashes[name])
+    for name in spec["methods"].keys() - set(spec["controls"]):
+        for kind in spec["calibrations"]:
+            if hashes[variant(name, kind)] != hashes[name]:
+                raise ValueError(f"{name}: changing calibration changed the mean")
     return {
         "mode": mode,
         "manifest": info["manifest"],
@@ -215,6 +222,7 @@ def record(run, cases):
         "ranking": read(spec["ranking"]),
         "ranking_sha256": spec["ranking_sha256"],
         "config_sha256": digest(spec),
+        "inventory_code_sha256": checksum(Path(__file__)),
         "models": models,
         "environment": info["environment"],
         "run_peak_rss_bytes": timing(run),

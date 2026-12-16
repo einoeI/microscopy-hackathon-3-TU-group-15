@@ -250,3 +250,43 @@ def test_all_variants_get_the_same_mean_but_new_sigma():
                 c, x, "test", row, (p.mean + 1, std, {}), models, states, None
             )
         )
+
+
+def test_depth_comparison_holds_the_case_set_fixed():
+    def row(key, value):
+        return {
+            "case_id": key,
+            "image_id": key,
+            "mask_kind": "cutoff",
+            "dataset": "stem",
+            "method": "test",
+            "fold": 1,
+            "crps": value,
+        }
+
+    depths = {lo: [row("long", lo * 0.01)] for lo in (1, 5, 9, 17, 33)}
+    depths[1].append(row("short", 0.85))
+    matched = audit.common_depth(depths)
+    assert matched[1]["all/all"]["test"]["cases"] == 1
+    assert matched[1]["all/all"]["test"]["crps"] == pytest.approx(0.01)
+    assert matched[33]["all/all"]["test"]["crps"] == pytest.approx(0.33)
+    del depths[17]
+    with pytest.raises(ValueError, match="bands"):
+        audit.common_depth(depths)
+
+
+def test_new_entry_is_separate_and_reuses_all_three_calibrations(tmp_path, monkeypatch):
+    # A stand-in tests the extension point, not the as-yet unavailable #69 model.
+    spec = catalog.settings()
+    del spec["pending"]["finalmix"]
+    spec["methods"]["finalmix"] = dict(
+        spec["methods"]["fixedweight"],
+        checkpoint="finalmix/{stage}/{fold}/model.pt",
+    )
+    monkeypatch.setattr(catalog, "settings", lambda: spec)
+    methods = catalog.experiment(tmp_path, "full")["methods"]
+    for kind in spec["calibrations"]:
+        key = catalog.variant("finalmix", kind)
+        assert methods[key]["calibration"] == kind
+        assert methods[key]["checkpoint"].endswith("finalmix/full/{fold}/model.pt")
+        assert methods["fixedweight"]["checkpoint"] != methods[key]["checkpoint"]

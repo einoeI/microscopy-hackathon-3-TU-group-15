@@ -47,6 +47,20 @@ def summaries(rows):
     return result
 
 
+def common_depth(depths):
+    """Match complete profiles across depths as in #31. Keep all cases in Full."""
+    bands = (1, 5, 9, 17, 33)
+    if depths.keys() != set(bands):
+        raise ValueError("Incomplete cutoff bands")
+    common = set.intersection(
+        *({(r["case_id"], r["method"]) for r in depths[lo]} for lo in bands)
+    )
+    return {
+        lo: summaries([r for r in depths[lo] if (r["case_id"], r["method"]) in common])
+        for lo in bands
+    }
+
+
 def depth_metrics(c, mu, sd, profile):
     """Use the framework's depth ranges, including unobserved rows in the count."""
     first = np.nonzero(c.holdout)[0].min()
@@ -343,6 +357,7 @@ def compare(root, source, runs, standard, choice):
         "choice_sha256": checksum(choice),
         "study": summaries(rows),
         "depth": {lo: summaries(values) for lo, values in depths.items()},
+        "common_depth": common_depth(depths),
         "sensitivity": sensitivity,
         "paths": {
             label: _summary(parts, ("method", "axes")) for label, parts in paths.items()
