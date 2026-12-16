@@ -1,0 +1,2 @@
+# Only for the grouped inner split from #35. Inference uses requirements-eval.txt.
+-r selector-requirements.txt
