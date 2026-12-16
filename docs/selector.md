@@ -2,9 +2,22 @@
 
 [Konfiguration](../configs/selector.json) · [Adapter](../examples/selector.py) · [Verfahren](#wie-fällt-die-wahl-pro-bild) · [Rückfälle und Sonderpfade](selector_paths.md) · [Reproduktion](#reproduktion)
 
-**Die bildweise Wahl schlägt Lookup knapp.** Über alle 3.660 Fälle sinkt die NRMSE um 0,000328 (0,54 %) und der normierte Gauß-CRPS um 0,000186 (0,48 %). Der Selektor braucht dafür rund 30 s mehr Inferenzzeit (+14,8 %). Gegenüber `axes` sinken die Fehler um 10,16 % und 11,12 %. Beide Kennzahlen verbessern sich gegenüber `axes` in allen 30 Kanal-Masken-Zellen. Full ist wegen der früheren Parameterwahl der Basismethoden nur beschreibend.
+**Mit STEM liegt der Selektor bei NRMSE und normiertem Gauß-CRPS in jedem Fold knapp vor Lookup.** Über alle 3.660 Fälle sinkt die NRMSE um 0,000328 (0,54 %) und der CRPS um 0,000186 (0,48 %). Der Selektor braucht dafür rund 30 s mehr Inferenzzeit (+14,8 %).
 
-**Der Selektor liegt bei beiden Fehlermaßen in jedem Fold knapp vor Lookup.** Lookup bleibt einfacher und schneller. Der größte Teil des zusätzlichen NRMSE-Gewinns stammt aus STEM, vor allem aus Lakes und Blobs. Die 19 STEM-Kacheln stammen aus nur zwei Frames. Das begrenzt die Übertragbarkeit.
+**65,3 % des NRMSE-Gewinns gegenüber Lookup stammen aus STEM**, vor allem aus Lakes und Blobs. Die 19 Kacheln aus nur zwei Frames zählen als eigene Gruppen, weil die Zuordnung zu den Frames fehlt. Dadurch können Kacheln desselben Frames in Training und Test liegen.
+
+**Ohne STEM** beträgt die Differenz zum Lookup über 3.090 Fälle −0,000142 NRMSE (−0,27 %) und −0,000111 CRPS (−0,33 %). In Fold 2 steigt die NRMSE um 0,000280. Die Tabelle zeigt die Differenzen Selektor minus Lookup für die 24 verbleibenden Kanal-Masken-Zellen. Negative Werte bedeuten geringere Fehler.
+
+| Fold ohne STEM | Fälle | Δ NRMSE | Δ CRPS |
+|---|---:|---:|---:|
+| 0 | 600 | −0,000351 | −0,000215 |
+| 1 | 600 | −0,000187 | −0,000121 |
+| 2 | 630 | +0,000280 | −0,000042 |
+| 3 | 600 | −0,000233 | −0,000117 |
+| 4 | 660 | −0,000199 | −0,000065 |
+| Full | 3.090 | −0,000142 | −0,000111 |
+
+**Full mit allen fünf Kanälen** ist wegen der früheren Parameterwahl der Basismethoden nur beschreibend. Gegenüber `axes` sinken NRMSE und CRPS um 10,16 % und 11,12 %. Beide Kennzahlen verbessern sich in allen 30 Kanal-Masken-Zellen.
 
 | Full | NRMSE | CRPS | SSIM | 90-%-Abdeckung | Inferenz in s |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -36,6 +49,8 @@ In allen folgenden Ergebnistabellen stehen die Fehlerpaare für **NRMSE / CRPS**
 **Fold 0** ist der Standard-Vergleich. Seine 24 Bilder und die 24 Bilder von **Fold 1** lagen außerhalb der Parameterwahl für Fourier, NLM und PatchMatch auf Train 0. Die [früheren Standard-Ergebnisse](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/blob/e26337583e80c5d28aceeedaf58c50d4cd3bd4dd/docs/lookup.md#wie-unabhängig-sind-die-prüfgruppen) beeinflussten jedoch die Kandidatenauswahl in #37. Fold 1 diente in Rotation 0 der Kalibrierung. Er ist die aussagekräftigste lokale Kontrolle. Die Lookup-Ergebnisse für alle fünf Folds waren schon vor der Festlegung für #35 bekannt. Es gibt damit auch für Fold 1 keinen unabhängigen Test der Verfahrenswahl. Die fünf vollständigen Beispielbilder blieben reserviert.
 
 **Folds 2 bis 4** umfassen genau die 74 Bilder aus Train 0 der Basismethoden. Dort können die Basisparameter den Vergleich begünstigen. Die Trennung der Gruppen im neuen Selektortraining und in der Kalibrierung beseitigt diese frühere Überschneidung nicht. Für AFM und PFM sind über die bestätigten Gruppen hinaus weitere Abhängigkeiten möglich.
+
+**Grenze des Kandidatenvergleichs.** Für dieselben 720 Standard-Fälle meldet Leonie mit [harmonischer Interpolation aus #16](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/pull/58) eine NRMSE von 0,05957 gegenüber 0,062540 für den Selektor. Das Ergebnis aus PR #58 ist noch nicht unabhängig geprüft. Die harmonische Interpolation gehörte nicht zum eingefrorenen Kandidatensatz. Auch die feste Wahl und das Orakel beziehen sich nur auf diesen Satz.
 
 ### Gepaarte Unterschiede
 
@@ -75,7 +90,9 @@ KPFM fällt wegen der nur drei Train-Gruppen durchgehend auf die Kanalwahl zurü
 
 ## Sonderfall STEM
 
-**Cutoff.** In allen 95 Fällen wählen Selektor, Lookup und Kanalwahl Fourier. Ihre NRMSE ist identisch. Der CRPS kann durch die Kalibrierung auf allen sechs Masken des Kanals abweichen. Gegenüber dem festen PatchMatch erklärt diese eine Zelle 97,9 % des NRMSE-Gewinns in Standard und 45,6 % in Full. Gegenüber Lookup entfallen 65,3 % des Full-Gewinns auf STEM insgesamt. Auch ganz ohne STEM bleibt ein kleiner Vorteil. Alle Auslassungen dienen nur der Diagnose.
+**Cutoff.** In allen 95 Fällen wählen Selektor, Lookup und Kanalwahl Fourier. Ihre NRMSE ist identisch. Der CRPS kann durch die Kalibrierung auf allen sechs Masken des Kanals abweichen. Gegenüber dem festen PatchMatch erklärt diese eine Zelle 97,9 % des NRMSE-Gewinns in Standard und 45,6 % in Full. Der NRMSE-Vorsprung gegenüber Lookup entsteht vollständig außerhalb der Cutoff-Zelle von STEM.
+
+**Beitrag von STEM.** Die sechs STEM-Zellen tragen mit einem Gewicht von 6/30 und einer mittleren NRMSE-Differenz von −0,001071 insgesamt 65,3 % zum Full-Vorsprung gegenüber Lookup bei. Ohne sie sinkt die NRMSE von 0,053241 auf 0,053099 (−0,27 %) und der CRPS von 0,033917 auf 0,033806 (−0,33 %). Dafür wurden dieselben Vorhersagen über die verbleibenden 24 Zellen neu gemittelt. Die Auslassungen dienen nur der Diagnose.
 
 | Fold · Umfang | Fälle | Selektor | Lookup | Kanal | Fest | `axes` | Orakel |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -165,7 +182,7 @@ Innere OOF-NRMSE je Variante. Die drei rechten Spalten unterscheiden sich durch 
 
 ## Läufe und Prüfnachweis
 
-Alle drei Läufe verwenden den sauberen Quellstand [`4e1a451`](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/commit/4e1a451f3a071a1ca748dde7c36bb904a179cb0b) auf der vorläufigen Basis [`c232fe1` aus #55](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/pull/55). Der Bericht und seine Tests folgten separat in `b9c3c45`. V3-Manifest `a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615`, Seed 152026. Quick prüft den Aufruf mit einem Bild je Kanal und einer Realisierung pro Maske. Standard entspricht Fold 0 mit fünf Realisierungen. Full führt alle fünf Rotationen aus.
+Alle drei Läufe verwenden den sauberen Quellstand [`4e1a451`](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/commit/4e1a451f3a071a1ca748dde7c36bb904a179cb0b) auf der vorläufigen Basis [`c232fe1` aus #55](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/pull/55). Der Bericht und seine Tests folgten separat in `b9c3c45`. Der anschließend übernommene Stand `e263375` aus #55 ergänzt ausschließlich die [Hinweise zur früheren Verfahrenswahl](lookup.md#wie-unabhängig-sind-die-prüfgruppen). V3-Manifest `a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615`, Seed 152026. Quick prüft den Aufruf mit einem Bild je Kanal und einer Realisierung pro Maske. Standard entspricht Fold 0 mit fünf Realisierungen. Full führt alle fünf Rotationen aus.
 
 | Lauf | Fälle | Bilder | Herkunftsgruppen | Selektor | `axes` | Inferenz in s · Selektor / `axes` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
