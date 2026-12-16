@@ -116,7 +116,15 @@ def test_degenerate_support():
         predict(_input(x.image, np.ones_like(mask)))
 
 
-@pytest.mark.parametrize("params", [{"max_peaks": 1}, {"phase_sigma": 0}])
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"max_peaks": 1},
+        {"phase_sigma": 0},
+        {"phase_sigma": "4.0"},
+        {"phase_sigma": True},
+    ],
+)
 def test_invalid_fit_parameters(params):
     with pytest.raises(ValueError, match=next(iter(params))):
         predict(_input(_lattice(), np.zeros((96, 112), bool), **params))

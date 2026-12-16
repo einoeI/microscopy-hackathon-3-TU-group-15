@@ -2,10 +2,10 @@
 
 **Explorativer Vergleich vom 16.12.2026.** Auf 120 gepaarten STEM-Fällen sinken
 NRMSE um 28,1 % und normierter Gauß-CRPS um 31,7 % gegenüber `axes`.
-**Nur 9 Fälle nutzen das Gittermodell.** 111 Fälle fallen auf räumliche Glättung
-zurück. Auf sie entfallen 96,4 % der summierten NRMSE-Verbesserung.
-Der Vergleich bewertet damit das Gesamtverfahren. Er isoliert den Beitrag
-der Phasenanpassung nicht.
+**Die Mehrskalen-Gaußglättung schlägt den Gitterfit in allen neun Fällen,
+in denen der Adapter ein Gitter erkennt.** In den übrigen 111 Fällen greift
+die Glättung bereits als Rückfall. Auf diese 111 Fälle entfallen 96,4 % des
+summierten NRMSE-Gewinns gegenüber `axes`.
 
 ## Standard · Rotation 1
 
@@ -23,9 +23,24 @@ stimmen paarweise überein. Kleinere Fehler sind besser.
 | cutoff | 11/20 | 0,258746 | 0,407477 | 0,168228 | 0,301285 |
 | **STEM** | **111/120** | **0,075035** | **0,104425** | **0,054120** | **0,079280** |
 
-Bei den neun Gitterfits beträgt der mittlere NRMSE 0,325116 gegenüber 0,339116
-für `axes`, bei den 111 Rückfällen 0,054758 gegenüber 0,085396. Die Teilmengen
-unterscheiden sich in der Schwierigkeit. Alle Gitterfits betreffen `cutoff`.
+### Gepaarte Kontrolle des Gitterpfads
+
+Für dieselben neun `cutoff`-Fälle haben wir den vorhandenen Rückfall auf
+identischen sichtbaren Eingaben ausgeführt und auf denselben Zielpixeln H
+bewertet. In **9 von 9 Paaren** hat der Gitterfit den höheren NRMSE.
+Im Mittel beträgt der Nachteil 0,044805.
+
+| Mittlerer NRMSE | Nur Gaußglättung | Adapter mit Gitterauswahl | axes |
+|---|---:|---:|---:|
+| 9 Fälle mit Gitterfit | 0,280311 | 0,325116 | 0,339116 |
+| 111 Fälle mit Rückfall | 0,054758 | 0,054758 | 0,085396 |
+| Alle 120 Standardfälle | **0,071675** | 0,075035 | 0,104425 |
+
+Die Kontrolle ersetzt rechnerisch nur die neun Gitterfits. Sie vergleicht
+ausschließlich den NRMSE. Für reine Glättung wurde keine eigene Streuung
+kalibriert. Auswahlregel, Schwellen und Rekonstruktion blieben nach diesem
+Validierungsbefund unverändert.
+
 Bei `stem/stem_0004/lakes/2` schneidet die Glättung mit 0,057609 schlechter
 ab als `axes` mit 0,050556.
 
@@ -84,7 +99,7 @@ verdeckte Werte und die Rückfallregel.
 
 ## Reproduktion und lokale Übergabe
 
-[Konfiguration](../configs/fourier.json) und Adapter auf Commit `04045ac`,
+Erstmessung mit [Konfiguration](../configs/fourier.json) und Adapter auf Commit `04045ac`,
 Seed 152026, Python 3.14.4 mit [Offline-Paketen](../requirements-eval.txt).
 Parameterwahl nur auf den elf Train-Kacheln. Kein Checkpoint, keine externen
 Ressourcen. Aus dem Repository-Stamm mit aktivierter Umgebung ausführen.
@@ -106,46 +121,66 @@ python -m trustfill run --config configs/fourier.json --mode standard --workers 
 | Quick · Funktionsprüfung | 6 | 5 | 0,070674 / 0,076194 | 0,046883 / 0,047244 | 0,261 / 0,018 s |
 | Standard | 120 | 111 | 0,075035 / 0,104425 | 0,054120 / 0,079280 | 5,118 / 0,396 s |
 
-Die Inferenzzeiten summieren `inference_s` auf Validation einschließlich der
-ursprünglichen Zeiten für Cachetreffer. Quick nutzt `stem_0008` mit Replikat 0
-und zwölf Calibration-Fälle. Standard übernimmt pro Methode 18 Rohvorhersagen
-aus Quick und kalibriert neu. Beide Methoden zusammen einschließlich Berichten
-und Abbildungen benötigten 7,93 s in Quick und 14,91 s in Standard auf einem
+Die Inferenzzeiten der Erstmessung summieren `inference_s` auf Validation
+einschließlich der ursprünglichen Zeiten für Cachetreffer. Quick nutzt
+`stem_0008` mit Replikat 0 und zwölf Calibration-Fälle. Standard übernahm bei
+der Erstmessung pro Methode 18 Rohvorhersagen aus Quick und kalibrierte neu.
+Beide Methoden zusammen einschließlich Berichten und Abbildungen benötigten 7,93 s in Quick und 14,91 s in Standard auf einem
 Ryzen 7 5800X (ein Worker, Spitzen-RSS 473 MiB, keine GPU).
 
-Die lokalen Laufnamen sind `quick-1ba03b7aad82e10f` und `standard-d7a6e5fb9e14fbb4`.
-Je nach Umgebung kann der Hash abweichen. In `reports/*/datasets.csv` die
+Die erste Messung liegt in `quick-1ba03b7aad82e10f` und `standard-d7a6e5fb9e14fbb4`.
+Die Typprüfung für `phase_sigma` ändert den Adapter-Hash. Die zugehörigen Läufe
+heißen `quick-cad1382a51389391` und `standard-afedb45dc652ab21`. Zum Vergleich
+der beiden Standardläufe dient die SHA-256 der 120 `fourier`-Vorhersagen
+(nach Fall-ID sortiert, je Fall `mean` gefolgt von `std`, Float32 little-endian
+in C-Reihenfolge) `3cd11a4279791474904200fb4d4843c26a39237d466b8f8c0450f6792d647908`.
+
+Je nach Umgebung können die Laufnamen abweichen. In `reports/*/datasets.csv` die
 STEM-Zeilen und in `groups.csv` die sechs Masken verwenden. `results.json`
 verweist auf die vollständigen lokalen Vorhersagen. Die sortierten Standard-IDs
 (eine je Zeile, LF einschließlich letztem Zeilenende) haben SHA-256
 `575930a9eaf1a40081ad9b00d4408dd088f3732703d6b0c0d10a48d1c2e1dea3`.
 
-Die folgende Diagnose vergleicht fertige Vorhersagen mit der lokalen Referenz
-auf H und berechnet die Phasenabweichung nach der Auswertung. Den ausgegebenen
-Standard-Lauf einsetzen.
+Die Diagnose berechnet die Gaußglättung nur für die Gitterfälle nach.
+Sie vergleicht NRMSE und Phase auf H. Den ausgegebenen Standard-Lauf einsetzen.
 
 ```bash
-python - "$OUT/standard-d7a6e5fb9e14fbb4" <<'PY'
+python - "$OUT/standard-afedb45dc652ab21" <<'PY'
 import json, sys
 from pathlib import Path
 import numpy as np
-from trustfill import data
+from examples.fourier import _smooth
+from trustfill import adapters, data
 
 run = Path(sys.argv[1])
 info = json.loads((run / "run.json").read_text())
 digest, cases = data.load(Path(info["source"]), run.parent / "dataset")
 assert digest == info["manifest"]
 lookup = {c.case_id: c for c in cases}
-errors, fallbacks = [], 0
-for row in json.loads((run / "results.json").read_text()):
+rows = json.loads((run / "results.json").read_text())
+axes = {r["case_id"]: r["nrmse"] for r in rows if r["method"] == "axes"}
+params = info["config"]["methods"]["fourier"]["params"]
+errors, pairs, fallbacks = [], [], []
+for row in rows:
     if row["method"] != "fourier":
         continue
     case = lookup[row["case_id"]]
     with np.load(row["prediction"], allow_pickle=False) as archive:
         meta = json.loads(str(archive["metadata"]))
         if meta["fallback"]:
-            fallbacks += 1
+            fallbacks.append([row["nrmse"], axes[case.case_id]])
             continue
+        x_in = adapters.make_input(case, params, info["config"]["seed"])
+        visible = ~x_in.mask
+        observed = x_in.image[visible].astype(float)
+        center, scale = observed.mean(), observed.std()
+        z = np.zeros(visible.shape)
+        z[visible] = (observed - center) / scale
+        smooth = center + scale * _smooth(z, visible)
+        mean = np.clip(smooth, observed.min(), observed.max()).astype(np.float32)
+        h = case.holdout
+        residual = (mean[h] - case.truth[h].astype(float)) / row["data_range"]
+        pairs.append([np.sqrt(np.mean(residual**2)), row["nrmse"], axes[case.case_id]])
         fy, fx = meta["frequency_yx"][0]
         y, x = np.nonzero(case.holdout)
         theta = 2 * np.pi * (fy * y + fx * x)
@@ -155,6 +190,12 @@ for row in json.loads((run / "results.json").read_text()):
         predicted, reference = np.arctan2(-b, a)
         errors.append(abs(np.angle(np.exp(1j * (predicted - reference)))))
         print(case.case_id, fy, fx, meta["phase_rad"][0], predicted, reference)
-print("Rückfälle", fallbacks, "Gitterfits", len(errors), "Median [rad]", np.median(errors))
+smooth, fit, reference = np.array(pairs).T
+fallback, baseline = np.array(fallbacks).T
+gain = sum(baseline - fallback)
+print("NRMSE Glättung, Gitterfit, axes", np.mean(pairs, axis=0))
+print("Glättung besser", sum(smooth < fit), "von", len(fit), "Median [rad]", np.median(errors))
+print("NRMSE nur Glättung", np.mean(np.concatenate([fallback, smooth])))
+print("Gewinnanteil der Rückfälle", gain / (gain + sum(reference - fit)))
 PY
 ```

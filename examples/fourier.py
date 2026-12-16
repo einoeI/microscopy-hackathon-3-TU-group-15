@@ -174,8 +174,8 @@ def predict(x: Input) -> Prediction:
     sigma = x.config.get("phase_sigma", 4.0)
     if type(max_peaks) is not int or not 2 <= max_peaks <= 64:
         raise ValueError("max_peaks must be an integer between 2 and 64")
-    if not np.isfinite(sigma) or sigma <= 0:
-        raise ValueError("phase_sigma must be finite and positive")
+    if type(sigma) not in (int, float) or not np.isfinite(sigma) or sigma <= 0:
+        raise ValueError("phase_sigma must be a finite positive number")
 
     visible = ~x.mask
     observed = x.image[visible].astype(float)
