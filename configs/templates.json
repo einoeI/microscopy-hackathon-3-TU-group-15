@@ -1,0 +1,12 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "free": {"predict": "examples.free:predict", "params": {"quantile": 0.5}, "calibration": "constant"},
+    "samples": {"predict": "examples.probabilistic:predict", "params": {"draws": 8}, "calibration": "scale"},
+    "net": {"train": "examples.neural:train", "factory": "examples.neural:build", "params": {"device": "cpu", "steps": 4}, "calibration": "distance"}
+  }
+}
