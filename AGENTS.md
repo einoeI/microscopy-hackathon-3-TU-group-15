@@ -38,6 +38,18 @@ Tobias im Projektchat am 15.12.2026.
 
 ### Auftrag und Status
 
+- **Eine Methode oder separat auswertbare Trainingsvariante je Einzelissue.**
+  [#3](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/3)
+  und die Pakete #4–#7 sind Übersichten. Vor Beginn die verlinkte Unteraufgabe
+  öffnen, ihre Nummer für Branch und PR verwenden und nur dort den Status
+  pflegen. Neue Varianten zuerst auf Dubletten prüfen und im passenden Paket
+  verlinken. Frei gebliebene Arbeit ausdrücklich als „Noch nicht zugeordnet“
+  kennzeichnen und bis zur Übernahme ohne Assignee lassen.
+- Eine Methode ist erst mit abgeschlossenem Einzelissue und nachprüfbarem
+  Ergebnis fertig. Eine geschlossene, verworfene Variante zählt nicht als
+  erfolgreicher Lauf. Eine Übersicht erst abschließen, wenn die zugehörigen
+  Aufgaben erledigt oder begründet abgegrenzt sind. Zurückgestellte Versuche
+  sollen die Abgabe nicht blockieren.
 - GitHub ist die Quelle für Zuständigkeit und Fortschritt. Bei Arbeitsbeginn
   `gh issue list --assignee @me --state open --label teamplan` und
   `gh issue view NUMMER --comments` oder die entsprechende GitHub-Anbindung
@@ -70,14 +82,14 @@ Tobias im Projektchat am 15.12.2026.
   `origin/feature/offline-evaluation` abzweigen und PRs zunächst dorthin richten.
   Nach Integration des Frameworks auf `main` die Basis prüfen und anpassen.
   Im Issue abweichende Abhängigkeiten dokumentieren.
-- Ein isolierter Branch pro Issue, z. B. `issue/42-stem-fourier`.
+- Ein isolierter Branch pro Issue, z. B. `issue/9-stem-fourier`.
   Beispiel für parallele Sitzungen mit eigener Arbeitskopie
-  `git worktree add -b issue/42-stem-fourier ../trustfill-42 origin/main`
+  `git worktree add -b issue/9-stem-fourier ../trustfill-9 origin/feature/offline-evaluation`
   (Nummer, Name und Basis anpassen). Niemals einen fremden Checkout umschalten,
   zurücksetzen oder bereinigen. Kein direkter Push auf gemeinsame Zielbranches,
   kein Force-Push. Eigene Branches mit `git push -u origin HEAD` veröffentlichen.
 - Unabhängig schreibende Subagents erhalten eigene Worktrees und Teilbranches
-  wie `issue/42-stem-fourier-tests` von der vereinbarten Issue-Basis.
+  wie `issue/9-stem-fourier-tests` von der vereinbarten Issue-Basis.
   Der Koordinator vergibt getrennte Pfade und integriert die geprüften
   Teilcommits in den Issue-Branch. Nur er aktualisiert Issue und gemeinsamen PR.
   Lesende Agents dürfen den Checkout teilen.
