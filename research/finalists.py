@@ -26,8 +26,8 @@ def settings():
     return spec
 
 
-def read_choices(path):
-    spec = settings()
+def read_choices(path, spec=None):
+    spec = spec or settings()
     decisions = read(path)
     if (
         path.stem != "calibration-" + digest(decisions)

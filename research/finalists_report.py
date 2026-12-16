@@ -29,7 +29,10 @@ def summaries(rows):
     """Pool folds before reducing repetitions, images and equally weighted cells."""
     cells, buckets = defaultdict(list), defaultdict(list)
     for row in rows:
-        for scope in ("all", f"fold/{row['fold']}"):
+        scopes = ["all", f"fold/{row['fold']}"]
+        if row["fold"] < 2:
+            scopes.append("folds/01")
+        for scope in scopes:
             cells[scope, row["method"], row["dataset"], row["mask_kind"]].append(row)
     for (scope, method, channel, mask), values in cells.items():
         images = report._image_fields(values, FIELDS)
@@ -122,14 +125,31 @@ def model_paths(name, meta):
                 yield f"{solver}/" + ("+".join(reasons) or "solved")
 
 
-def paired_paths(paths, c, x, state, name, candidate, axes, pair, labels):
+def route_masks(c, name, meta):
+    """Reuse the frozen adapter's diagnostics, including partial paths on H."""
+    if name != "strongweight":
+        for tag in model_paths(name, meta):
+            yield tag, c.holdout
+        return
+    from research import strongweight_report
+
+    for tag, h in strongweight_report.paths(c, meta, "unused"):
+        if not tag.startswith("hard/") and h.any():
+            yield tag, h
+    member = meta["candidates"].get("biharmonic")
+    if member:
+        for reason, h in strongweight_report.biharmonic_pixels(c, member):
+            if h.any():
+                yield "biharmonic/pixels/" + reason, h
+
+
+def paired_paths(paths, c, x, state, name, candidate, axes, pair, routes):
     n = int(c.holdout.sum())
-    for label in labels:
-        paths[f"{name}/model/{label}"].append((c, n, pair))
-    for label, h in sigma_paths(c, x, state):
-        count = int(h.sum())
-        values = pair if count == n else _scores(c, h, [candidate, axes])
-        paths[f"{name}/sigma/{label}"].append((c, count, values))
+    for category, parts in (("model", routes), ("sigma", sigma_paths(c, x, state))):
+        for label, h in parts:
+            count = int(h.sum())
+            values = pair if count == n else _scores(c, h, [candidate, axes])
+            paths[f"{name}/{category}/{label}"].append((c, count, values))
 
 
 def indexed_rows(run, name, cases, seed):
@@ -223,7 +243,7 @@ def load_arrays(run, c, x, name, row, state):
     return mu, saved, meta
 
 
-def score_variants(c, x, name, row, arrays, models, states, standard):
+def score_variants(c, x, name, row, arrays, models, states, standard, native=False):
     mu, saved, _ = arrays
     for kind, state in states.items():
         label = catalog.variant(name, kind)
@@ -241,12 +261,14 @@ def score_variants(c, x, name, row, arrays, models, states, standard):
             raise ValueError(
                 f"{label}: different mean, sigma or metrics on {c.case_id}"
             )
-        if c.fold == 0:
+        # A previous issue supplies only its constant Standard. The remaining
+        # variants get exactly the same mu, with sigma fitted inside Calibration.
+        if c.fold == 0 and (not native or kind == "constant"):
             compare_standard(standard, c, label, mu, sd, metrics)
         yield label, kind, state, sd, metrics
 
 
-def evaluate_full(cases, sources, selection, standard, spec):
+def evaluate_full(cases, sources, selection, standard, spec, *, native=False):
     inventory, original = inventory_for(cases, sources, selection, spec)
     paths, depths = defaultdict(list), defaultdict(list)
     rows, selected = [], defaultdict(dict)
@@ -282,7 +304,7 @@ def evaluate_full(cases, sources, selection, standard, spec):
                 mu, _, meta = arrays
                 inventory[name]["means"][key] = mean_hash(mu)
                 for label, kind, state, sd, metrics in score_variants(
-                    c, x, name, row, arrays, models, states, standard
+                    c, x, name, row, arrays, models, states, standard, native
                 ):
                     labels = [label]
                     if name in selection and kind == chosen:
@@ -314,7 +336,7 @@ def evaluate_full(cases, sources, selection, standard, spec):
                                 (mu, sd),
                                 axes,
                                 pair,
-                                model_paths(name, meta),
+                                route_masks(c, name, meta),
                             )
         print(
             f"Verified fold {k}, {len(rows)} rows including the inner rule", flush=True
@@ -350,6 +372,23 @@ def compare(root, source, runs, standard, choice):
             for c in cases
         ]
         sensitivity[f"{a}-{b}"] = diagnostics.leave_one_out(pairs)
+    save_comparison(
+        root / "comparison",
+        cases,
+        spec,
+        choice,
+        snapshot["files"],
+        rows,
+        inventory,
+        paths,
+        depths,
+        sensitivity,
+    )
+
+
+def save_comparison(
+    folder, cases, spec, choice, files, rows, inventory, paths, depths, sensitivity
+):
     ids = sorted(c.case_id for c in cases)
     summary = {
         "manifest": spec["manifest"],
@@ -357,8 +396,8 @@ def compare(root, source, runs, standard, choice):
         "case_ids": ids,
         "case_ids_sha256": id_hash(ids),
         "models": inventory,
-        "standard_files": snapshot["files"],
-        "ranking": snapshot["ranking"],
+        "standard_files": files,
+        "ranking": read(spec["ranking"]),
         "choice_sha256": checksum(choice),
         "study": summaries(rows),
         "depth": {lo: summaries(values) for lo, values in depths.items()},
@@ -368,11 +407,11 @@ def compare(root, source, runs, standard, choice):
             label: _summary(parts, ("method", "axes")) for label, parts in paths.items()
         },
     }
-    folder = root / "comparison"
     save_json(folder / "summary.json", summary)
     save_json(folder / "cases.json", rows)
     report.report(rows, read(spec["ranking"]), folder / "rank")
     print(folder)
+    return summary
 
 
 if __name__ == "__main__":

@@ -18,9 +18,9 @@ from trustfill.metrics import evaluate
 from trustfill.storage import checksum, digest, fingerprint, load_prediction, save_json
 
 
-def full_inputs(runs, cases):
+def full_inputs(runs, cases, spec=None):
     """Validate metadata and role lists. Never open results or validation archives."""
-    spec = catalog.settings()
+    spec = spec or catalog.settings()
     sources = {}
     for run in runs:
         info = read(run / "run.json")
@@ -35,7 +35,7 @@ def full_inputs(runs, cases):
                 raise ValueError(f"Ambiguous source for {name}")
             model = cfg["methods"][name]
             plain = catalog.method(name, entry, run.parent, "full")
-            extended = catalog.experiment(run.parent, "full")["methods"][name]
+            extended = catalog.experiment(run.parent, "full")["methods"].get(name)
             if (
                 model not in (plain, extended)
                 or fingerprint(model, info["folds"]) != info["models"][name]
@@ -160,10 +160,10 @@ def rotation(run, info, name, fold, cases, spec, pooled):
     }
 
 
-def select(root, source, runs):
-    spec = catalog.settings()
+def select(root, source, runs, spec=None):
+    spec = spec or catalog.settings()
     cases = dataset(source, root)
-    sources = full_inputs(runs, cases)
+    sources = full_inputs(runs, cases, spec)
     selections = {}
     for name in spec["methods"]:
         if name in spec["controls"]:
@@ -191,6 +191,7 @@ def select(root, source, runs):
     path = root / f"calibration-{digest(output)}.json"
     save_json(path, output)
     print(path, flush=True)
+    return path
 
 
 if __name__ == "__main__":
