@@ -32,6 +32,8 @@ def test_scopes_and_hierarchical_weighting():
     assert out["full"]["nrmse"] == pytest.approx(0.5)
     assert out["full/no_stem"]["nrmse"] == pytest.approx(0.3)
     assert out["full/no_cutoff"]["crps"] == pytest.approx(0.1)
+    assert out["full/cutoff"]["n"] == 4
+    assert out["full/cutoff"]["nrmse"] == pytest.approx(0.65)
     assert out["0/stem_cutoff"]["n"] == 1
     assert out["1"]["n"] == 4
 
@@ -104,7 +106,11 @@ def test_picture_selection_is_based_only_on_original_mask_then_id():
 
 
 def test_depth_uses_same_cases_and_only_h_in_every_band(tmp_path):
-    cases = [case("A", "scan_lines"), case("A"), case("A", rep=1, start=30)]
+    short = case("A", rep=1, start=18)  # Exactly 32 lines, too short for band 5.
+    gap = case("B")
+    gap.truth[14:18] = np.nan  # Reaches band 5, but no targets at depths 5–8.
+    gap.holdout[14:18] = False
+    cases = [case("A", "scan_lines"), case("A"), short, gap]
     rows = {}
     for c in cases:
         c.truth[20, 0] = np.nan  # pre-existing unknown M
@@ -120,7 +126,8 @@ def test_depth_uses_same_cases_and_only_h_in_every_band(tmp_path):
         path.parent.mkdir(parents=True, exist_ok=True)
         np.savez(path, row=encode(row), mean=mu, std=sd)
     result, maps = mt.diagnostics(cases, tmp_path, rows)
-    assert len(maps) == 2 and result["cutoff_cases"] == 2
+    assert len(maps) == 2 and result["cutoff_cases"] == 3
+    assert result["excluded"] == {"short": 1, "missing_band": 1}
     for band in result["depth"]["all"]:
         assert band["n"] == 1
         assert band["nrmse"] == pytest.approx(10 / 399)
@@ -134,22 +141,36 @@ def test_depth_uses_same_cases_and_only_h_in_every_band(tmp_path):
 
 def test_rank_accepts_extra_ensemble_rows_and_excludes_stem_specialist():
     methods = mt.read("configs/midterm.json")
-    for extra in ("fixedweight", "pixel", "strongweight", "cascade_patch"):
+    assert methods["fixedweight"]["kind"] == "ensemble"
+    extras = ("finalmix", "pixel", "strongweight", "cascade_patch")
+    for extra in extras:
         methods[extra] = {"label": extra, "kind": "ensemble", "run": "synthetic"}
     scores = {
         name: {
-            scope: {"n": 20, "nrmse": 1 / i, "crps": 0.1}
-            for scope in ("full", "full/no_stem", "1", "1/no_stem")
+            scope: {"n": 20, "nrmse": 0.2, "crps": 0.1}
+            for scope in ("full", "full/no_stem", "1", "1/no_stem", "full/cutoff")
         }
-        for i, name in enumerate(methods, 1)
-        if name != "fourier"
+        for name, cfg in methods.items()
+        if cfg["kind"] != "stem"
     }
+    scores["fixedweight"]["full"]["nrmse"] = 0.15
+    scores["wavelet"]["full"]["nrmse"] = 0.16666
+    scores["harmonic"]["full"]["nrmse"] = 0.16669
     fig = mt.ranking_figure({"methods": methods, "stats": scores})
     labels = [t.get_text() for t in fig.texts]
     assert "Fourier" not in labels
-    assert [s for s in labels if s in scores] == [
-        "cascade_patch",
-        "strongweight",
-        "pixel",
-        "fixedweight",
-    ]
+    assert (
+        labels.index("Einzelverfahren")
+        < labels.index("Harmonisch")
+        < labels.index("Wavelet")
+    )
+    assert (
+        labels.index("Wavelet")
+        < labels.index("Ensembles und Auswahlverfahren")
+        < labels.index("Feste Mischung")
+    )
+    # Both single methods round to the same best value. Neither gets a lower rank.
+    tied = [t for t in fig.texts if t.get_text() == "0,1667"]
+    assert len(tied) == 2 and all(t.get_weight() == "bold" for t in tied)
+    assert all(len(s) == 6 for s in labels if s.startswith("0,"))
+    assert [s for s in labels if s in extras] == sorted(extras)

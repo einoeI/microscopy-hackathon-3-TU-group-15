@@ -131,9 +131,8 @@ def compare(cases, pairs):
             groups[fold].append(item)
             if c.dataset != "stem":
                 groups[fold + "/no_stem"].append(item)
-            if c.mask_kind != "cutoff":
-                groups[fold + "/no_cutoff"].append(item)
-            elif c.dataset == "stem":
+            groups[fold + ("/cutoff" if c.mask_kind == "cutoff" else "/no_cutoff")].append(item)
+            if c.mask_kind == "cutoff" and c.dataset == "stem":
                 groups[fold + "/stem_cutoff"].append(item)
     return {key: summarize(group) for key, group in groups.items()}
 
@@ -162,6 +161,7 @@ def diagnostics(cases, run, pairs):
     chosen = examples(cases)
     ids = [c.case_id for c in chosen]
     bands, maps, ncut = defaultdict(list), {}, 0
+    excluded = {"short": 0, "missing_band": 0}
     for c in cases:
         key, h = c.case_id, c.holdout
         row = pairs[key]
@@ -184,6 +184,8 @@ def diagnostics(cases, run, pairs):
             if runner.cutoff_profile(c, Prediction(mean), std, span) != row["cutoff"]:
                 raise ValueError(f"Inconsistent cutoff profile for {key}")
             if tuple(b["first"] for b in row["cutoff"]) != BANDS:
+                # Even a long cutoff can skip a whole band due to the original mask.
+                excluded["short" if row["cutoff"][-1]["last"] < BANDS[-1] else "missing_band"] += 1
                 continue
             sigma = max(float(std[h][0]) / span, 1e-6)
             for b in row["cutoff"]:
@@ -196,7 +198,8 @@ def diagnostics(cases, run, pairs):
             values = summarize(rows, ("nrmse", "sigma", "coverage_90"))
             curves[scope].append(dict(values, first=k))
     detail = [{k: pairs[i][k] for k in ("case_id", "n_holdout", *FIELDS)} for i in ids]
-    return {"examples": detail, "cutoff_cases": ncut, "depth": curves}, [maps[c.mask_kind] for c in chosen]
+    profile = {"examples": detail, "cutoff_cases": ncut, "excluded": excluded, "depth": curves}
+    return profile, [maps[c.mask_kind] for c in chosen]
 
 
 def analyze(source, root, methods, roots):
@@ -258,11 +261,12 @@ def case_figure(data, maps):
         "Bildvergleich",
         "Wie weit tragen die letzten Messzeilen?",
         f"PFM-Amplitude {image}   ·   Wavelet nach harmonischer Interpolation   ·   Farbe in % der Bildspanne   ·   90-%-Intervalle",
-        "PFM-Bild mit den wenigsten ursprünglichen Fehlpixeln in Fold 1, Wiederholung 0. Nur auf H sind die Zielwerte bekannt.",
+        "PFM-Bild mit den wenigsten ursprünglichen Fehlpixeln in Fold 1, Wiederholung 0. Fehler und Abdeckung prüfen wir nur auf H.",
     )
-    signal = colormaps["viridis"].with_extremes(bad="#E6EBEE")
+    signal = colormaps["viridis"].with_extremes(bad="none")
     error = colormaps["magma"].with_extremes(bad="#E6EBEE")
-    mask = ListedColormap(["#E6EBEE", "#DF8414", INK])
+    mask = ListedColormap(["white", "#DF8414", INK])
+    hidden = {"facecolor": "#E6EBEE", "edgecolor": "#748997", "hatch": "////"}
     headers = ("Eingabe", "Maske", "Referenz", "Mittelwert", "|Fehler|", "Streuung σ")
     w = 0.123
     for j, title in enumerate(headers):
@@ -278,7 +282,9 @@ def case_figure(data, maps):
             ax.set_axis_off()
             if j == 1:
                 ax.imshow(a, cmap=mask, vmin=0, vmax=2, interpolation="nearest")
+                ax.add_patch(Rectangle((0, 0), 1, 1, transform=ax.transAxes, fc="none", ec=SLATE, lw=1))
             elif j < 4:
+                ax.add_patch(Rectangle((0, 0), 1, 1, transform=ax.transAxes, **hidden, lw=0, zorder=-1))
                 im = ax.imshow((a - low) * scale, cmap=signal, vmin=0, vmax=100, interpolation="nearest")
             else:
                 err = ax.imshow(
@@ -288,13 +294,14 @@ def case_figure(data, maps):
         text(f, 0.04, y + 0.135, f"{count(row['n_holdout'])} Pixel in H", 14, SLATE)
         text(f, 0.04, y + 0.084, "NRMSE " + dec(row["nrmse"], 4), 15)
         text(f, 0.04, y + 0.033, dec(100 * row["coverage_90"]) + " % gedeckt", 15)
-    text(f, 0.04, 0.15, "Maske", 13, INK, True)
-    for x, color, label in (
-        (0.105, INK, "M  fehlt"),
-        (0.19, "#DF8414", "H  geprüft"),
-        (0.288, "#E6EBEE", "sichtbar"),
+    text(f, 0.13, 0.15, "Maske", 13, INK, True)
+    for x, style, label in (
+        (0.04, hidden, "verdeckt"),
+        (0.183, {"fc": "white", "ec": SLATE}, "sichtbar"),
+        (0.26, {"fc": INK}, "M fehlt"),
+        (0.33, {"fc": "#DF8414"}, "H geprüft"),
     ):
-        rect(f, x, 0.139, 0.013, 0.023, color)
+        f.add_artist(Rectangle((x, 0.139), 0.013, 0.023, transform=f.transFigure, **style))
         text(f, x + 0.018, 0.15, label, 13)
     for x, a, label, ticks in ((0.485, im, "Signal", (0, 50, 100)), (0.787, err, "|Fehler|, σ", (0, 15, 30))):
         text(f, x - 0.018, 0.155, label, 13, align="right")
@@ -311,9 +318,9 @@ def depth_figure(data):
     f = page(
         2,
         "Scanabbruch",
-        "Der Fehler wächst, die vorhergesagte Streuung bleibt gleich",
+        "Der Fehler steigt. Die Streuung ist je Bild fest kalibriert.",
         f"Wavelet   ·   {n} von {data['cutoff_cases']} Abbrüchen mit Prüfwerten in allen fünf Tiefenbereichen   ·   alle Folds",
-        f"Ohne STEM ({reduced[0]['n']} Fälle) sinkt die Abdeckung von {dec(100 * reduced[0]['coverage_90'])} % auf {dec(100 * reduced[-1]['coverage_90'])} %. Die Streuung ist pro Eingabe konstant kalibriert.",
+        f"Alle fünf Kanäle zählen gleich. Ohne STEM ({reduced[0]['n']} Fälle) sinkt die Abdeckung von {dec(100 * reduced[0]['coverage_90'])} % auf {dec(100 * reduced[-1]['coverage_90'])} %.",
     )
     x = np.arange(len(BANDS))
     for j, title in enumerate(("Fehler und Streuung in % der Bildspanne", "Anteil im 90-%-Intervall")):
@@ -332,7 +339,7 @@ def depth_figure(data):
             ax.text(
                 4.27,
                 6.6,
-                "Streuung σ   " + dec(100 * all_rows[0]["sigma"], 2),
+                "Mittlere Streuung σ   " + dec(100 * all_rows[0]["sigma"], 2),
                 ha="right",
                 va="top",
                 fontsize=15,
@@ -406,46 +413,61 @@ def matrix_figure(data):
 
 
 def ranking_figure(data):
-    stats = data["stats"]
-    names = sorted(
-        (n for n, m in data["methods"].items() if m["kind"] != "stem"),
-        key=lambda n: stats[n]["full"]["nrmse"],
-    )
-    a, h0, w0 = (stats[n]["full"]["nrmse"] for n in ("axes", "harmonic", "wavelet"))
+    stats, methods = data["stats"], data["methods"]
     title = "Rekonstruktionsfehler und Qualität der Unsicherheit"
-    if a > h0 > w0:
-        title = f"Der harmonische Start liefert {dec(100 * (a - h0) / (a - w0))} % des NRMSE-Gewinns"
+    caption = "Sortiert nach der NRMSE über alle Folds"
+    note = "Fold 1 ist die zweite Rotation. Die Ergebnisse sind lokale Vergleiche auf bekannten Bildern."
+    if "fixedweight" in stats and "harmonic" in stats:
+        mix, base = stats["fixedweight"], stats["harmonic"]
+        gain = 100 * (1 - mix["full"]["nrmse"] / base["full"]["nrmse"])
+        title = f"Die feste Mischung senkt die NRMSE um {dec(gain)} %"
+        caption = "Gegenüber harmonischer Interpolation über alle Folds"
+        cut = mix["full/cutoff"]
+        note = (
+            f"Nur Scanabbrüche ({cut['n']} Fälle)   ·   NRMSE der festen Mischung {dec(cut['nrmse'], 4)}"
+            f"   ·   harmonisch {dec(base['full/cutoff']['nrmse'], 4)}   ·   Fold 1 ist die zweite Rotation."
+        )
     f = page(
-        4,
-        "Rangliste",
-        title,
-        "Wavelet gegenüber Achsen   ·   sortiert nach NRMSE über alle Folds   ·   je kleiner, desto besser   ·   Bestwerte fett",
-        "Konstante relative Streuung je Kanal. Fold 1 ist die zweite Rotation. Die Ergebnisse sind lokale Vergleiche auf bekannten Bildern.",
+        4, "Rangliste", title, caption + "   ·   kleiner ist besser   ·   Bestwerte je Gruppe fett", note
     )
     scopes = ("full", "full/no_stem", "1", "1/no_stem")
-    w, h = 0.756 / 4, 0.447 / len(names)
-    text(f, 0.04, 0.64, "Verfahren", 15, SLATE, True)
+    w = 0.756 / len(scopes)
     for j, scope in enumerate(scopes):
         x = 0.204 + w * (j + 0.5)
         label = ("Alle Folds" if j < 2 else "Fold 1") + (" ohne STEM" if j % 2 else "")
         text(f, x, 0.721, label, 16, BLUE, True, "center")
         text(f, x, 0.678, f"{count(stats['axes'][scope]['n'])} Fälle", 14, SLATE, align="center")
-        for idx, field in enumerate(("nrmse", "crps")):
-            cx = x + w * (idx - 0.5) / 2
-            text(f, cx, 0.623, field.upper(), 14, SLATE, True, "center")
-            values = [stats[n][scope][field] for n in names]
-            for i, v in enumerate(values):
-                best = v == min(values)
-                text(f, cx, 0.59 - h * (i + 0.5), dec(v, 6), 15, BLUE if best else INK, best, "center")
+        for idx, field in enumerate(("NRMSE", "CRPS")):
+            text(f, x + w * (idx - 0.5) / 2, 0.63, field, 14, SLATE, True, "center")
         if j:
-            rect(f, x - w / 2, 0.143, 0.0013, 0.595, RULE)
-    rect(f, 0.04, 0.59, 0.92, 0.003, BLUE)
-    for i, name in enumerate(names):
-        y = 0.59 - h * (i + 0.5)
-        if not i % 2:
-            rect(f, 0.04, y - h / 2, 0.92, h, MIST)
-        text(f, 0.05, y, str(i + 1), 14, SLATE)
-        text(f, 0.08, y, data["methods"][name]["label"], 15, INK, True)
+            rect(f, x - w / 2, 0.13, 0.0013, 0.608, RULE)
+
+    # Break displayed ties alphabetically. Extra ensembles only add rows to this table.
+    h = 0.47 / (2 + sum(m["kind"] != "stem" for m in methods.values()))
+    y = 0.6 - h / 2
+    for kind, title, tint, color in (
+        ("single", "Einzelverfahren", MIST, BLUE),
+        ("ensemble", "Ensembles und Auswahlverfahren", "#FDF0DC", RUST),
+    ):
+        names = sorted(
+            (n for n, m in methods.items() if m["kind"] == kind),
+            key=lambda n: (round(stats[n]["full"]["nrmse"], 4), methods[n]["label"]),
+        )
+        if not names:
+            continue
+        rect(f, 0.04, y - h / 2, 0.92, h, tint)
+        text(f, 0.05, y, title, 15, color, True)
+        y -= h
+        for i, name in enumerate(names):
+            text(f, 0.05, y - h * i, methods[name]["label"], 15, INK, True)
+        for j, scope in enumerate(scopes):
+            for idx, field in enumerate(("nrmse", "crps")):
+                cx = 0.204 + w * (j + 0.25 + 0.5 * idx)
+                values = [round(stats[n][scope][field], 4) for n in names]
+                best = min(values)
+                for i, v in enumerate(values):
+                    text(f, cx, y - h * i, dec(v, 4), 15, color if v == best else INK, v == best, "center")
+        y -= h * len(names)
     return f
 
 
