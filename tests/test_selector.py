@@ -268,3 +268,119 @@ def test_verified_index_rejects_different_original_or_changed_partition(
         bank.checked_index(root, source)
     with pytest.raises(ValueError, match="differ"):
         bank.verify(root, source, [])
+
+
+def test_oracle_and_selector_fit_distinct_constant_sigmas_on_calibration_only(tmp_path):
+    from research import selector_report as report
+    from trustfill.calibration import Calibrator
+
+    def indexed(c, errors):
+        members = {}
+        for name, error in errors.items():
+            mean = c.truth + np.float32(error) * c.holdout
+            path = f"{c.fold}-{name}.npz"
+            np.savez(tmp_path / path, mean=mean, std=np.full_like(mean, np.nan))
+            members[name] = {
+                "path": path,
+                "sha256": lookup_oof.mean_hash(mean),
+                "nrmse": float(
+                    np.sqrt(np.mean(np.full(c.holdout.sum(), error / 63.0) ** 2))
+                ),
+            }
+        return members
+
+    cal, val = sample(1), sample(0)
+    members = indexed(cal, {"axes": 3, "patch": 1, "nlm": 2, "patch_smooth": 2})
+    validation = indexed(val, {"axes": 2, "patch": 3, "nlm": 1, "patch_smooth": 1})
+    save_json(bank.index_dir(tmp_path) / "1.json", {cal.case_id: {"members": members}})
+    # The outer partition is deliberately absent. The candidate sigma is invalid.
+    model = {
+        "channels": {
+            cal.dataset: {
+                "fallback": {cal.mask_kind: {"route": "channel", "selected": "axes"}}
+            }
+        }
+    }
+    run = tmp_path / "run"
+    state_path = run / "selector" / "0" / "calibration.json"
+    reference = Calibrator("constant")
+    x = make_input(cal, {}, 11)
+    reference.update(
+        x,
+        Prediction(lookup_oof.load_mean(tmp_path, members["axes"])),
+        cal.truth,
+        cal.holdout,
+        cal.image_id,
+        cal.group_id,
+    )
+    save_json(state_path, dict(reference.state(), failed_channels={}))
+    args = run, tmp_path, [cal, val], "full", 0, {"seed": 11}, model, {}
+    fitted, oracle = report.calibrate(*args)
+    assert fitted.state()["cases"] == oracle.state()["cases"] == 1
+    assert fitted.state()["global_relative_std"] == pytest.approx(3 / 39)
+    assert oracle.state()["global_relative_std"] == pytest.approx(1 / 39)
+    chosen, scores = report.oracle_scores(
+        val, make_input(val, {}, 11), tmp_path, validation, oracle
+    )
+    assert chosen == "patch_smooth"  # tie with NLM, use #37 order
+    assert scores["nrmse"] == pytest.approx(1 / 63)
+    assert np.isfinite(scores["crps"])
+    save_json(state_path, dict(oracle.state(), failed_channels={}))
+    with pytest.raises(ValueError, match="calibration mismatch"):
+        report.calibrate(*args)
+
+
+def test_paired_comparison_uses_equal_cells_and_correct_candidate():
+    from research import selector_report as report
+
+    cases = [sample(0, rep=i) for i in range(5)] + [sample(1), sample(1, mask="cutoff")]
+    rows = [(c, 1, [0.1, 0.3, 0.2, 0.3]) for c in cases[:5]]
+    rows += [(cases[5], 1, [0.3, 0.3, 0.2, 0.3]), (cases[6], 1, [0.4, 0.2, 0.3, 0.3])]
+    metrics = report.summarize(rows, report.PAIR)
+    assert metrics["cases"] == 7 and metrics["groups"] == 2
+    assert metrics["selector"] == pytest.approx([0.3, 0.25])
+    assert metrics["paired"]["axes"]["delta"] == pytest.approx([0.05, -0.05])
+    c = cases[0]
+    meta = {
+        "route": "ridge",
+        "selected": "axes",
+        "member": {},
+        "clipped": True,
+        "estimates": {"axes": 0.0, "patch": 0.0},
+    }
+    scores = {
+        "axes": {"n_holdout": 24, "nrmse": 0.2, "crps": 0.1},
+        "selector": {"n_holdout": 24, "nrmse": 0.2, "crps": 0.12},
+    }
+    routes = {
+        k: (n, v)
+        for k, n, v in report.paired_paths(
+            c, {"axes": None, "selector": None}, meta, scores
+        )
+    }
+    assert routes["decision/clipped"] == routes["decision/tied"]
+    assert routes["pixels/axes/one_axis"] == (24, [0.2, 0.12, 0.2, 0.1])
+
+
+def test_lattice_classification_distinguishes_cases_from_tiles(tmp_path):
+    from research import selector_report as report
+
+    cases = [sample(0, i=i, rep=r, dataset="stem") for i in range(3) for r in range(2)]
+    part = {}
+    for i, c in enumerate(cases):
+        file = f"fourier-{i}.npz"
+        reason = "weak_peaks" if i < 3 else None
+        np.savez(tmp_path / file, metadata=encode({"fallback": reason}))
+        part[c.case_id] = {"members": {"fourier": {"path": file}}}
+    states, tiles, reasons = report.lattice_groups(tmp_path, cases, part)
+    assert reasons[cases[2].case_id] == "weak_peaks"
+    assert reasons[cases[3].case_id] == "lattice"
+    assert list(tiles.values()) == ["never", "mixed", "always"]
+    labels = set(report.scopes(cases[2], "nlm", "fourier", states, tiles))
+    assert {"detection/no_fit/left_fourier", "tile/mixed/other", "changed"} <= labels
+    assert "tile/never" not in labels
+    assert "without_stem_cutoff" not in set(
+        report.scopes(
+            replace(cases[0], mask_kind="cutoff"), "fourier", "fourier", states, tiles
+        )
+    )
