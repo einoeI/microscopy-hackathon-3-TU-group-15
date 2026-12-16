@@ -50,7 +50,11 @@ Je Wertepaar stehen NRMSE und CRPS auf denselben Fällen. Die letzten zwei Zeile
 
 ### Wie unabhängig sind die Prüfgruppen?
 
-Fourier, NLM und PatchMatch wurden auf Train von Fold 0 parametrisiert. Die ersten beiden Zahlenspalten zeigen die Überschneidung der jeweiligen Prüfbilder mit diesem Train-Bestand. Fold 0 und Fold 1 sind davon frei. Fold 1 war allerdings die Kalibrierung der ursprünglichen Rotation. Die Ergebnisse für Folds 2 bis 4 und das Full-Mittel sind wegen dieser Überschneidung rein beschreibend.
+Die Parameter von Fourier, NLM und PatchMatch wurden auf Train von Fold 0 gewählt. Die ersten beiden Zahlenspalten zeigen, wie viele Prüfbilder zu diesem Train-Bestand gehörten. Nur die Prüfbilder der Folds 0 und 1 waren von dieser Parameterwahl ausgenommen. Die Ergebnisse für Folds 2 bis 4 und das Full-Mittel sind wegen der Überschneidung rein beschreibend.
+
+**Fold 0 hat die Auswahl mitbestimmt.** Die Standard-Ergebnisse für [Fourier](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/9#issuecomment-7779171064), [NLM](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/14#issuecomment-7779705413) und [PatchMatch samt Glättung](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/18#issuecomment-7780766112) waren bereits bekannt und flossen in die Wahl der Kandidaten und Regeln ein. Die einzelnen Tabelleneinträge wurden je Rotation ausschließlich aus den drei inneren Folds bestimmt.
+
+**Fold 1 ist die vergleichsweise sauberste Kontrolle**, diente aber in der ursprünglichen Rotation zur Kalibrierung. Auch seine STEM-Ergebnisse waren bereits bekannt. Am 16.12.2026 erschienen die Vergleiche in [#9 um 18:49:38 Uhr](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/9#issuecomment-7780303203) und [#38 um 19:07:51 Uhr](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/38#issuecomment-7780807210). Beide lagen vor der [Festlegung der Kandidaten und Regeln in #37 um 19:10:04 Uhr](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/37#issuecomment-7780870751) (Wiener Zeit). Damit fehlt auch für Fold 1 ein unabhängiger Test der Verfahrenswahl.
 
 | Fold | Bilder aus Train 0 / alle | STEM aus Train 0 / alle | Gitterfit bei Fourier / STEM-Fälle | STEM Lookup · NRMSE / CRPS | STEM axes · NRMSE / CRPS |
 |---|---:|---:|---:|---:|---:|
@@ -75,6 +79,8 @@ In der Tabelle bezeichnet **A** die Achsenreferenz, **G** die Glättung allein, 
 | Topographie | 31 | G | G | G | G | G | G | **P** |
 | KPFM | 3 | G | G | G | G | G | G | G |
 | STEM | 11 | F | F | F | F | F | F | F |
+
+**STEM erfüllt die Mindeststützung von vier Gruppen nur formal.** Die 11 inneren Gruppen sind einzelne Kacheln aus einem Bestand mit nur zwei Ursprungsframes. Weil die Zuordnung zu den Frames fehlt, zählt die [Tabellenbildung](../research/lookup_fit.py) jede Kachel als eigene Gruppe.
 
 KPFM fällt in allen sechs Zellen auf G zurück. Ohne die Mindeststützung hätten bei Blobs P und bei fehlenden Pixeln N den ersten inneren Rang. Bei Topographie mit fehlenden Pixeln trennen G und P auf Train nur 0,000008 NRMSE. Solche Rangwechsel können bereits von einzelnen Bildern abhängen.
 
