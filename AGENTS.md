@@ -117,6 +117,25 @@ Tobias im Projektchat am 15.12.2026.
   werden in Worktrees nicht automatisch übernommen. Lokale Eingabepfade
   explizit übergeben und pro Lauf getrennte Ausgabeordner verwenden.
 
+### RAM und GPU-Speicher bei paralleler Arbeit
+
+- Pro Rechner zunächst mit einem Issue starten. Vor weiteren Starts und
+  während großer Läufe verfügbaren RAM, Swap-Aktivität und bei GPU-Nutzung
+  freien VRAM prüfen. Auf geteilten Systemen gelten zusätzlich die Limits
+  der eigenen Sitzung. Bei unbekanntem Bedarf zuerst die Speicherspitzen
+  eines kleinen Einzellaufs messen.
+- Weitere Issues nur parallel starten, wenn die gleichzeitigen Spitzen aller
+  laufenden und geplanten Jobs samt Systemreserve in RAM und VRAM passen.
+  Auch Subagents, Reviews, Tests, Datenlader und Caches einrechnen. Im
+  Zweifel speicherintensive Läufe nacheinander ausführen.
+- Bei **jeder Delegation** RAM- und VRAM-Budget in GiB, erlaubte Parallelität
+  und Verhalten bei Speicherdruck mitgeben. Jeder Agent teilt sein Budget
+  zwischen eigenen Prozessen und Unteraufträgen auf und gibt die Teilgrenzen
+  weiter. Dasselbe Budget nie mehrfach vergeben.
+- Bei knappem Speicher oder zunehmendem Swapping keine neuen Jobs starten.
+  Koordinator informieren, Parallelität, Workerzahl oder Batchgröße reduzieren
+  und vor dem nächsten Start erneut messen. Keine fremden Prozesse beenden.
+
 ### Review und Abschluss
 
 - Nur beabsichtigte Dateien vormerken und den Diff prüfen. Bei Methoden
