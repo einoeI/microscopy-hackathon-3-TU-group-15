@@ -18,8 +18,19 @@ METRICS = (
 )
 _LEVELS = np.array([0.5, 0.8, 0.9, 0.95])
 _QUANTILES = ndtri((1 + _LEVELS) / 2)
-# The 1.5-pixel Gaussian is truncated at a radius of five by scikit-image.
-_SSIM_WINDOW = 11
+# structural_similarity's server defaults: uniform weights and sample covariance.
+SSIM_WINDOW = 7
+
+
+def ssim_reference_support(known):
+    """Centres with a complete reference, including skimage's reflected edges.
+
+    skimage requires both dimensions to accommodate its default 7x7 window.
+    Unknown original values may never contribute, including via reflection.
+    """
+    if min(known.shape) < SSIM_WINDOW:
+        return np.zeros_like(known, dtype=bool)
+    return minimum_filter(known, size=SSIM_WINDOW, mode="reflect")
 
 
 def _correlation(a, b):
@@ -37,28 +48,19 @@ def _correlation(a, b):
 
 
 def _ssim(truth, holdout, prediction, known, data_range):
-    windows = holdout & minimum_filter(
-        known,
-        size=_SSIM_WINDOW,
-        mode="constant",
-        cval=0,
-    )
+    windows = holdout & ssim_reference_support(known)
     count = int(windows.sum())
     if not count:
         return None, count
-    # Both images need numeric buffers for the Gaussian filter. Every selected
+    # Both images need numeric buffers for the uniform filter. Every selected
     # window excludes these zeros and uses the original observations off H.
-    reference = np.where(known, truth / data_range, 0.0)
+    reference = np.where(known, truth, 0.0)
     reconstructed = reference.copy()
-    reconstructed[holdout] = prediction / data_range
+    reconstructed[holdout] = prediction
     _, ssim_map = structural_similarity(
         reference,
         reconstructed,
-        data_range=1.0,
-        win_size=_SSIM_WINDOW,
-        gaussian_weights=True,
-        sigma=1.5,
-        use_sample_covariance=False,
+        data_range=data_range,
         full=True,
     )
     return float(np.clip(ssim_map[windows].mean(), -1.0, 1.0)), count
