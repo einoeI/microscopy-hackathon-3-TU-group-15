@@ -1,0 +1,26 @@
+{
+  "minimum_groups": 4,
+  "ridge_alpha_per_case": [1.0, 0.1, 0.01],
+  "extra_trees": {
+    "n_estimators": 96,
+    "max_depth": 8,
+    "min_samples_leaf": [30, 10, 3],
+    "max_features": 1.0
+  },
+  "method": {
+    "factory": "examples.selector:build",
+    "calibration": "constant",
+    "provenance": "Issue #35, three grouped inner Train folds, candidate NRMSE from #37. See adjacent training.json.",
+    "sources": [
+      "configs/selector.json",
+      "configs/selector-requirements.txt",
+      "configs/lookup.json",
+      "configs/lookup_candidates.json",
+      "configs/fourier.json",
+      "research/lookup_oof.py",
+      "research/lookup_fit.py",
+      "research/selector_bank.py",
+      "research/selector_fit.py"
+    ]
+  }
+}
