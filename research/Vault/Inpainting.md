@@ -60,9 +60,9 @@ Ein allgemeiner Mikroskopie-Roadmap-Artikel hebt die Kernrisiken hervor: hochwer
 
 Die Challenge-Normalisierung erfolgt pro Bild an der wahren Datenrange. Darum sollten Methoden mit identischem Train/Test-Protokoll verglichen werden; eine natürliche Foto-Benchmark wie FFHQ oder ImageNet beantwortet die Challenge-Metrik nicht. Die beobachteten Pixel nach der Rekonstruktion wieder exakt einzusetzen verhindert, dass ein Verfahren auch gültige Messungen überschreibt.
 
-## Auswahlregel
+## Mögliche Vergleiche
 
-Zuerst einfache Referenzen getrennt je Maskenklasse messen (Nearest/linear/cubic, Zeileninterpolation, Fourier-/sparse baseline). Dann LaMa oder ein anderes mask-konditioniertes Netz mit Challenge-ähnlichen synthetischen Masken prüfen. Photoprioren oder Diffusion sind erst sinnvoll, wenn ihr Nutzen im Challenge-Scoring und an Domänen-/Gitterdiagnostik die erhöhten Kosten und Halluzinationsrisiken rechtfertigt. Für `cutoff` kein Versprechen über echte Vorhersagbarkeit machen: die fehlende Scanregion ist extrapoliert, nicht interpoliert.
+Interpolation, Total Variation und der [sequenzielle Schätzer von Reddy und Kalinin](Reddy-Kalinin.md) setzen unterschiedliche Strukturen voraus. TV bevorzugt kleine räumliche Änderungen und kann einzelne scharfe Übergänge erhalten. Der sequenzielle Schätzer schreibt die lokale Steigung entlang der Scanrichtung fort. Bei einer verdeckten Stufe sind Lage und Höhe der Stufe zusätzlich zum mittleren Fehler informativ. Für LaMa, Diffusion und [Ensembles](Pipelines.md) ist derselbe [Vergleich](Versuchsplan.md) möglich.
 
 ## Literaturauswahl (Primärquellen)
 

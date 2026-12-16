@@ -15,7 +15,13 @@ Uncertainty-aware inpainting of AFM, PFM, KPFM and STEM images. See [`TOPIC.md`]
 
 ## Forschung auf Deutsch
 
-[Zum Forschungs-Vault](research/Vault/Start.md) mit Literatur zu Inpainting, Mikroskopie, Unsicherheit und GPU-Beschleunigung sowie [externen Trainingsdaten](research/Vault/Trainingsdaten.md) und einem [reproduzierbaren PFM-Vorversuch](research/Vault/PFM-Probe.md). In Obsidian den Ordner `research/Vault` als Vault öffnen und mit `Start.md` beginnen. Alle Notizen sind auch direkt auf GitHub lesbar.
+Der [Forschungs-Vault](research/Vault/Start.md) bündelt die offenen Optionen für Challenge 1.27. In Obsidian den Ordner `research/Vault` öffnen und mit `Start.md` beginnen. Alle Notizen sind auch auf GitHub lesbar.
+
+- [Rekonstruktionsmethoden für fünf Datensätze und sechs Maskenarten](research/Vault/Methoden.md)
+- [Modellwahl, selbstüberwachte und trainierte Verfahren, parallele und serielle Ensembles](research/Vault/Pipelines.md)
+- [Gemeinsame Vergleichsdaten und alle neun Metriken](research/Vault/Versuchsplan.md)
+- [Externe Trainingsdaten und Lizenzangaben](research/Vault/Trainingsdaten.md)
+- [Leitpaper von Reddy und Kalinin mit Lehrbeispiel](research/Vault/Reddy-Kalinin.md) und [PFM-Vorversuch](research/Vault/PFM-Probe.md)
 
 ## Starter kit
 
