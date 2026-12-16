@@ -7,7 +7,8 @@ source .venv/bin/activate
 python -m trustfill.baseline                      # all methods, all datasets (~5 min on 14 cores)
 python -m trustfill.baseline --datasets kpfm --methods biharmonic kalman
 python -m trustfill.baseline --kinds cutoff --methods constant analog   # one mask type only
-python -m trustfill.submit --method analog --calibration features_cov   # current best, scored on the server
+python -m trustfill.submit                        # current best (analog + features_cov): predictions saved locally, server not contacted
+python -m trustfill.submit --send                 # final submission only
 ```
 
 | Module | What it does |
@@ -16,7 +17,7 @@ python -m trustfill.submit --method analog --calibration features_cov   # curren
 | `masks.py` | Our own six mask types, copied from the organizers' geometry; `holdout()` hides extra *visible* pixels |
 | `methods.py` | Fill methods returning mean and raw σ: `constant`, `biharmonic`, `kalman`, `kalman_level`, `kalman_2d`, `analog`, `analog_raw` |
 | `analog.py` | Analog forecasting with skill blending for stopped scans (explorative) |
-| `submit.py` + `scoring_client.py` | Predict the real images and score them on the server (unchanged copy of the challenge client) |
+| `submit.py` + `scoring_client.py` | Predict the real images and save them locally; `--send` submits them (unchanged copy of the challenge client) |
 | `calibrate.py` | Fitted per dataset × mask type. Rescaling: `raw`, `scalar`, `per_kind`, `binned`, `crps_scalar`, `calerr_scalar`. Feature-based: `features`, `features_cov` |
 | `features.py` | Per-pixel difficulty features for feature-based σ: method σ, distance to nearest visible pixel, local roughness (9×9, 33×33) |
 | `metrics.py` | NRMSE, NMAE, PSNR, Pearson, CRPS, calibration error, coverage at 50/80/90/95 %, σ–error correlation (Pearson and Spearman), 90 % interval width |
@@ -24,6 +25,7 @@ python -m trustfill.submit --method analog --calibration features_cov   # curren
 
 ## Protocol
 
+- **Methods are chosen on local held-out pixels only (`baseline.py`), never on server scores.** The server holds the test ground truth; picking whatever scores best there overfits the test set. `submit.py` contacts it only with `--send`, for the final submission, and without error maps (they show ground truth).
 - Each of the 122 images gets one extra mask of each of the six types, on visible pixels only: 732 cases. The method sees original mask + extra mask and is scored on the extra pixels.
 - Images, with all six of their cases, are split into two folds per dataset. Calibration is fitted on one fold and scored on the other, so all numbers are out-of-fold.
 - Averaging as on the server: over cases per mask type, then over mask types.
@@ -73,7 +75,9 @@ What this says:
 
 ## First server check (biharmonic + per_kind, fitted per dataset)
 
-`python -m trustfill.submit` uses `trustfill/scoring_client.py`, an unchanged copy of `challenge/scoring_client.py`. Metrics and error maps are saved to `results/server/`.
+> Earlier server checks, kept as a record. From now on we don't compare methods on the server (see Protocol).
+
+`submit.py --send` uses `trustfill/scoring_client.py`, an unchanged copy of `challenge/scoring_client.py`.
 
 | Dataset | NRMSE server | NRMSE local | CRPS | CalErr | Cov90 | UncErr r |
 |---|---|---|---|---|---|---|
@@ -164,7 +168,7 @@ Server, `analog` fill, `per_kind` → `features_cov`:
 | kpfm | 0.0370 → **0.0368** | 0.064 → **0.059** | 0.887 → 0.890 | 0.206 → 0.191 |
 | stem | 0.0673 → **0.0637** | 0.147 → **0.048** | 0.885 → 0.894 | 0.068 → 0.069 |
 
-## Server history
+## Server history (record only, not used to choose methods any more)
 
 Overall NRMSE / CRPS / CalErr per dataset:
 
@@ -180,4 +184,4 @@ Overall NRMSE / CRPS / CalErr per dataset:
 2. More σ features: Kalman σ (ranked errors best, finding 4), noise floor, local gradient of the fill.
 3. `cutoff`: done with analog forecasting (see above); open: STEM skill estimate.
 4. STEM: Fourier/lattice fill; it's the worst dataset for both fill and calibration.
-5. Then a first server check, to compare local and server coverage per mask type.
+5. Judge every change locally with `baseline.py`; send to the server once, at the end.

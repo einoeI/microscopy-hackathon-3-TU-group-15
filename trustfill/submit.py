@@ -1,8 +1,11 @@
-"""Predict the real masked images and score them on the challenge server.
+"""Predict the real masked images; send them to the challenge server only on request.
 
-    python -m trustfill.submit                                   # biharmonic + per_kind, all datasets
-    python -m trustfill.submit --datasets kpfm --method kalman_level --calibration binned
-    python -m trustfill.submit --dry-run                         # everything except the server call
+    python -m trustfill.submit                                   # build, validate and save predictions locally
+    python -m trustfill.submit --method analog --calibration features_cov --send   # final submission
+
+Methods and calibrations are chosen with baseline.py (our own held-out pixels),
+never with server scores. By default this script does not contact the server.
+With --send it submits once, without error maps (they show ground truth).
 
 For each dataset separately:
 1. Build the six held-out cases per image (as in baseline.py) and fit the
@@ -10,8 +13,8 @@ For each dataset separately:
    per dataset x mask type.
 2. Run the method on every real masked image and rescale its sigma with the
    calibrator for that image's mask type.
-3. Send the predictions with scoring_client.check (our unchanged copy of
-   challenge/scoring_client.py) and save the metrics and error maps in results/.
+3. Validate the predictions with scoring_client.pack_predictions and save them
+   to results/predictions/; with --send, also submit them with scoring_client.check.
 """
 
 import argparse
@@ -39,11 +42,12 @@ def predictions_for(dataset, method, calibration, seed=0, jobs=4):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--datasets", nargs="+", default=list(data.DATASETS))
-    ap.add_argument("--method", default="biharmonic", choices=list(methods.METHODS))
-    ap.add_argument("--calibration", default="per_kind", choices=list(calibrate.CALIBRATORS))
+    ap.add_argument("--method", default="analog", choices=list(methods.METHODS))
+    ap.add_argument("--calibration", default="features_cov", choices=list(calibrate.CALIBRATORS))
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--dry-run", action="store_true", help="build and validate predictions, don't contact the server")
-    ap.add_argument("--out", default="results/server")
+    ap.add_argument("--send", action="store_true",
+                    help="final submission to the server (no error maps). Not for choosing methods.")
+    ap.add_argument("--out", default="results/predictions")
     a = ap.parse_args(argv)
 
     from . import scoring_client as ch
@@ -54,18 +58,19 @@ def main(argv=None):
         t = time.time()
         preds = predictions_for(ds, a.method, a.calibration, jobs=a.jobs)
         masked, _ = ch.load_data(ds, str(data.DATA_DIR))
-        ch.pack_predictions(preds, masked)              # same validation the server call does
-        print(f"{ds}: {len(preds)} predictions ready ({time.time() - t:.0f} s)")
-        if a.dry_run:
+        payload = ch.pack_predictions(preds, masked)    # same validation the server call does
+        np.savez_compressed(out / f"{ds}.npz", **payload)
+        print(f"{ds}: {len(preds)} predictions saved to {out / ds}.npz ({time.time() - t:.0f} s)")
+        if not a.send:
             continue
-        ch._show_png = lambda *args, **kw: None         # no display in a terminal; maps are saved below
-        res = ch.check(preds, ds, data_dir=str(data.DATA_DIR), verbose=True, show_maps=True, maps_per_group=1)
-        ch.save_error_maps(res, folder=str(out / ds))
+        res = ch.check(preds, ds, data_dir=str(data.DATA_DIR), verbose=True, show_maps=False, maps_per_group=0)
         summary[ds] = {"overall": res["overall"], "by_group": res["by_group"]}
         print()
     if summary:
-        (out / "scores.json").write_text(json.dumps(summary, indent=2))
-        print(f"scores and error maps -> {out}/")
+        (out / "server_scores.json").write_text(json.dumps(summary, indent=2))
+        print(f"submitted; server scores recorded in {out}/server_scores.json (report only, don't tune on them)")
+    elif not a.send:
+        print("not sent. Compare methods with `python -m trustfill.baseline`; use --send only for the final submission.")
 
 
 if __name__ == "__main__":
