@@ -39,7 +39,7 @@ def _scores(case, selected, predictions):
     return scores
 
 
-def _summary(rows):
+def _summary(rows, methods):
     """Average available repetitions per image, then images per group, then groups."""
     images = defaultdict(list)
     groups = defaultdict(list)
@@ -52,8 +52,26 @@ def _summary(rows):
         "cases": len(rows),
         "groups": len(groups),
         "pixels": sum(n for _, n, _ in rows),
-        "patch": metrics[:2].tolist(),
-        "axes": metrics[2:].tolist(),
+        **dict(zip(methods, metrics.reshape(-1, 2).tolist(), strict=True)),
+    }
+
+
+def _contributions(paths, metric=0, suffix=""):
+    """Signed changes under one calibration, with the same group denominator."""
+    full = paths["all/all"]
+    a, s, d, p = (
+        full[m + suffix][metric]
+        for m in ("axes", "patch_smooth", "patch_support", "patch")
+    )
+    result = {"smoothing": a - s, "domain": s - d, "patch_values": d - p}
+    for kind in ("cutoff", "stem_cutoff"):
+        row = paths[f"{kind}/all"]
+        gain = row["axes" + suffix][metric] - row["patch" + suffix][metric]
+        result[kind] = gain * row["groups"] / full["groups"]
+    return {
+        "gain": a - p,
+        "components": result,
+        "fractions": {k: v / (a - p) if a != p else None for k, v in result.items()},
     }
 
 
@@ -134,9 +152,9 @@ def _trace(case, config, position, axis, predictions, span):
     return None
 
 
-def _load_pair(rows, case):
+def _load_pair(rows, case, methods=("patch", "axes")):
     predictions = []
-    for method in ("patch", "axes"):
+    for method in methods:
         row = rows[method, case.case_id]
         with np.load(row["prediction"], allow_pickle=False) as archive:
             saved = json.loads(str(archive["row"]))
@@ -144,11 +162,16 @@ def _load_pair(rows, case):
                 saved["case_id"] != case.case_id
                 or saved["method"] != method
                 or saved["seed"] != row["seed"]
+                or saved["seed"] != rows["patch", case.case_id]["seed"]
             ):
                 raise ValueError("Mismatched prediction")
             predictions.append((archive["mean"], archive["std"]))
             if method == "patch":
                 metadata = json.loads(str(archive["metadata"]))
+            if method == "patch_support":
+                count = json.loads(str(archive["metadata"]))["domain_pixels"]
+                if count != metadata["voted"]:
+                    raise ValueError(f"{case.case_id}: different smoothing domain")
     return predictions, metadata
 
 
@@ -161,7 +184,9 @@ def report(run):
     cases = data.select(cases, config["mode"], 0, "validation")
     results = json.loads((run / "results.json").read_text())
     rows = {(r["method"], r["case_id"]): r for r in results if r["status"] == "ok"}
-    expected = {(method, c.case_id) for method in ("patch", "axes") for c in cases}
+    # Keep the first two positions fixed for the patch/axes edge diagnostics.
+    methods = ["patch", "axes", *sorted(set(config["methods"]) - {"patch", "axes"})]
+    expected = {(method, c.case_id) for method in methods for c in cases}
     if set(rows) != expected or len(rows) != len(results):
         raise ValueError("Expected complete, unique pairs for all validation cases")
 
@@ -169,15 +194,20 @@ def report(run):
     edges = defaultdict(list)
     examples = defaultdict(list)
     for c in cases:
-        predictions, metadata = _load_pair(rows, c)
+        predictions, metadata = _load_pair(rows, c, methods)
         missing = np.isnan(c.truth) | c.holdout
         fallback = fallback_map(missing, metadata)
-        patch_mean, axes_mean = (pair[0] for pair in predictions)
-        for mean, std in predictions:
+        means = {m: p[0] for m, p in zip(methods, predictions, strict=True)}
+        for method, (mean, std) in zip(methods, predictions, strict=True):
             np.testing.assert_array_equal(mean[~missing], c.truth[~missing])
+            if method.endswith("_distance"):
+                np.testing.assert_array_equal(
+                    mean, means[method.removesuffix("_distance")]
+                )
+            if method in ("patch", "patch_support"):
+                np.testing.assert_array_equal(mean[fallback], means["axes"][fallback])
             if not np.isfinite(std[missing]).all() or not (std[missing] > 0).all():
                 raise ValueError(f"{c.case_id}: invalid uncertainty")
-        np.testing.assert_array_equal(patch_mean[fallback], axes_mean[fallback])
         voted = c.holdout & ~fallback
         back = c.holdout & fallback
         span = rows["patch", c.case_id]["data_range"]
@@ -188,6 +218,10 @@ def report(run):
         )
         full = (c, int(c.holdout.sum()), _scores(c, c.holdout, predictions))
         paths["all", route].append(full)
+        if c.mask_kind != "cutoff":
+            paths["non_cutoff", "all"].append(full)
+        elif c.dataset == "stem":
+            paths["stem_cutoff", "all"].append(full)
         for path, selected in (
             ("all", c.holdout),
             ("voted", voted),
@@ -213,23 +247,34 @@ def report(run):
     traces = {}
     for kind, choices in examples.items():
         for _, case, (pos, axis), span in sorted(choices, key=lambda e: -e[0]):
-            predictions, _ = _load_pair(rows, case)
+            predictions, _ = _load_pair(rows, case, methods)
             trace = _trace(case, config, pos, axis, predictions, span)
             if trace:
+                for method, (mean, _) in zip(methods, predictions, strict=True):
+                    if method in ("patch_smooth", "patch_support"):
+                        end = float(mean[tuple(trace["end"])])
+                        trace[method] = (end - float(mean[tuple(pos)])) / span
                 traces[kind] = trace
                 break
 
+    summaries = {
+        f"{kind}/{path}": _summary(values, methods)
+        for (kind, path), values in sorted(paths.items())
+    }
+    changes = {}
+    if "patch_support" in methods:
+        changes["nrmse"] = _contributions(summaries)
+        changes["crps"] = _contributions(summaries, 1)
+        changes["crps_distance"] = _contributions(summaries, 1, "_distance")
     return {
         "manifest": manifest,
         "inference_s": {
             m: sum(r["inference_s"] for r in results if r["method"] == m)
-            for m in ("patch", "axes")
+            for m in methods
         },
         "metrics": ["nrmse", "crps"],
-        "paths": {
-            f"{kind}/{path}": _summary(values)
-            for (kind, path), values in sorted(paths.items())
-        },
+        "paths": summaries,
+        **changes,
         "edges": {
             f"{kind}/{name}": {
                 "count": sum(n for n, _, _ in values),

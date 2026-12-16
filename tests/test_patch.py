@@ -212,3 +212,125 @@ def test_diagnostics_reject_misaligned_fallback_counts():
         fallback_map(mask, {**p.metadata, "fallback": -1})
     with pytest.raises(ValueError, match="length"):
         fallback_map(mask, {**p.metadata, "fallback_bits": ""})
+
+
+def _params():
+    return json.loads(Path("configs/patch.json").read_text())["methods"]["patch"][
+        "params"
+    ]
+
+
+@pytest.mark.parametrize("cost", [1e-4, 1e-3, 1e-2])
+def test_realistic_costs_leave_little_of_the_original_vote_after_smoothing(cost):
+    from research.patch_train import relative_binding
+
+    # A single gap surrounded by four observed 0.25s has a closed-form update.
+    values = np.full((7, 7), 0.25)
+    values[1, 1] = 0.75
+    mask = np.zeros_like(values, dtype=bool)
+    mask[5, 5] = True
+    field = patch._Matches(
+        np.array([[5, 5]]), np.array([[1, 1]]), np.array([0.0]), np.array([cost])
+    )
+    votes, binding, domain = patch._vote(values, mask, field, 1)
+    assert votes[5, 5] == pytest.approx(0.75)
+    original = 1e-6 / (cost + 1e-6)
+    assert binding[5, 5] == pytest.approx(original)
+    assert original < 0.01
+    relative = relative_binding(binding, domain)
+    assert relative[5, 5] == pytest.approx(1 / 17)
+    assert not relative[~domain].any()
+    for weights, expected in ((binding, original), (relative, 1 / 17)):
+        out = patch._blend(values, mask, votes, weights, domain, 96)
+        assert out[5, 5] == pytest.approx(0.25 + 0.5 * expected)
+
+
+def test_pure_control_is_axes_then_96_updates_without_search(monkeypatch):
+    from examples import patch_control
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("the smoothing-only control must never request patch data")
+
+    monkeypatch.setattr(patch, "_search", unexpected)
+    monkeypatch.setattr(patch, "_vote", unexpected)
+    image = np.random.default_rng(128).normal(size=(32, 29))
+    mask = np.zeros_like(image, dtype=bool)
+    mask[8:, :] = True
+    x = _input(image, mask, kind="cutoff")
+    ref = axes(x).mean.copy()
+    for _ in range(96):
+        z = np.pad(ref, 1, mode="edge")
+        neighbor = (z[:-2, 1:-1] + z[2:, 1:-1] + z[1:-1, :-2] + z[1:-1, 2:]) / 4
+        ref[mask] = neighbor[mask]
+    actual = patch_control.smooth(x).mean
+    np.testing.assert_allclose(actual, ref, rtol=1e-12, atol=1e-14)
+    np.testing.assert_array_equal(actual[~mask], image[~mask])
+    poisoned = replace(x, image=np.where(mask, -1e20, image), seed=1)
+    np.testing.assert_array_equal(actual, patch_control.smooth(poisoned).mean)
+
+
+def test_matched_control_keeps_domain_but_discards_votes_and_binding():
+    from examples import patch_control
+    from research.patch_train import compare
+
+    image = np.random.default_rng(21).normal(size=(50, 37))
+    mask = np.zeros_like(image, dtype=bool)
+    mask[15:, :] = True
+    x = _input(image, mask, config=_params())
+    p = patch.predict(x)
+    fallback = _fallback(x, p)
+    assert fallback.any() and (mask & ~fallback).any()
+    initial = axes(x).mean
+    expected = patch_control.smooth_on(x, initial, mask & ~fallback, 96)
+    supported = patch_control.support(x)
+    np.testing.assert_array_equal(supported.mean, expected)
+    np.testing.assert_array_equal(supported.mean[fallback], initial[fallback])
+    assert supported.metadata["domain_pixels"] == p.metadata["voted"]
+    means, _, _, _ = compare(x)
+    np.testing.assert_array_equal(means["patch_support"], expected)
+    np.testing.assert_array_equal(means["patch_smooth"], patch_control.smooth(x).mean)
+    np.testing.assert_array_equal(means["patch"], p.mean)
+    np.testing.assert_array_equal(means["relative"][fallback], initial[fallback])
+    assert not np.array_equal(expected, p.mean)
+
+
+def test_distance_changes_only_calibration_for_all_controls():
+    methods = json.loads(Path("configs/patch.json").read_text())["methods"]
+    for name in ("axes", "patch", "patch_smooth", "patch_support"):
+        assert methods[name]["calibration"] == "constant"
+        assert methods[f"{name}_distance"] == {
+            **methods[name],
+            "calibration": "distance",
+        }
+    assert methods["patch_support"]["params"] == methods["patch"]["params"]
+    assert methods["patch_smooth"]["params"] == {"blend_steps": 96}
+
+
+def test_gain_splits_use_signed_differences_and_group_weights():
+    from research.patch_report import _contributions
+
+    # Pure smoothing can outperform the complete method. The STEM contribution
+    # belongs to the Cutoff subtotal, it is not an extra term in the ablation.
+    paths = {
+        "all/all": {
+            "groups": 30,
+            "axes": [0.20, 0.12],
+            "patch_smooth": [0.08, 0.10],
+            "patch_support": [0.11, 0.09],
+            "patch": [0.10, 0.12],
+        },
+        "cutoff/all": {"groups": 5, "axes": [0.40, 0.30], "patch": [0.10, 0.25]},
+        "stem_cutoff/all": {"groups": 1, "axes": [0.90, 0.80], "patch": [0.30, 0.20]},
+    }
+    result = _contributions(paths)
+    assert result["gain"] == pytest.approx(0.10)
+    assert result["fractions"] == pytest.approx(
+        {
+            "smoothing": 1.2,
+            "domain": -0.3,
+            "patch_values": 0.1,
+            "cutoff": 0.5,
+            "stem_cutoff": 0.2,
+        }
+    )
+    assert set(_contributions(paths, 1)["fractions"].values()) == {None}

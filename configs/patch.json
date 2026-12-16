@@ -5,10 +5,36 @@
   "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
   "methods": {
     "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "axes_distance": {"predict": "trustfill.reference:axes", "calibration": "distance"},
+    "patch_smooth": {
+      "predict": "examples.patch_control:smooth",
+      "params": {"blend_steps": 96},
+      "calibration": "constant"
+    },
+    "patch_smooth_distance": {
+      "predict": "examples.patch_control:smooth",
+      "params": {"blend_steps": 96},
+      "calibration": "distance"
+    },
+    "patch_support": {
+      "predict": "examples.patch_control:support",
+      "params": {"radius": 10, "stride": 4, "iterations": 3, "blend_steps": 96},
+      "calibration": "constant"
+    },
+    "patch_support_distance": {
+      "predict": "examples.patch_control:support",
+      "params": {"radius": 10, "stride": 4, "iterations": 3, "blend_steps": 96},
+      "calibration": "distance"
+    },
     "patch": {
       "predict": "examples.patch:predict",
       "params": {"radius": 10, "stride": 4, "iterations": 3, "blend_steps": 96},
       "calibration": "constant"
+    },
+    "patch_distance": {
+      "predict": "examples.patch:predict",
+      "params": {"radius": 10, "stride": 4, "iterations": 3, "blend_steps": 96},
+      "calibration": "distance"
     }
   }
 }
