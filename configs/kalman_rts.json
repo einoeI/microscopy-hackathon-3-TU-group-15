@@ -1,0 +1,12 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "median": {"predict": "trustfill.reference:median", "calibration": "constant"},
+    "kalman": {"predict": "examples.kalman:predict", "params": {"phi": 1.0, "grid": "coarse"}, "calibration": "scale"},
+    "kalman_rts": {"predict": "examples.kalman_rts:predict", "params": {"phi": 1.0, "grid": "coarse", "smooth": true}, "calibration": "scale"}
+  }
+}
