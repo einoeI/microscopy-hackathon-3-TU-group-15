@@ -1,0 +1,121 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": [
+    "afm_height",
+    "pfm_amplitude",
+    "topography",
+    "kpfm",
+    "stem"
+  ],
+  "masks": [
+    "cutoff"
+  ],
+  "methods": {
+    "axes": {
+      "predict": "trustfill.reference:axes",
+      "calibration": "constant"
+    },
+    "median": {
+      "predict": "trustfill.reference:median",
+      "calibration": "constant"
+    },
+    "last_row": {
+      "predict": "examples.damped:predict",
+      "params": {
+        "k": 1,
+        "phi": 0.0,
+        "rho": 1.0
+      },
+      "calibration": "scale"
+    },
+    "damped": {
+      "predict": "examples.damped:predict",
+      "params": {
+        "by_dataset": {
+          "afm_height": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.98,
+            "fallback": "image_median"
+          },
+          "kpfm": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.9,
+            "fallback": "image_median"
+          },
+          "pfm_amplitude": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.95,
+            "fallback": "image_median"
+          },
+          "stem": {
+            "k": 32,
+            "phi": 0.0,
+            "rho": 0.98,
+            "fallback": "image_median"
+          },
+          "topography": {
+            "k": 2,
+            "phi": 0.5,
+            "rho": 0.9,
+            "fallback": "image_median"
+          }
+        }
+      },
+      "calibration": "scale"
+    },
+    "kalman": {
+      "predict": "examples.kalman:predict",
+      "params": {
+        "phi": 1.0,
+        "grid": "coarse"
+      },
+      "calibration": "scale"
+    },
+    "dmd_global": {
+      "predict": "examples.dmd:predict",
+      "params": {
+        "rank": 4,
+        "max_root": 0.95,
+        "center": "image_median"
+      },
+      "calibration": "scale"
+    },
+    "dmd": {
+      "predict": "examples.dmd:predict",
+      "params": {
+        "by_dataset": {
+          "afm_height": {
+            "rank": 4,
+            "max_root": 0.99,
+            "center": "image_median"
+          },
+          "kpfm": {
+            "rank": 8,
+            "max_root": 0.9,
+            "center": "image_median"
+          },
+          "pfm_amplitude": {
+            "rank": 4,
+            "max_root": 0.95,
+            "center": "image_median"
+          },
+          "stem": {
+            "rank": 32,
+            "max_root": 0.99,
+            "center": "image_median"
+          },
+          "topography": {
+            "rank": 16,
+            "max_root": 0.9,
+            "center": "image_median"
+          }
+        }
+      },
+      "calibration": "scale"
+    }
+  }
+}
