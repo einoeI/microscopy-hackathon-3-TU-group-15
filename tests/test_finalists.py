@@ -275,18 +275,35 @@ def test_depth_comparison_holds_the_case_set_fixed():
         audit.common_depth(depths)
 
 
-def test_new_entry_is_separate_and_reuses_all_three_calibrations(tmp_path, monkeypatch):
-    # A stand-in tests the extension point, not the as-yet unavailable #69 model.
-    spec = catalog.settings()
-    del spec["pending"]["finalmix"]
-    spec["methods"]["finalmix"] = dict(
-        spec["methods"]["fixedweight"],
-        checkpoint="finalmix/{stage}/{fold}/model.pt",
-    )
-    monkeypatch.setattr(catalog, "settings", lambda: spec)
-    methods = catalog.experiment(tmp_path, "full")["methods"]
-    for kind in spec["calibrations"]:
-        key = catalog.variant("finalmix", kind)
-        assert methods[key]["calibration"] == kind
-        assert methods[key]["checkpoint"].endswith("finalmix/full/{fold}/model.pt")
-        assert methods["fixedweight"]["checkpoint"] != methods[key]["checkpoint"]
+def test_experiment_entry_reuses_generated_members_and_checks_path(tmp_path):
+    entry = catalog.settings()["methods"]["fixedweight"]
+    # #39 and #69 have the same generator interface. Only #39 is in this branch.
+    generated = dict(entry, experiment="research.fixedweight_fit:experiment")
+    for mode in ("quick", "standard", "full"):
+        assert catalog.method(
+            "fixedweight", generated, tmp_path, mode
+        ) == catalog.method("fixedweight", entry, tmp_path, mode)
+    with pytest.raises(ValueError, match="checkpoint path"):
+        catalog.method(
+            "fixedweight", dict(generated, checkpoint="wrong"), tmp_path, "full"
+        )
+    del generated["checkpoint"]
+    with pytest.raises(ValueError, match="pin the checkpoint"):
+        catalog.method("fixedweight", generated, tmp_path, "full")
+
+
+def test_finalmix_route_distinguishes_optional_members():
+    metadata = {
+        "route": "cell",
+        "candidates": {
+            "gmrf_aniso": {"fallback_reasons": {"size": 1}, "depth_fallback_pixels": 3},
+            "cs": {"converged": False},
+            "wavelet": {"path": "tolerance"},
+        },
+    }
+    assert set(audit.model_paths("finalmix", metadata)) == {
+        "cell",
+        "gmrf_aniso/size+depth",
+        "cs/limit",
+        "wavelet/tolerance",
+    }

@@ -7,6 +7,7 @@ from statistics import mean
 from research.lookup_fit import id_hash
 from research.lookup_oof import identity, member_record, read
 from trustfill import data, runner
+from trustfill.adapters import resolve
 from trustfill.api import DATASETS, MASKS
 from trustfill.storage import checksum, digest, fingerprint, save_json
 
@@ -43,7 +44,13 @@ def variant(name, kind):
 
 
 def method(name, entry, root, mode):
-    source = read(entry["config"])
+    # Some methods (e.g. #69) assemble their members and resources dynamically.
+    # Ask their existing generator for the full spec without running training.
+    source = (
+        resolve(entry["experiment"])(root, mode)
+        if "experiment" in entry
+        else read(entry["config"])
+    )
     base = (
         source["method"]
         if "method" in source
@@ -53,7 +60,12 @@ def method(name, entry, root, mode):
     if "checkpoint" in entry:
         stage = "quick" if mode == "quick" else "full"
         template = entry["checkpoint"].replace("{stage}", stage)
-        model["checkpoint"] = str(root.resolve() / template)
+        path = str(root.resolve() / template)
+        if model.get("checkpoint", path) != path:
+            raise ValueError(f"{name}: checkpoint path differs from the original run")
+        model["checkpoint"] = path
+    elif "checkpoint" in model:
+        raise ValueError(f"{name}: pin the checkpoint and its checksums in the catalog")
     return model
 
 

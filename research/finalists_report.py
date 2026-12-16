@@ -100,21 +100,26 @@ def model_paths(name, meta):
         yield meta["fallback_reason"] or "solved"
     elif name == "wavelet":
         yield meta["path"]
-    elif name == "fixedweight":
+    elif name in ("fixedweight", "finalmix"):
         yield meta["route"]
         members = meta["candidates"]
         if "fourier" in members:
             yield "fourier/" + (members["fourier"]["fallback"] or "lattice")
-        if "tv" in members:
-            yield "tv/" + ("converged" if members["tv"]["converged"] else "limit")
+        if "wavelet" in members:
+            yield "wavelet/" + members["wavelet"]["path"]
+        for solver in ("tv", "cs"):
+            if solver in members:
+                status = "converged" if members[solver]["converged"] else "limit"
+                yield f"{solver}/{status}"
         if "harmonic" in members:
             yield "harmonic/" + (members["harmonic"]["fallback_reason"] or "solved")
-        if "biharmonic" in members:
-            b = members["biharmonic"]
-            reasons = sorted(b["fallback_reasons"])
-            if b["depth_fallback_pixels"]:
-                reasons.append("depth")
-            yield "biharmonic/" + ("+".join(reasons) or "solved")
+        for solver in ("biharmonic", "gmrf_aniso"):
+            if solver in members:
+                b = members[solver]
+                reasons = sorted(b["fallback_reasons"])
+                if b["depth_fallback_pixels"]:
+                    reasons.append("depth")
+                yield f"{solver}/" + ("+".join(reasons) or "solved")
 
 
 def paired_paths(paths, c, x, state, name, candidate, axes, pair, labels):
