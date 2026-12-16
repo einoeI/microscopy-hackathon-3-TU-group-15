@@ -7,14 +7,28 @@ from pathlib import Path
 
 import numpy as np
 
+from examples.fourier import _smooth
 from research.equal_profiles import profile_counts
 from research.equal_train import case_hash
 from research.nlm_paths import _aggregate, _routes
 from trustfill import data
-from trustfill.adapters import make_input
+from trustfill.adapters import checked_array, make_input
 from trustfill.metrics import evaluate
 from trustfill.runner import split
 from trustfill.storage import digest, fingerprint
+
+
+def _smooth_control(x):
+    """Apply the Fourier fallback to every input, regardless of peak detection."""
+    visible = ~x.mask
+    obs = x.image[visible].astype(float)
+    center, scale = obs.mean(), obs.std()
+    values = np.full(x.image.shape, center)
+    if scale:
+        z = np.zeros(x.image.shape)
+        z[visible] = (obs - center) / scale
+        values += scale * _smooth(z, visible)
+    return checked_array(np.clip(values, obs.min(), obs.max()), x, "mean")
 
 
 def _paths(case, metadata):
@@ -72,24 +86,32 @@ def _predictions(case, rows, seed, ensemble, members):
             raise ValueError(
                 f"{case.case_id}: invalid measurements or sigma for {name}"
             )
+    # The extra distance-calibrated NLM row is present only in fold 0.
+    means.setdefault("nlm", means["nlm_constant"])
+    metadata.setdefault("nlm", metadata["nlm_constant"])
     expected = np.mean([means[n] for n in members], axis=0, dtype=np.float64)
     if (
         not np.array_equal(expected.astype(np.float32), means[ensemble])
         or not np.array_equal(means["nlm"], means["nlm_constant"])
+        or metadata["nlm"] != metadata["nlm_constant"]
         or metadata[ensemble]["candidates"] != {n: metadata[n] for n in members}
     ):
         raise ValueError(f"{case.case_id}: inconsistent ensemble or member predictions")
     return means, stds, metadata
 
 
-def _paired_rows(run, info, roles):
+def _paired_rows(run, info, roles, fold):
     config = info["config"]
     calibration_ids = {}
     for name, method in config["methods"].items():
-        if fingerprint(method, [0]) != info["models"][name]:
+        if fingerprint(method, [fold]) != info["models"][name]:
             raise ValueError(f"Changed sources for {name}")
-        state = json.loads((run / name / "0/calibration.json").read_text())
-        if state["cases"] != len(roles["calibration"]) or state["failed_channels"]:
+        state = json.loads((run / name / str(fold) / "calibration.json").read_text())
+        if (
+            state["kind"] != method["calibration"]
+            or state["cases"] != len(roles["calibration"])
+            or state["failed_channels"]
+        ):
             raise ValueError(f"Incomplete calibration for {name}")
         calibration_ids[name] = digest(state)
     pairs = {case.case_id: {} for case in roles["validation"]}
@@ -97,10 +119,11 @@ def _paired_rows(run, info, roles):
         key, name = row["case_id"], row["method"]
         if (
             row["status"] != "ok"
-            or row["fold"] != 0
+            or row["fold"] != fold
             or row["mode"] != config["mode"]
             or key not in pairs
             or name not in calibration_ids
+            or row["calibration"] != config["methods"][name]["calibration"]
             or name in pairs[key]
             or row["calibration_id"] != calibration_ids[name]
         ):
@@ -117,12 +140,15 @@ def report(run):
     manifest, cases = data.load(Path(info["source"]), run.parent / "dataset")
     if (
         manifest != info["manifest"]
-        or info["folds"] != [0]
+        or len(info["folds"]) != 1
+        or info["folds"][0] not in range(5)
+        or (config["mode"] == "quick" and info["folds"] != [0])
         or config["mode"] not in ("quick", "standard")
     ):
         raise ValueError("Expected the matching Quick or Standard dataset")
-    roles = split(cases, config, 0)
-    saved = json.loads((run / "splits.json").read_text())["0"]
+    (fold,) = info["folds"]
+    roles = split(cases, config, fold)
+    saved = json.loads((run / "splits.json").read_text())[str(fold)]
     for role, subset in roles.items():
         expected = {
             "cases": [c.case_id for c in subset],
@@ -130,7 +156,7 @@ def report(run):
         }
         if saved[role] != expected:
             raise ValueError(f"Changed {role} split")
-    pairs = _paired_rows(run, info, roles)
+    pairs = _paired_rows(run, info, roles, fold)
     (ensemble,) = (
         n
         for n, m in config["methods"].items()
@@ -140,9 +166,25 @@ def report(run):
     summary = defaultdict(list)
     walls = Counter()
     examples = {}
+    smooth = {}
     for case in roles["validation"]:
         rows = pairs[case.case_id]
         means, stds, meta = _predictions(case, rows, config["seed"], ensemble, members)
+        if "fourier" in members:
+            mean = _smooth_control(make_input(case, {}, config["seed"]))
+            reason = meta["fourier"]["fallback"]
+            if reason is not None and not np.array_equal(mean, means["fourier"]):
+                raise ValueError(
+                    f"{case.case_id}: Fourier fallback differs from smoothing"
+                )
+            h = case.holdout
+            residual = (mean[h] - case.truth[h].astype(float)) / rows["fourier"][
+                "data_range"
+            ]
+            smooth[case.case_id] = {
+                "nrmse": float(np.sqrt(np.mean(residual**2))),
+                "fourier_fallback": reason,
+            }
         if case.dataset == "pfm_amplitude":
             counts = profile_counts(
                 case, {n: means[n] for n in ("axes", "nlm", ensemble)}
@@ -182,6 +224,8 @@ def report(run):
         }
     return {
         "manifest": manifest,
+        "fold": fold,
+        "smooth": smooth,
         "commit": info["environment"]["commit"],
         "ids": {role: case_hash(values) for role, values in roles.items()},
         "inference_s": {

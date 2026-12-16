@@ -1,19 +1,23 @@
 """Small integration test of calibration, ensemble diagnostics and pair rejection."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from examples.equal import build
-from research.equal_report import report
+from research.equal_folds import run_standard
+from research.equal_report import _smooth_control, report
+from research.equal_train import case_hash
 from trustfill import data
 from trustfill.adapters import checked_prediction, make_input
 from trustfill.runner import run_experiment, split
 
 
-def test_paired_report_and_calibration(tmp_path):
+@pytest.fixture
+def source(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
     rng = np.random.default_rng(38)
@@ -28,9 +32,13 @@ def test_paired_report_and_calibration(tmp_path):
             meta.append({"id": name, "mask_kind": "cutoff"})
         np.savez(source / f"{dataset}.npz", **arrays)
         (source / f"{dataset}_manifest.json").write_text(json.dumps(meta))
+    data.prepare(source, tmp_path / "dataset", 152026)
+    return source
+
+
+def test_paired_report_and_calibration(tmp_path, source):
     config = json.loads(Path("configs/equal.json").read_text())
     config["masks"] = ["dropped_pixels"]
-    data.prepare(source, tmp_path / "dataset", config["seed"])
     run, stats = run_experiment(config, source, tmp_path)
     assert not stats["failures"]
     result = report(run)
@@ -63,3 +71,45 @@ def test_paired_report_and_calibration(tmp_path):
     file.write_text(json.dumps([{**rows[0], "seed": -1}, *rows[1:]]))
     with pytest.raises(ValueError, match="unpaired"):
         report(run)
+
+
+def test_extra_standard_rotation_and_smoothing(tmp_path, source):
+    run = run_standard(source, tmp_path, 1)
+    result = report(run)
+    assert result["fold"] == 1
+    assert result["paths"]["all"]["cases"] == 30
+    info = json.loads((run / "run.json").read_text())
+    config = info["config"]
+    assert config["mode"] == "standard"
+    assert set(config["methods"]) == {"equal", "axes", "nlm_constant", "fourier"}
+    assert all(m["calibration"] == "constant" for m in config["methods"].values())
+    _, cases = data.load(source, tmp_path / "dataset")
+    roles = split(cases, dict(config, mode="full"), 1)
+    assert result["ids"] == {role: case_hash(values) for role, values in roles.items()}
+    assert result["ids"]["calibration"] == case_hash(
+        split(cases, config, 2)["validation"]
+    )
+    assert result["smooth"].keys() == {c.case_id for c in roles["validation"]}
+    rows = json.loads((run / "results.json").read_text())
+    for row in rows:
+        if row["method"] == "fourier":
+            control = result["smooth"][row["case_id"]]
+            if control["fourier_fallback"] is not None:
+                assert control["nrmse"] == pytest.approx(row["nrmse"])
+    with pytest.raises(FileExistsError):
+        run_standard(source, tmp_path, 1)
+    saved = run / "splits.json"
+    changed = json.loads(saved.read_text())
+    changed["1"]["calibration"] = changed["1"]["validation"]
+    saved.write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="Changed calibration split"):
+        report(run)
+
+
+def test_smooth_control_ignores_masked_values_and_handles_constant_signal(
+    tmp_path, source
+):
+    _, cases = data.load(source, tmp_path / "dataset")
+    x = make_input(cases[0], {}, 152026)
+    image = np.where(x.mask, -1000.0, 3.0)
+    assert np.all(_smooth_control(replace(x, image=image)) == 3.0)
