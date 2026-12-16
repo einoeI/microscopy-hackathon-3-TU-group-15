@@ -1,0 +1,20 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "axes_distance": {"predict": "trustfill.reference:axes", "calibration": "distance"},
+    "tv": {
+      "predict": "examples.tv:predict",
+      "params": {"tau": 0.35, "sigma": 0.35, "tol": 1e-4, "max_iter": 2000, "check_every": 10},
+      "calibration": "distance"
+    },
+    "tv_constant": {
+      "predict": "examples.tv:predict",
+      "params": {"tau": 0.35, "sigma": 0.35, "tol": 1e-4, "max_iter": 2000, "check_every": 10},
+      "calibration": "constant"
+    }
+  }
+}
