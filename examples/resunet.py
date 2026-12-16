@@ -3,6 +3,11 @@
 One network for the scanning probe channels and one for STEM share a checkpoint file. Inputs are
 the axes fill, the mask and the distance to the nearest visible pixel, all built per case from
 visible pixels. The last layer starts at zero, so an untrained network returns the axes fill.
+
+No computation depends on the batch: the decoder uses GroupNorm and the encoder keeps its
+BatchNorm statistics frozen (ImageNet or checkpoint), while their scale and shift stay trainable.
+Training and inference therefore normalize identically, also for batches from a single channel
+or of 96 px Warwick crops.
 """
 
 from collections.abc import Callable, Iterable
@@ -29,11 +34,12 @@ from examples.pretrain_common import (
 from trustfill.api import Input, Prediction, TrainingExample
 from trustfill.reference import axes
 
-FORMAT = "resunet-v1"
+FORMAT = "resunet-v2"
 IMAGENET = "torchvision ResNet34_Weights.IMAGENET1K_V1 (resnet34-b627a593.pth)"
 DISTANCE_SCALE = 4.0
 PADDING_MULTIPLE = 32
 DECODER_CHANNELS = (256, 128, 64, 64, 32)
+GROUP_NORM_GROUPS = 8
 DEFAULTS = {
     "steps": 1000,
     "batch_size": 8,
@@ -48,7 +54,7 @@ DEFAULTS = {
 
 
 def _convolutions(in_channels: int, out_channels: int) -> nn.Sequential:
-    """Two 3x3 convolutions with batch normalization and ReLU.
+    """Two 3x3 convolutions with group normalization and ReLU.
 
     Args:
         in_channels: input channels.
@@ -59,10 +65,10 @@ def _convolutions(in_channels: int, out_channels: int) -> nn.Sequential:
     """
     return nn.Sequential(
         nn.Conv2d(in_channels, out_channels, 3, padding=1, bias=False),
-        nn.BatchNorm2d(out_channels),
+        nn.GroupNorm(GROUP_NORM_GROUPS, out_channels),
         nn.ReLU(inplace=True),
         nn.Conv2d(out_channels, out_channels, 3, padding=1, bias=False),
-        nn.BatchNorm2d(out_channels),
+        nn.GroupNorm(GROUP_NORM_GROUPS, out_channels),
         nn.ReLU(inplace=True),
     )
 
@@ -91,6 +97,21 @@ class ResidualUNet(nn.Module):
         self.head = nn.Conv2d(channels, 1, 3, padding=1)
         nn.init.zeros_(self.head.weight)
         nn.init.zeros_(self.head.bias)
+
+    def train(self, mode: bool = True) -> "ResidualUNet":
+        """Set the training mode but keep the encoder BatchNorm layers on their running statistics.
+
+        Args:
+            mode: training mode for all other layers.
+
+        Returns:
+            The network.
+        """
+        super().train(mode)
+        for module in [*self.stem.modules(), *self.encoder.modules()]:
+            if isinstance(module, nn.BatchNorm2d):
+                module.eval()
+        return self
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         """Predict the normalized image.

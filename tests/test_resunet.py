@@ -62,3 +62,30 @@ def test_rejects_foreign_checkpoint(tmp_path):
     torch.save({"format": "other"}, tmp_path / "foreign.pt")
     with pytest.raises(ValueError):
         resunet.load_networks(tmp_path / "foreign.pt", torch.device("cpu"))
+
+
+def test_training_and_inference_normalize_identically():
+    torch.manual_seed(0)
+    network = resunet.ResidualUNet()
+    encoder_statistics = {name: value.clone() for name, value in network.state_dict().items() if "running" in name}
+    assert not any(isinstance(module, torch.nn.BatchNorm2d) for module in network.decoder.modules())
+    inputs = torch.randn(4, 3, 64, 64)
+    target = torch.randn(4, 64, 64)
+    holdout = torch.rand(4, 64, 64) < 0.3
+    optimizer = torch.optim.SGD(network.parameters(), lr=0.1)
+    for _ in range(2):
+        loss = resunet.compute_loss(network.train(), {"inputs": inputs, "target": target, "holdout": holdout})
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+    for name, value in network.state_dict().items():
+        if "running" in name:
+            assert torch.equal(value, encoder_statistics[name]), name
+    with torch.no_grad():
+        training = network.train()(inputs)
+        evaluation = network.eval()(inputs)
+        single = network.eval()(inputs[:1, :, :, :])
+    assert not torch.allclose(training, inputs[:, 0, :, :])
+    torch.testing.assert_close(training, evaluation)
+    # A sample's output does not depend on the rest of its batch.
+    torch.testing.assert_close(single, evaluation[:1, :, :], rtol=1e-4, atol=1e-5)
