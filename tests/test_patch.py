@@ -159,3 +159,56 @@ def test_invalid_search_parameters_fail_clearly(name, bad):
     mask = np.zeros((3, 5), dtype=bool)
     with pytest.raises(ValueError, match="positive integers"):
         patch.predict(_input(np.ones(mask.shape), mask, config={name: bad}))
+
+
+def test_propagation_supplies_a_match_without_a_second_random_hit():
+    class OneHit:
+        def integers(self, low, high=None, size=None):
+            if high is None:
+                # The second global proposal points to its own masked position.
+                return np.array([[0, 12], [0, 8]])
+            return np.zeros(size, dtype=int)
+
+    image = np.tile(np.arange(40, dtype=np.float32).reshape(5, 8), (1, 3))
+    mask = np.zeros_like(image, dtype=bool)
+    mask[1, [4, 8]] = True
+    field = patch._search(image, mask, 2, 4, 1, OneHit())
+    np.testing.assert_array_equal(field.target, [[0, 4], [0, 8]])
+    np.testing.assert_array_equal(field.source, [[0, 12], [0, 16]])
+    np.testing.assert_array_equal(field.cost, [0.0, 0.0])
+
+
+def test_diagnostics_separate_seams_and_interior_and_skip_original_holes():
+    from research.patch_report import _edges
+    from trustfill.api import Case
+
+    truth = np.zeros((3, 5))
+    truth[0, 1] = np.nan
+    holdout = np.zeros_like(truth, dtype=bool)
+    holdout[1, 1:3] = True
+    case = Case("sample", "stem", "s", "g", 0, "blobs", 0, 1, truth, holdout)
+    mean = np.zeros_like(truth)
+    mean[1, 1:3] = [1, 3]
+    edges = list(_edges(case, holdout, [(mean, None), (truth, None)], 10))
+    assert sum(n for kind, n, _ in edges if kind == "seam") == 5
+    assert sum(n for kind, n, _ in edges if kind == "interior") == 1
+    assert sum(e[1] for k, _, e in edges if k == "seam") == 5
+    np.testing.assert_allclose(sum(e[0] for k, _, e in edges if k == "seam"), [1.1, 0])
+    np.testing.assert_allclose(
+        sum(e[0] for k, _, e in edges if k == "interior"), [0.2, 0]
+    )
+
+
+def test_diagnostics_reject_misaligned_fallback_counts():
+    from research.patch_report import fallback_map
+
+    image = np.ones((30, 45))
+    mask = np.zeros_like(image, dtype=bool)
+    mask[5:] = True
+    x = _input(image, mask)
+    p = patch.predict(x)
+    np.testing.assert_array_equal(fallback_map(mask, p.metadata), _fallback(x, p))
+    with pytest.raises(ValueError, match="counts"):
+        fallback_map(mask, {**p.metadata, "fallback": -1})
+    with pytest.raises(ValueError, match="length"):
+        fallback_map(mask, {**p.metadata, "fallback_bits": ""})
