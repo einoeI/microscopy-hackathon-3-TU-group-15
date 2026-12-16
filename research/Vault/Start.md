@@ -1,6 +1,6 @@
 # Trust the Fill · Forschungsstand und Einstieg
 
-**TU Gruppe 15 · Challenge 1.27 · Stand 15. Dezember 2026**
+**TU Gruppe 15 · Challenge 1.27 · Stand 16. Dezember 2026**
 
 Wie gut lässt sich ein fehlender Messwert aus seiner Umgebung vorhersagen? Die wichtigste Unterscheidung ist, ob auf beiden Seiten der Lücke Messwerte liegen. Eine übersprungene Zeile lässt sich häufig interpolieren. Nach einem Scanabbruch muss man vorhersagen, wie lange beobachtete Strukturen weiterlaufen. Auch ein sehr plausibles Bild kann dabei neue Defekte verbergen.
 
@@ -10,6 +10,7 @@ Wie gut lässt sich ein fehlender Messwert aus seiner Umgebung vorhersagen? Die 
 
 | Frage | Notiz |
 |---|---|
+| Was müssen wir beim Paper des Opening Speakers übertreffen? | [Reddy & Kalinin mit Grafik, Rechenbeispiel und Vergleichsplan](Reddy-Kalinin.md) |
 | Welche externen Daten können wir zum Training nutzen? | [Datensätze, Lizenzen und geprüfte Beispieldateien](Trainingsdaten.md) |
 | Was passiert auf unseren Daten? | [PFM-Vorversuch mit sechs Maskenarten](PFM-Probe.md) |
 | Welche Methoden gibt es für gewöhnliche Bilder? | [Inpainting von Grund auf](Inpainting.md) |
@@ -31,4 +32,4 @@ Wie gut lässt sich ein fehlender Messwert aus seiner Umgebung vorhersagen? Die 
 
 Gezielte Literaturübersicht mit Schwerpunkt auf Primärarbeiten, relevanten Grundlagen und neueren Arbeiten bis 2026. Gesucht wurde unter anderem nach *image inpainting*, *sparse scanning probe microscopy*, *compressed STEM*, *scan dropout*, *posterior uncertainty*, *image regression calibration* und *GPU inpainting solver*. Ausgewählt wurden Arbeiten mit Bezug zu Maskengeometrie, Messgröße, Unsicherheit oder Rechenaufwand. Es handelt sich um eine narrative Auswahl ohne Anspruch auf Vollständigkeit. Vorabfassungen und Simulationen sind bei der Übertragung gesondert zu gewichten. Zahlen aus unterschiedlichen Datensätzen bilden keine gemeinsame Rangliste.
 
-Die Quellen stehen direkt bei den Aussagen. Eigene Rekonstruktionsmessungen beschränken sich auf den PFM-Vorversuch. Für externe Trainingsdaten sind die geprüften Beispieldateien separat ausgewiesen. Für die Spielregeln gelten [Aufgabenbeschreibung](../../challenge/Introduction.md) und [Scoring-Client](../../challenge/scoring_client.py). Diese Links und der Python-Code liegen außerhalb des Vaults und lassen sich im Repository öffnen.
+Die Quellen stehen direkt bei den Aussagen. Eigene Ergebnisse umfassen den PFM-Vorversuch und ein synthetisches Lehrbeispiel zum RTS-Glätter. Für externe Trainingsdaten sind die geprüften Beispieldateien separat ausgewiesen. Für die Spielregeln gelten [Aufgabenbeschreibung](../../challenge/Introduction.md) und [Scoring-Client](../../challenge/scoring_client.py). Diese Links und der Python-Code liegen außerhalb des Vaults und lassen sich im Repository öffnen.
