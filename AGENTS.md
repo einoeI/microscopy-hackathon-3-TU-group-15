@@ -31,3 +31,80 @@ Ansätzen dienen. Keine Nachoptimierung mit Scores oder Fehlerkarten.
 Für das gesamte Repository einschließlich aller Unterverzeichnisse gilt
 `projects-baseline` nicht. Quelle ist die ausdrückliche Entscheidung von
 Tobias im Projektchat am 15.12.2026.
+
+## Zusammenarbeit über GitHub-Issues und Branches
+
+[Teamübersicht #3](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/3) · [Offene Aufgaben](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues?q=is%3Aissue+is%3Aopen+label%3Ateamplan) · [Freie Aufgaben](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3Ateamplan+label%3Astatus%3Aready)
+
+### Auftrag und Status
+
+- GitHub ist die Quelle für Zuständigkeit und Fortschritt. Bei Arbeitsbeginn
+  `gh issue list --assignee @me --state open --label teamplan` und
+  `gh issue view NUMMER --comments` oder die entsprechende GitHub-Anbindung
+  nutzen. Bei gemeinsam genutztem Login die ausdrücklich genannte Person
+  zugrunde legen. In #3 die Abhängigkeiten und zugehörigen PRs prüfen.
+- Zuerst das eigene Kernpaket. Priorität und Zuständigkeit sind getrennt.
+  Freie Aufgaben haben keinen Assignee. Nur innerhalb des erteilten Auftrags
+  eine davon übernehmen. Vor und nach der Selbstzuweisung Assignees, Kommentare
+  und offene PRs prüfen. Bei Doppelbelegung absprechen und fremde Zuweisungen
+  erhalten. Ein freies Issue ist keine automatische Beauftragung.
+- Pro Aufgabe ein verantwortlicher Mensch und ein koordinierender Agent.
+  Bei Übernahme Branch, Basis, Dateibereich und erwartete Übergabe im Issue
+  kommentieren. Nur ein Statuslabel je offener Arbeitsaufgabe verwenden.
+  `status:ready` ist startklar, `status:in-progress` aktiv, `status:blocked`
+  braucht eine konkret genannte Voraussetzung, `status:review` eine Prüfung.
+  `status:later` wartet auf die spätere Arbeitsphase. Bei Wechsel nur das
+  vorherige Statuslabel ersetzen, sonstige Labels und fremde Beiträge erhalten.
+- Bei Blockade fehlende Eingabe, zuständiges Issue und mögliche Weiterarbeit
+  nennen. Bei Übergabe Zwischenstand, Commit und nächsten Schritt hinterlassen.
+  Nach erfüllter Abhängigkeit Folgeissue prüfen und bei freiem Start auf
+  `status:ready` setzen. Keine Statusmeldungen pro Routinebefehl.
+  GitHub-Schreibaktionen nur im autorisierten Umfang. Fehlt der Zugriff,
+  den vorbereiteten Status lokal mitteilen und keinen GitHub-Erfolg behaupten.
+
+### Branches und parallele Agents
+
+- Vor Änderungen `git fetch origin`, `git status -sb`, `git worktree list`
+  und bestehende Branches/PRs zum Issue prüfen. Normalbasis ist `origin/main`.
+  Solange die Offline-API dort fehlt, Methoden von
+  `origin/feature/offline-evaluation` abzweigen und PRs zunächst dorthin richten.
+  Nach Integration des Frameworks auf `main` die Basis prüfen und anpassen.
+  Im Issue abweichende Abhängigkeiten dokumentieren.
+- Ein isolierter Branch pro Issue, z. B. `issue/42-stem-fourier`.
+  Beispiel für parallele Sitzungen mit eigener Arbeitskopie
+  `git worktree add -b issue/42-stem-fourier ../trustfill-42 origin/main`
+  (Nummer, Name und Basis anpassen). Niemals einen fremden Checkout umschalten,
+  zurücksetzen oder bereinigen. Kein direkter Push auf gemeinsame Zielbranches,
+  kein Force-Push. Eigene Branches mit `git push -u origin HEAD` veröffentlichen.
+- Unabhängig schreibende Subagents erhalten eigene Worktrees und Teilbranches
+  wie `issue/42-stem-fourier-tests` von der vereinbarten Issue-Basis.
+  Der Koordinator vergibt getrennte Pfade und integriert die geprüften
+  Teilcommits in den Issue-Branch. Nur er aktualisiert Issue und gemeinsamen PR.
+  Lesende Agents dürfen den Checkout teilen.
+- Eigene Adapter, Tests und Konfigurationen pro Methode. Vor Änderungen an
+  API, Runner, Masken, Splits, Ranking, Abhängigkeiten oder gemeinsamen Docs
+  Dateizuständigkeit über die betroffenen Issues absprechen. Keine parallelen
+  Änderungen am selben Vertrag. Lokale Daten, private Anweisungen und Cache
+  werden in Worktrees nicht automatisch übernommen. Lokale Eingabepfade
+  explizit übergeben und pro Lauf getrennte Ausgabeordner verwenden.
+
+### Review und Abschluss
+
+- Nur beabsichtigte Dateien vormerken und den Diff prüfen. Bei Methoden
+  passende Tests, Quick und einen vergleichbaren Standard-Lauf mit `axes`
+  laut `docs/OFFLINE.md` belegen. Fallauswahl, Manifest-Hash, Laufzeit,
+  zentrale Kennzahlen und Grenzen angeben. Bei reinen Analyseaufgaben
+  nachvollziehbare Ergebnisse und Quellen hinterlegen. Keine privaten
+  Pfade, Messdaten, Checkpoints, Fehlerkarten oder Secrets veröffentlichen.
+- PR mit Issue-Nummer, Zielbranch, Änderungen, Prüfungen und offenen Grenzen.
+  Bei vollständiger Lieferung gegen `main` den PR mit `Closes #NUMMER`
+  verbinden. Für Teillieferungen oder Zwischenbranches `Refs #NUMMER`
+  verwenden. PR im Issue verlinken und auf `status:review` wechseln.
+- Erst nach Prüfung der Abnahmekriterien und Integration in die vereinbarte
+  gemeinsame Basis abschließen. Für reine Analyse- oder Abgabeaufgaben reicht
+  der verifizierte Ergebnisnachweis. Abschlusskommentar mit Commit/PR oder
+  Ergebnis, Prüfnachweis und Einschränkungen. Statuslabel entfernen und
+  Schließung auf GitHub prüfen, bei Zwischenbranches nötigenfalls manuell.
+  Ein negativer Versuch mit vollständigem Nachweis ist ein Ergebnis.
+  Gestrichene Aufgaben als nicht geplant kennzeichnen. Keine fremden Issues
+  oder die Übersicht durch einen einzelnen Methoden-PR schließen.
