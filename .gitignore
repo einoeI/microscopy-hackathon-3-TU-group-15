@@ -50,8 +50,9 @@ Thumbs.db
 Zone.Identifier
 *:Zone.Identifier
 
-# Local agent instructions and settings
+# Only the shared entry point at the repository root is versioned.
 AGENTS*.md
+!/AGENTS.md
 CLAUDE*.md
 GEMINI*.md
 .agents/

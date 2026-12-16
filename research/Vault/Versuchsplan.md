@@ -4,13 +4,15 @@
 
 ## Entscheidung zur Auswertung vor der Abgabe
 
+Der [Entwicklungsplan](../../docs/DEVELOPMENT.md) und der [Evaluierungsvertrag](../../docs/EVALUATION.md) konkretisieren die folgenden Optionen. Die Darstellung eines möglichen Selection Bias ist offen.
+
 **Wir entwickeln lokal und nutzen den offiziellen Scoring-Server für die Schlussbewertung.** Die [Aufgabenbeschreibung](../../challenge/Introduction.md#scoring) sieht die Serverauswertung ausdrücklich vor und erlaubt mehrere Aufrufe.
 
-1. **Lokal vergleichen.** Für Training, Modellwahl, Ensemblegewichte und Kalibrierung verwenden wir eigene Vergleichsdaten mit bekannten Zielwerten. Welche Methoden, Aufteilungen und Hauptmetriken wir wählen, bleibt offen.
+1. **Lokal vergleichen.** Für Training, Vorauswahl, Ensemblegewichte und Kalibrierung verwenden wir eigene Vergleichsdaten mit bekannten Zielwerten. Für probabilistische Rekonstruktion hat der CRPS Priorität.
 2. **Finalisten festhalten.** Vor der Serverauswertung dokumentieren wir für jeden ausgewählten Ansatz den Code-Stand, die Konfiguration und gegebenenfalls den Modellcheckpoint. So ist später nachvollziehbar, welche Vorhersagen bewertet wurden.
-3. **Vor der Abgabe einordnen.** Über [`ch.check(predictions, dataset)`](../../challenge/scoring_client.py) bewerten wir die fertigen Ansätze auf den echten Lücken. Wir berichten die Ergebnisse insgesamt und je Maskenart getrennt von den lokalen Werten. Die Fehlerkarten helfen uns, Schwächen und zu enge oder zu breite Unsicherheitsintervalle zu erklären.
+3. **Vor der Abgabe einordnen.** Über [`ch.check(predictions, dataset)`](../../challenge/scoring_client.py) bewerten wir jeden eingefrorenen Finalisten einmal pro gewähltem Datensatz auf den echten Lücken und wählen unter diesen Finalisten aus. Wir berichten die Ergebnisse insgesamt und je Maskenart getrennt von den lokalen Werten. Die Fehlerkarten helfen uns, Schwächen und zu enge oder zu breite Unsicherheitsintervalle zu erklären.
 
-Die Serverscores und Fehlerkarten fließen weder ins Training noch in die Nachjustierung von Modellwahl, Gewichten oder Unsicherheiten ein. Für die offizielle Bewertung genügt der bereitgestellte Client. Die dokumentierten Formeln allein liefern ohne die verborgenen Messwerte keinen offiziellen Score.
+Die Serverscores und Fehlerkarten fließen weder ins Training noch in die nachträgliche Anpassung von Kandidaten, Gewichten oder Unsicherheiten ein. Für die offizielle Bewertung genügt der bereitgestellte Client. Die dokumentierten Formeln allein liefern ohne die verborgenen Messwerte keinen offiziellen Score.
 
 ## Was der Server bewertet
 
@@ -51,7 +53,7 @@ Beim KPFM-Scanabbruch bestimmt eine einzige Aufnahme den gesamten Beitrag dieser
 
 ## Gleiche Bilder und Masken für jeden Kandidaten
 
-Eine gemeinsame Auswertung kann alle [Pipelines](Pipelines.md) mit denselben Eingaben versorgen. Dafür wäre eine einmalig festgeschriebene Liste von Bild-IDs, Gruppen und Masken nötig. Hier ist das Verfahren beschrieben. Eine konkrete Aufteilung ist noch offen.
+Der [Evaluierungsvertrag](../../docs/EVALUATION.md) legt gemeinsame Gruppen und Rotationen fest. Die folgenden Abschnitte erläutern Alternativen und ihre Grenzen.
 
 | Rolle | Welche Informationen darf diese Stufe nutzen? |
 |---|---|

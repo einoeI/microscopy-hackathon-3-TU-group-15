@@ -1,5 +1,7 @@
 # Externe Trainingsdaten für Trust the Fill
 
+**Aktuelle Priorisierung vom 16.12.** [Philipps Bericht](Pretraining.md) grenzt den Katalog für das Team ein. Die Vorschläge zu afMLevel und Adaptive Filtering weiter unten sind zurückgestellt. DTMicroscope und Austin Houstons Graphendaten wegen Überschneidungen ausschließen.
+
 [Start](Start.md) · [Methoden](Methoden.md) · [Pipelines](Pipelines.md) · [Rastersonden](Mikroskopie.md) · [STEM](STEM.md) · [Evaluation](Versuchsplan.md) · Stand 16.12.2026
 
 **24 Quellen, unterschiedliche Verwendungszwecke.** Vollständige Messkarten eignen sich zum Training mit künstlichen Lücken. Spektren und Roharchive erfordern zuerst die Extraktion des passenden Kanals. Simulationen mit bekannten Defekten helfen zu prüfen, ob eine Rekonstruktion Fehler im Gitter verdeckt. Für einen reinen Selbstvergleich auf sichtbaren Challenge-Pixeln sind externe Daten optional.

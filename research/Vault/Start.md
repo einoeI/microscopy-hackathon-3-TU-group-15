@@ -6,7 +6,7 @@
 
 **Was steht schon fest?** Das Starterpaket umfasst 122 Bilder. Datensatz und Maskenart sind bekannt. Fünf Datensätze × sechs Maskenarten ergeben 30 Gruppen. Pro Gruppe können viele Modelle, Trainingsvarianten und Ensembles verglichen werden. Eine gemeinsame Pipeline kann je nach Eingabe unterschiedliche Verfahren wählen. Auch einzelne Spezialisten sind zulässig.
 
-**Was bleibt offen?** Welche Kanäle, Modelle, Trainingsdaten und Kombinationen untersucht werden, wie die gemeinsamen Bilder aufgeteilt werden und welche Kriterien die Auswahl bestimmen. Die folgenden Notizen sammeln Alternativen und ihre Grenzen. Die Aufgabenverteilung steht noch aus.
+**Aktueller Teamplan.** Der [Entwicklungsplan](../../docs/DEVELOPMENT.md) trennt Entscheidungen von Vorschlägen. Zuerst kommt die [gemeinsame Evaluierung](../../docs/EVALUATION.md) für alle 30 Gruppen. Die Forschungsnotizen beschreiben auch zurückgestellte Alternativen. Für externe Daten zuerst [Philipps Auswahl und Ausschlüsse](Pretraining.md) lesen.
 
 ## Die vier Einstiege
 

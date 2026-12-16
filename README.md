@@ -13,6 +13,8 @@ Project repository for TU group 15 at the 3rd Machine Learning for Microscopy Ha
 
 Uncertainty-aware inpainting of AFM, PFM, KPFM and STEM images. See [`TOPIC.md`](TOPIC.md) for the summary.
 
+**Team handover, 16 December 2026** · [Development priorities and work packages](docs/DEVELOPMENT.md) · [Evaluation protocol](docs/EVALUATION.md) · [Pretraining shortlist and exclusions](research/Vault/Pretraining.md)
+
 ## Forschung auf Deutsch
 
 Der [Forschungs-Vault](research/Vault/Start.md) bündelt die offenen Optionen für Challenge 1.27. In Obsidian den Ordner `research/Vault` öffnen und mit `Start.md` beginnen. Alle Notizen sind auch auf GitHub lesbar.
