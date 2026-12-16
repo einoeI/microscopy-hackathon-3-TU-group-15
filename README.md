@@ -37,6 +37,8 @@ The masked data is downloaded into `challenge/data/` and is not committed (see `
 
 ## Offline benchmark
 
+**Benchmark v3** groups similar KPFM and AFM/PFM scans and uses the scoring code’s 7×7 SSIM window. Recompute previous comparisons. If a v2 dataset already exists, add `--root runs/v3` to both `prepare` and `run` to keep previous results separate.
+
 Use Python 3.12+ from the repository root. Place the five local archives and their manifests in `challenge/data/`. Keep the starter notebook separate because it contacts the scoring server.
 
 ```bash

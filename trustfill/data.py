@@ -15,13 +15,14 @@ from challenge.scoring_client import load_data
 
 from .api import DATASETS, MASKS, Case
 from .masks import proposals
+from .metrics import SSIM_WINDOW, ssim_reference_support
 
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 FOLDS = 5
 REPLICATES = 5
 ROLES = ("train", "calibration", "validation")
-SSIM_WINDOW = np.ones((11, 11), dtype=bool)
 NEIGHBORS = np.ones((3, 3), dtype=bool)
+DEFAULT_GROUP_MAPPING = Path(__file__).resolve().parents[1] / "configs/groups.json"
 
 
 @dataclass
@@ -70,11 +71,18 @@ def _read_mapping(path):
         return None
     content = Path(path).read_bytes()
     data = json.loads(content)
-    if not isinstance(data, dict) or data.keys() - {"groups", "folds"}:
+    if not isinstance(data, dict) or data.keys() - {
+        "groups",
+        "folds",
+        "version",
+        "collection",
+    }:
         raise ValueError(
             f"{path}: expected a JSON object with groups and optional folds"
         )
     groups, folds = data.get("groups", {}), data.get("folds", {})
+    if "version" in data and (type(data["version"]) is not int or data["version"] < 1):
+        raise ValueError(f"{path}: version must be a positive integer")
     if not isinstance(groups, dict) or any(
         not isinstance(group, str) or not group.strip() for group in groups.values()
     ):
@@ -85,11 +93,15 @@ def _read_mapping(path):
         raise ValueError(
             f"{path}: folds must map group names to integers 0 through {FOLDS - 1}"
         )
-    return {
+    result = {
         "groups": groups,
         "folds": folds,
         "sha256": hashlib.sha256(content).hexdigest(),
     }
+    for key in ("version", "collection"):
+        if key in data:
+            result[key] = data[key]
+    return result
 
 
 def _images(source):
@@ -136,7 +148,7 @@ def _images(source):
 
 
 def _group_images(images, mapping):
-    """Apply explicit image groups, propagating a single override within a default pair."""
+    """Rename or merge whole groups; contradictory names must never split a pair."""
     if mapping is None:
         return images
     explicit = mapping["groups"]
@@ -152,6 +164,12 @@ def _group_images(images, mapping):
     for image in images:
         if image.image_id in explicit:
             overrides[image.group_id].add(explicit[image.image_id])
+    for group, names in overrides.items():
+        if len(names) > 1:
+            raise ValueError(
+                f"Group mapping would split known group {group!r}: "
+                + ", ".join(sorted(names))
+            )
     for image in images:
         names = overrides[image.group_id]
         if image.image_id in explicit:
@@ -167,8 +185,51 @@ def _group_images(images, mapping):
     return images
 
 
+def _resolve_mapping(images, override):
+    """Activate verified Challenge pairs by collection identity, independent of NPZ packing."""
+    defaults = _read_mapping(DEFAULT_GROUP_MAPPING)
+    collection = defaults["collection"]
+    expected = {
+        dataset: {f"{dataset}_{index:04d}" for index in range(spec["image_count"])}
+        for dataset, spec in collection.items()
+    }
+    complete = all(
+        {image.image_id for image in images if image.dataset == dataset} == ids
+        for dataset, ids in expected.items()
+    ) and all(
+        list(image.truth.shape) == collection[image.dataset]["shape"]
+        for image in images
+    )
+    if not complete:
+        if any(
+            image.image_id in expected[image.dataset]
+            and list(image.truth.shape) == collection[image.dataset]["shape"]
+            for image in images
+        ):
+            raise ValueError(
+                "Incomplete Challenge collection: expected complete dataset ID sets "
+                "and 256x256 images before applying verified groups. Restore all local "
+                "source images; confirmed pairs must not be separated."
+            )
+        return override
+
+    _group_images(images, defaults)
+    _group_images(images, override)
+    effective = {
+        "version": defaults["version"],
+        "groups": {image.image_id: image.group_id for image in images},
+        "folds": override["folds"] if override else defaults["folds"],
+        "default_sha256": defaults["sha256"],
+        "override_sha256": override["sha256"] if override else None,
+    }
+    effective["sha256"] = hashlib.sha256(
+        json.dumps(effective, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    return effective
+
+
 def _known_windows(original):
-    return ndimage.binary_erosion(~original, structure=SSIM_WINDOW)
+    return ssim_reference_support(~original)
 
 
 def _assign_folds(images, seed, pinned_folds):
@@ -358,6 +419,8 @@ def _limitations(images, rotations):
         ),
         (
             "AFM height and PFM amplitude with matching numeric IDs share a group by default. "
+            "The verified Challenge collection additionally keeps the confirmed KPFM pairs "
+            "and AFM/PFM pairs together using configs/groups.json. "
             "Further dependencies across AFM/PFM images are unknown and image-level results "
             "cannot establish independence across specimens, sessions or sequences."
         ),
@@ -415,12 +478,14 @@ def _build(source, directory, seed, fingerprints, mapping):
         "sources": fingerprints,
         "group_mapping": mapping,
         "grouping_assumption": (
-            "Without explicit mapping, AFM height and PFM amplitude with matching numeric IDs "
-            "share a group and other images are separate groups."
+            "AFM height and PFM amplitude with matching numeric IDs share a group. "
+            "For the verified Challenge collection, configs/groups.json additionally "
+            "groups confirmed similar pairs. Overrides rename or merge whole groups. "
+            "STEM source-frame membership remains unknown."
         ),
         "limitations": _limitations(records, rotations),
         "reference_benchmark": "Reserved for complete numerical examples outside this dataset.",
-        "ssim_window": SSIM_WINDOW.shape[0],
+        "ssim_window": SSIM_WINDOW,
         "images": records,
         "rotations": rotations,
     }
@@ -443,7 +508,12 @@ def _manifest(directory):
         raise ValueError(f"{path}: manifest checksum mismatch")
     manifest = json.loads(content)
     if manifest.get("generator_version") != GENERATOR_VERSION:
-        raise ValueError(f"{path}: unsupported dataset generator version")
+        raise ValueError(
+            f"{path}: dataset generator version {manifest.get('generator_version')} "
+            f"is incompatible with version {GENERATOR_VERSION} (verified groups and "
+            "server-default 7x7 SSIM support). Prepare a new --root and rerun methods; "
+            "old manifests, predictions and reports must not be mixed with this dataset."
+        )
     return digest, manifest
 
 
@@ -465,10 +535,10 @@ def prepare(
 ) -> str:
     """Create the dataset once or verify and reuse an existing matching dataset."""
     source, directory = Path(source), Path(directory)
-    group_mapping = _read_mapping(mapping)
+    fingerprints = _sources(source)
+    group_mapping = _resolve_mapping(list(_images(source)), _read_mapping(mapping))
     if directory.exists() and any(directory.iterdir()):
         return _reuse(source, directory, seed, group_mapping)
-    fingerprints = _sources(source)
     directory.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".trustfill-data-", dir=directory.parent) as temp:
         staging = Path(temp) / "dataset"

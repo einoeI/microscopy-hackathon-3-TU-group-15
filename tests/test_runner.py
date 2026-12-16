@@ -85,7 +85,7 @@ def test_offline_resume_and_rerank(tmp_path):
     config["seed"] = 42
     config.update(datasets=["stem"], masks=["cutoff"])
     run, stats = run_experiment(config, source, tmp_path)
-    assert stats["rows"] == 4 and not stats["failures"]
+    assert stats["rows"] == 5 and not stats["failures"]
     rows = json.loads((run / "results.json").read_text())
     path = Path(rows[0]["prediction"])
     with np.load(path) as archive:
@@ -113,8 +113,8 @@ def test_offline_resume_and_rerank(tmp_path):
     assert first != second and (first / "overall.csv").exists() and not path.exists()
     with (second / "groups.csv").open() as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 120
-    assert sum(r["reconstruction_status"] == "complete" for r in rows) == 4
+    assert len(rows) == 150
+    assert sum(r["reconstruction_status"] == "complete" for r in rows) == 5
 
 
 def test_reused_training_checkpoint_must_stay_inside_train(tmp_path):
@@ -155,3 +155,114 @@ def test_same_group_is_not_two_calibration_supports():
     dataset = cal.state()["datasets"]["stem"]
     assert dataset["images"] == 2 and dataset["groups"] == 1
     assert dataset["masks"]["lakes"]["groups"] == 1
+
+
+def test_training_reused_for_another_calibrator_and_run(tmp_path, monkeypatch):
+    from trustfill import runner
+
+    calls = []
+
+    def train(examples, config, seed, destination):
+        calls.append(seed)
+        destination.write_bytes(bytes([len(calls)]))
+
+    monkeypatch.setattr(runner, "resolve", lambda spec: train)
+    method = {"train": "toy:train", "calibration": "constant"}
+    cache = tmp_path / "cache"
+    for folder, kind in [
+        ("first", "constant"),
+        ("second", "mask"),
+        ("third", "distance"),
+    ]:
+        _, log = runner.prepare_model(
+            dict(method, calibration=kind),
+            {"train": [example()]},
+            33,
+            tmp_path / folder,
+            0,
+            cache,
+            {"i"},
+        )
+        assert log["train_images"] == ["i"]
+        assert (tmp_path / folder / "model.pt").read_bytes() == bytes([1])
+    assert calls == [33]
+    runner.prepare_model(
+        method, {"train": [example()]}, 34, tmp_path / "fourth", 1, cache, {"i"}
+    )
+    assert calls == [33, 34]
+
+
+def test_checkpoint_can_cover_other_train_channels(tmp_path):
+    from trustfill.runner import model_config
+    from trustfill.storage import checksum
+
+    checkpoint = tmp_path / "model.pt"
+    checkpoint.write_bytes(b"weights")
+    (tmp_path / "training.json").write_text(
+        json.dumps({"train_images": ["i", "kpfm_0000"], "sha256": checksum(checkpoint)})
+    )
+    params, _ = model_config(
+        {"checkpoint": str(checkpoint)}, [example()], 1, tmp_path, 0, {"i", "kpfm_0000"}
+    )
+    assert params["checkpoint"] == str(checkpoint)
+
+
+def test_failed_channel_cannot_taint_another_or_drop_it(monkeypatch, tmp_path):
+    from dataclasses import replace
+
+    from trustfill import runner
+
+    def predict(x):
+        if x.dataset == "kpfm" and x.mask_kind == "lakes":
+            raise ValueError("unavailable")
+        return Prediction(np.zeros_like(x.image), std_raw=np.ones_like(x.image))
+
+    monkeypatch.setattr(runner, "resolve", lambda spec: predict)
+    stem = example()
+    kpfm = replace(stem, case_id="b", dataset="kpfm", image_id="k")
+    roles = {
+        "train": [],
+        "calibration": [
+            replace(kpfm, case_id="early", mask_kind="blobs", truth=kpfm.truth * 100),
+            kpfm,
+            stem,
+        ],
+        "validation": [replace(kpfm, case_id="c"), replace(stem, case_id="d")],
+    }
+    rows = runner.rotation(
+        "demo",
+        {"predict": "toy:predict", "calibration": "scale"},
+        roles,
+        tmp_path,
+        tmp_path / "cache",
+        42,
+        0,
+        "standard",
+    )
+    assert rows[0]["status"] == "error" and "unavailable" in rows[0]["error"]
+    assert rows[1]["status"] == "ok"
+    state = json.loads((tmp_path / "demo/0/calibration.json").read_text())
+    assert state["factor"] == 999 and state["cases"] == 1
+
+
+def test_samples_kept_once_in_raw_cache(tmp_path):
+    from trustfill.calibration import Calibrator
+    from trustfill.runner import Predictor, score
+
+    case = example()
+    predictor = Predictor(
+        {"predict": "examples.probabilistic:predict"}, {}, 1, tmp_path / "raw"
+    )
+    x, p, _ = predictor(case)
+    cal = Calibrator("scale")
+    cal.update(x, p, case.truth, case.holdout, "one")
+    row, _ = score(case, {}, tmp_path / "val", predictor, cal)
+    with np.load(row["prediction"]) as result, np.load(row["samples_path"]) as raw:
+        assert "samples" not in result
+        np.testing.assert_array_equal(raw["samples"], p.samples)
+        assert "std_raw" in result and "std" in result
+
+
+def test_adapter_seed_supports_legacy_numpy():
+    rng = np.random.RandomState(make_input(example(), {}, 42).seed)
+    assert np.isfinite(rng.rand())

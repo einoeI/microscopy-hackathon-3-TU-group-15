@@ -7,6 +7,7 @@ import pytest
 
 from trustfill.api import DATASETS, MASKS
 from trustfill.data import ROLES, load, prepare, select
+from trustfill.metrics import evaluate
 
 
 def _write_source(source, image_count=5):
@@ -79,6 +80,23 @@ def test_reproducibility_and_holdout_geometry(prepared, tmp_path):
         assert cutoffs[0]["holdout_pixels"] == 9 * 48
         assert cutoffs[0]["remaining_visible_pixels"] == 21 * 48
         assert cutoffs[0]["contact_pixels"] == 48
+
+
+def test_manifest_ssim_support_matches_metric_and_quick_selection(prepared):
+    source, directory, _ = prepared
+    manifest = json.loads((directory / "manifest.json").read_text())
+    assert manifest["ssim_window"] == 7
+    _, cases = load(source, directory)
+    rows = {
+        row["case_id"]: row for image in manifest["images"] for row in image["cases"]
+    }
+    quick = select(cases, "quick", 0, "validation")
+    assert len(quick) == 30
+    for case in quick:
+        mean = np.nan_to_num(case.truth)
+        scores = evaluate(case.truth, case.holdout, mean, np.ones_like(mean))
+        assert scores["ssim_windows"] == rows[case.case_id]["ssim_centers"]
+        assert scores["ssim_windows"] > 0
 
 
 def test_rotations_keep_acquisitions_together(prepared):
@@ -225,3 +243,115 @@ def test_invalid_group_mapping_does_not_publish(tmp_path, specification, error):
     with pytest.raises(ValueError, match=error):
         prepare(source, directory, 3, mapping)
     assert not directory.exists()
+
+
+def _challenge_images():
+    from trustfill.data import _Image
+
+    shape = (256, 256)
+    truth = np.zeros(shape, dtype=np.float32)
+    original = np.zeros(shape, dtype=bool)
+    images = []
+    for dataset, count in zip(DATASETS, (21, 21, 51, 10, 19), strict=True):
+        for index in range(count):
+            image_id = f"{dataset}_{index:04d}"
+            group = (
+                f"afm_pfm/{index}"
+                if dataset in ("afm_height", "pfm_amplitude")
+                else f"{dataset}/{image_id}"
+            )
+            images.append(_Image(dataset, image_id, group, "cutoff", truth, original))
+    return images
+
+
+def test_verified_challenge_mapping_is_automatic_and_keeps_pairs_in_all_roles():
+    from trustfill.data import _assign_folds, _group_images, _resolve_mapping
+
+    images = _challenge_images()
+    mapping = _resolve_mapping(images, None)
+    assert mapping["version"] == 1
+    assert mapping["override_sha256"] is None
+    groups = mapping["groups"]
+    expected = {
+        "kpfm-pair-0": {"kpfm_0000", "kpfm_0003"},
+        "kpfm-pair-1": {"kpfm_0001", "kpfm_0009"},
+        "kpfm-pair-2": {"kpfm_0002", "kpfm_0005"},
+        "kpfm-pair-3": {"kpfm_0004", "kpfm_0008"},
+        "kpfm-pair-4": {"kpfm_0006", "kpfm_0007"},
+        "afm-pair-0": {
+            "afm_height_0004",
+            "afm_height_0019",
+            "pfm_amplitude_0004",
+            "pfm_amplitude_0019",
+        },
+        "afm-pair-1": {
+            "afm_height_0009",
+            "afm_height_0020",
+            "pfm_amplitude_0009",
+            "pfm_amplitude_0020",
+        },
+    }
+    for name, ids in expected.items():
+        assert {image_id for image_id, group in groups.items() if group == name} == ids
+    assert len({groups[f"stem_{i:04d}"] for i in range(19)}) == 19
+    fresh = _group_images(_challenge_images(), mapping)
+    folds = _assign_folds(fresh, 152026, {})
+    assert {folds[f"kpfm-pair-{i}"] for i in range(5)} == set(range(5))
+    for ids in expected.values():
+        assert len({folds[groups[image_id]] for image_id in ids}) == 1
+
+
+def test_challenge_mapping_overrides_rename_whole_pairs_but_cannot_split(tmp_path):
+    from trustfill.data import _read_mapping, _resolve_mapping
+
+    path = tmp_path / "override.json"
+    path.write_text(
+        json.dumps(
+            {
+                "groups": {"kpfm_0000": "renamed", "pfm_amplitude_0019": "afm-renamed"},
+                "folds": {"renamed": 3, "afm-renamed": 2},
+            }
+        )
+    )
+    mapping = _resolve_mapping(_challenge_images(), _read_mapping(path))
+    assert mapping["groups"]["kpfm_0003"] == "renamed"
+    assert mapping["groups"]["afm_height_0004"] == "afm-renamed"
+    assert mapping["groups"]["pfm_amplitude_0004"] == "afm-renamed"
+    path.write_text(json.dumps({"groups": {"kpfm_0000": "a", "kpfm_0003": "b"}}))
+    with pytest.raises(ValueError, match="would split known group 'kpfm-pair-0'"):
+        _resolve_mapping(_challenge_images(), _read_mapping(path))
+    path.write_text(
+        json.dumps({"groups": {"afm_height_0004": "a", "pfm_amplitude_0019": "b"}})
+    )
+    with pytest.raises(ValueError, match="would split known group 'afm-pair-0'"):
+        _resolve_mapping(_challenge_images(), _read_mapping(path))
+
+
+def test_incomplete_challenge_collection_fails_closed():
+    from trustfill.data import _resolve_mapping
+
+    images = [image for image in _challenge_images() if image.image_id != "kpfm_0003"]
+    with pytest.raises(ValueError, match="Incomplete Challenge collection"):
+        _resolve_mapping(images, None)
+
+
+def test_synthetic_collection_does_not_get_challenge_pair_mapping(prepared):
+    _, directory, _ = prepared
+    manifest = json.loads((directory / "manifest.json").read_text())
+    assert manifest["group_mapping"] is None
+    assert (
+        len({i["group_id"] for i in manifest["images"] if i["dataset"] == "kpfm"}) == 5
+    )
+
+
+def test_old_dataset_requests_explicit_migration(prepared):
+    source, directory, _ = prepared
+    path = directory / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["generator_version"] = 2
+    content = json.dumps(manifest).encode()
+    path.write_bytes(content)
+    (directory / "manifest.sha256").write_text(hashlib.sha256(content).hexdigest())
+    for operation in (load, lambda s, d: prepare(s, d, 42)):
+        with pytest.raises(ValueError, match="version 2.*version 3.*new --root"):
+            operation(source, directory)

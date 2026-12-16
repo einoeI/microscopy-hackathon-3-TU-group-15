@@ -385,7 +385,14 @@ def _csv(directory, name, fields, rows):
             )
 
 
-def report(rows: list[dict], config: dict, directory: Path) -> None:
+def report(
+    rows: list[dict],
+    config: dict,
+    directory: Path,
+    *,
+    comparison_unit: str | None = None,
+    calibration: str | None = None,
+) -> None:
     """Write 5×6 group summaries and diagnostic or comparative rankings."""
     _validate_config(config)
     indexed, expected = _index(rows)
@@ -472,6 +479,20 @@ def report(rows: list[dict], config: dict, directory: Path) -> None:
         )
     _rank(overall, config)
 
+    context = {}
+    if comparison_unit is not None:
+        context["comparison_unit"] = comparison_unit
+    if calibration is not None:
+        context["calibration"] = calibration
+
+    def write(name, fields, rows):
+        _csv(
+            directory,
+            name,
+            tuple(context) + fields,
+            [dict(row, **context) for row in rows],
+        )
+
     group_fields = tuple(f"{metric}_na_reason" for metric in METRICS) + tuple(
         f"n_cases_{metric}" for metric in METRICS
     )
@@ -480,21 +501,17 @@ def report(rows: list[dict], config: dict, directory: Path) -> None:
         + tuple(f"{name}_n_groups_complete" for name in _RANKINGS)
         + tuple(f"n_groups_{metric}" for metric in METRICS)
     )
-    _csv(
-        directory, "groups", ("dataset", "mask_kind") + _COLUMNS + group_fields, groups
-    )
-    _csv(directory, "datasets", ("dataset",) + _COLUMNS + summary_fields, datasets)
-    _csv(directory, "overall", _COLUMNS + summary_fields, overall)
-    _csv(
-        directory,
+    write("groups", ("dataset", "mask_kind") + _COLUMNS + group_fields, groups)
+    write("datasets", ("dataset",) + _COLUMNS + summary_fields, datasets)
+    write("overall", _COLUMNS + summary_fields, overall)
+    write(
         "paired_differences",
         ("method", "reference", "dataset", "mask_kind", "image_id", "n_pairs")
         + _DELTAS
         + tuple(f"n_pairs_{metric}" for metric in METRICS),
         paired,
     )
-    _csv(
-        directory,
+    write(
         "effective_weights",
         (
             "dataset",
@@ -516,7 +533,7 @@ def report(rows: list[dict], config: dict, directory: Path) -> None:
             )
             for method, dataset in product(methods, DATASETS)
         ]
-        _csv(directory, f"matrix_{metric}", ("method", "dataset") + MASKS, matrix)
+        write(f"matrix_{metric}", ("method", "dataset") + MASKS, matrix)
 
     incomplete = [
         dict(row, scope=scope, ranking=name, status=row[f"{name}_status"])
@@ -529,8 +546,7 @@ def report(rows: list[dict], config: dict, directory: Path) -> None:
         for name in _RANKINGS
         if row[f"{name}_status"] != "complete"
     ]
-    _csv(
-        directory,
+    write(
         "incomplete",
         ("scope", "method", "dataset", "mask_kind", "ranking", "status") + _COUNTS,
         incomplete,

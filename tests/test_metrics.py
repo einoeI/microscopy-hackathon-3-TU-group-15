@@ -53,27 +53,64 @@ def test_ssim_uses_only_complete_reference_windows_and_restores_observations():
     truth = np.arange(20 * 21, dtype=float).reshape(20, 21)
     truth[0, 0] = np.nan
     hidden = np.zeros_like(truth, dtype=bool)
-    hidden[5, 5] = hidden[5, 6] = hidden[0, 9] = True
+    hidden[5, 5] = hidden[5, 6] = hidden[0, 9] = hidden[2, 2] = True
     predicted = np.full_like(truth, 1000)
     predicted[hidden] = truth[hidden] / 2
     scores = evaluate(truth, hidden, predicted, np.ones_like(truth))
 
-    # The window centred at (5, 6) contains these other predictions on H,
-    # but does not touch the unknown at (0, 0) or extend past the image.
+    # Three server-default 7x7 windows have full reference support, including
+    # the reflected top edge. The window at (2, 2) includes the original NaN.
     reference = np.nan_to_num(truth, nan=999)
     reconstructed = np.where(hidden, predicted, reference)
     _, ssim_map = structural_similarity(
         reference,
         reconstructed,
         data_range=418,
-        win_size=11,
-        gaussian_weights=True,
-        sigma=1.5,
-        use_sample_covariance=False,
         full=True,
     )
-    assert scores["ssim_windows"] == 1
-    assert scores["ssim"] == pytest.approx(ssim_map[5, 6])
+    assert scores["ssim_windows"] == 3
+    assert scores["ssim"] == pytest.approx(ssim_map[[5, 5, 0], [5, 6, 9]].mean())
+
+
+def test_ssim_matches_server_defaults_on_complete_reference_including_edges():
+    rng = np.random.default_rng(42)
+    truth = rng.normal(size=(13, 17))
+    hidden = rng.random(truth.shape) < 0.3
+    hidden[0, 0] = hidden[-1, -1] = True
+    predicted = np.full_like(truth, np.nan)
+    predicted[hidden] = rng.normal(size=int(hidden.sum())).astype(np.float32)
+    reconstructed = np.where(hidden, predicted, truth)
+    _, ssim_map = structural_similarity(
+        truth, reconstructed, data_range=np.ptp(truth), full=True
+    )
+    scores = evaluate(truth, hidden, predicted, np.ones_like(truth))
+    assert scores["ssim_windows"] == hidden.sum()
+    assert scores["ssim"] == pytest.approx(ssim_map[hidden].mean(), abs=1e-14)
+
+
+@pytest.mark.parametrize("shape", [(1, 1), (2, 9), (6, 7), (7, 7), (8, 11)])
+def test_ssim_small_arrays_do_not_shrink_the_server_window(shape):
+    truth = np.arange(np.prod(shape), dtype=float).reshape(shape)
+    hidden = np.ones(shape, dtype=bool)
+    scores = evaluate(truth, hidden, truth, np.ones(shape))
+    if min(shape) < 7:
+        assert scores["ssim"] is None
+        assert scores["ssim_windows"] == 0
+        assert scores["ssim_na_reason"] == "no_full_reference_window"
+    else:
+        assert scores["ssim"] == pytest.approx(1)
+        assert scores["ssim_windows"] == hidden.sum()
+
+
+def test_ssim_original_nan_at_reflected_edge_invalidates_affected_windows():
+    truth = np.arange(12 * 13, dtype=float).reshape(12, 13)
+    truth[0, 0] = np.nan
+    hidden = np.zeros_like(truth, dtype=bool)
+    hidden[0, 3] = hidden[3, 0] = hidden[0, 4] = hidden[-1, -1] = True
+    predicted = np.nan_to_num(truth, nan=10000)
+    scores = evaluate(truth, hidden, predicted, np.ones_like(truth))
+    assert scores["ssim_windows"] == 2
+    assert scores["ssim"] == pytest.approx(1)
 
 
 def test_metric_na_reasons_for_empty_and_single_pixel_holdouts():

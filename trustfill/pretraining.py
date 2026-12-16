@@ -46,7 +46,8 @@ class PretrainingData:
             image = np.asarray(transform(image, rng), dtype=np.float32)
         if image.ndim != 2 or not np.isfinite(image).all():
             raise ValueError("pretraining requires a complete finite 2D image")
-        for h, _ in proposals(kind, np.ones_like(image, dtype=bool), rng, 0):
+        replicate = int(rng.integers(5)) if kind == "cutoff" else 0
+        for h, _ in proposals(kind, np.ones_like(image, dtype=bool), rng, replicate):
             if h.any() and not h.all():
                 break
         else:
