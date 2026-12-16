@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.helpers import write_cutoff_source
 from trustfill import data
 from trustfill.adapters import Examples, checked_array, checked_prediction, make_input
 from trustfill.api import Case, Prediction
@@ -68,18 +69,7 @@ def test_checkpoint_fingerprint(tmp_path):
 
 def test_offline_resume_and_rerank(tmp_path):
     source = tmp_path / "inputs"
-    source.mkdir()
-    for channel in data.DATASETS:
-        meta, arrays = [], {}
-        for i in range(5):
-            name = f"{channel}_{i:04d}"
-            truth = np.arange(400, dtype=np.float32).reshape(20, 20) + i
-            truth[-3:] = np.nan
-            arrays[name + "__masked"] = truth
-            arrays[name + "__mask"] = np.isnan(truth)
-            meta.append({"id": name, "mask_kind": "cutoff"})
-        np.savez(source / f"{channel}.npz", **arrays)
-        (source / f"{channel}_manifest.json").write_text(json.dumps(meta))
+    write_cutoff_source(source)
     data.prepare(source, tmp_path / "dataset", 42)
     config = json.loads(Path("configs/experiment.json").read_text())
     config["seed"] = 42
