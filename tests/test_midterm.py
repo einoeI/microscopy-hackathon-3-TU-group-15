@@ -1,0 +1,155 @@
+"""Small synthetic cases for the local #31 comparison and figure generator."""
+
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from research import midterm as mt
+from trustfill.api import Case, Prediction
+from trustfill.metrics import evaluate
+from trustfill.runner import cutoff_profile
+from trustfill.storage import encode
+
+
+def case(name, kind="cutoff", rep=0, start=10):
+    truth = np.arange(400, dtype=np.float32).reshape(50, 8)
+    hidden = np.zeros_like(truth, dtype=bool)
+    hidden[start:] = True
+    key = f"pfm_amplitude/{name}/{kind}/{rep}"
+    return Case(key, "pfm_amplitude", name, name, 1, kind, rep, 10, truth, hidden)
+
+
+def test_scopes_and_hierarchical_weighting():
+    cases = [case("A"), case("A", rep=1), case("B"), case("C", "scan_lines"), case("D")]
+    cases[-1] = replace(cases[-1], dataset="stem", fold=0)
+    pairs = {
+        c.case_id: {"nrmse": x, "crps": x / 2, "coverage_90": 0.9, "n_holdout": 1}
+        for c, x in zip(cases, [0.1, 0.3, 0.6, 0.2, 0.9], strict=True)
+    }
+    out = mt.compare(cases, pairs)
+    # PFM Cutoff = ((0.1 + 0.3)/2 + 0.6)/2 = 0.4. Each of three cells counts once.
+    assert out["full"]["nrmse"] == pytest.approx(0.5)
+    assert out["full/no_stem"]["nrmse"] == pytest.approx(0.3)
+    assert out["full/no_cutoff"]["crps"] == pytest.approx(0.1)
+    assert out["0/stem_cutoff"]["n"] == 1
+    assert out["1"]["n"] == 4
+
+
+@pytest.mark.parametrize(
+    "second,close", [(0.101, True), (0.1010001, False), (0.1, True)]
+)
+def test_gap_before_rounding_and_no_ensemble_in_matrix(second, close):
+    cfg = {
+        "a": {"kind": "single"},
+        "b": {"kind": "single"},
+        "new": {"kind": "ensemble"},
+    }
+    stats = {
+        name: {"cell": {"nrmse": x}}
+        for name, x in zip(cfg, (0.1, second, 0.01), strict=True)
+    }
+    top = mt.leaders(stats, cfg, "cell")
+    assert (top["first"], top["second"], top["close"]) == ("a", "b", close)
+    assert top["gap"] == pytest.approx(second - 0.1)
+
+
+def test_only_complete_constant_pairs_are_accepted():
+    expected = {"a": {"fold": 1, "n_holdout": 3, "seed": 22}}
+    row = dict(
+        expected["a"],
+        case_id="a",
+        method="x",
+        mode="full",
+        status="ok",
+        calibration="constant",
+        calibration_id="id",
+        nrmse=0.1,
+        crps=0.05,
+        coverage_90=0.9,
+    )
+
+    def check(rows):
+        return mt.checked_rows(rows, "x", expected, {1: "id"})
+
+    assert check([row]) == {"a": row}
+    for rows in ([], [row, row], [dict(row, case_id="b")]):
+        with pytest.raises(ValueError):
+            check(rows)
+    for k, v in (
+        ("seed", 3),
+        ("fold", 2),
+        ("n_holdout", 4),
+        ("status", "error"),
+        ("calibration", "distance"),
+        ("calibration_id", "old"),
+        ("crps", None),
+        ("coverage_90", 1.1),
+        ("nrmse", float("nan")),
+    ):
+        with pytest.raises(ValueError):
+            check([{**row, k: v}])
+
+
+def test_picture_selection_is_based_only_on_original_mask_then_id():
+    b = case("B")
+    b.truth[:3] = np.nan
+    a = case("A")
+    a.truth[:5] = np.nan
+    c = case("C")
+    c.truth[:3] = np.nan
+    pool = [c, a, b, replace(case("D"), fold=0), case("E", rep=1)]
+    both = pool + [replace(x, mask_kind="scan_lines") for x in pool]
+    assert [x.image_id for x in mt.examples(both)] == ["B", "B"]
+
+
+def test_depth_uses_same_cases_and_only_h_in_every_band(tmp_path):
+    cases = [case("A", "scan_lines"), case("A"), case("A", rep=1, start=30)]
+    rows = {}
+    for c in cases:
+        c.truth[20, 0] = np.nan  # pre-existing unknown M
+        c.holdout[20, 0] = False
+        mu = np.nan_to_num(c.truth, nan=1e6)
+        mu[c.holdout] += 10
+        sd = np.where(c.holdout | np.isnan(c.truth), 8, 0).astype(np.float32)
+        row = evaluate(c.truth, c.holdout, mu, sd)
+        profile = cutoff_profile(c, Prediction(mu), sd, row["data_range"])
+        row.update(case_id=c.case_id, cutoff=profile if c.mask_kind == "cutoff" else [])
+        rows[c.case_id] = row
+        path = tmp_path / "wavelet" / "1" / f"{c.case_id}.npz"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(path, row=encode(row), mean=mu, std=sd)
+    result, maps = mt.diagnostics(cases, tmp_path, rows)
+    assert len(maps) == 2 and result["cutoff_cases"] == 2
+    for band in result["depth"]["all"]:
+        assert band["n"] == 1
+        assert band["nrmse"] == pytest.approx(10 / 399)
+        assert band["sigma"] == pytest.approx(8 / 399)
+        assert band["coverage_90"] == 1
+    assert sum(b["pixels"] for b in result["depth"]["all"]) == 319
+    rows[cases[1].case_id]["coverage_90"] = 0
+    with pytest.raises(ValueError, match="Unpaired prediction"):
+        mt.diagnostics(cases, tmp_path, rows)
+
+
+def test_rank_accepts_extra_ensemble_rows_and_excludes_stem_specialist():
+    methods = mt.read("configs/midterm.json")
+    for extra in ("fixedweight", "pixel", "strongweight", "cascade_patch"):
+        methods[extra] = {"label": extra, "kind": "ensemble", "run": "synthetic"}
+    scores = {
+        name: {
+            scope: {"n": 20, "nrmse": 1 / i, "crps": 0.1}
+            for scope in ("full", "full/no_stem", "1", "1/no_stem")
+        }
+        for i, name in enumerate(methods, 1)
+        if name != "fourier"
+    }
+    fig = mt.ranking_figure({"methods": methods, "stats": scores})
+    labels = [t.get_text() for t in fig.texts]
+    assert "Fourier" not in labels
+    assert [s for s in labels if s in scores] == [
+        "cascade_patch",
+        "strongweight",
+        "pixel",
+        "fixedweight",
+    ]
