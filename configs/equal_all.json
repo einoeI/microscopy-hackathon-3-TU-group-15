@@ -1,0 +1,25 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "nlm_constant": {
+      "predict": "examples.nlm:predict",
+      "params": {"patch_size": 13, "min_overlap": 8, "local_radius": 4, "search_radius": 48, "extra_shifts": 36},
+      "calibration": "constant"
+    },
+    "nlm": {
+      "predict": "examples.nlm:predict",
+      "params": {"patch_size": 13, "min_overlap": 8, "local_radius": 4, "search_radius": 48, "extra_shifts": 36},
+      "calibration": "distance"
+    },
+    "equal_axes": {
+      "factory": "examples.equal:build",
+      "params": {"candidates": {"axes": "configs/experiment.json", "nlm": "configs/nlm.json"}},
+      "sources": ["configs/experiment.json", "configs/nlm.json", "examples/nlm.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    }
+  }
+}
