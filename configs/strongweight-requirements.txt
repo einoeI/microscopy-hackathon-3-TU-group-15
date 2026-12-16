@@ -1,0 +1,4 @@
+# Optional test environment including the selector training tests from #35.
+# The #61 experiment itself needs only requirements-eval.txt.
+-r ../requirements-eval.txt
+-r selector-requirements.txt
