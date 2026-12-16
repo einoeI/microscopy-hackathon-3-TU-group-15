@@ -1,0 +1,26 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "axes_distance": {"predict": "trustfill.reference:axes", "calibration": "distance"},
+    "diffusion": {
+      "train": "examples.diffusion:train",
+      "factory": "examples.diffusion:build",
+      "checkpoint": "runs/weights/diffusion-pretrain.pt",
+      "provenance": "examples/diffusion_pretrain.py, seed 152026: trained from scratch on external data only (MoS2 Zenodo 8432222, BaSnO3 Zenodo 23348710, simulated graphene, Warwick Zenodo 3689490); no Challenge images, no photo weights",
+      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 16, "steps": 2000, "lr": 0.0001, "samples": 8, "sampling_steps": 50},
+      "calibration": "scale"
+    },
+    "diffusion_distance": {
+      "train": "examples.diffusion:train",
+      "factory": "examples.diffusion:build",
+      "checkpoint": "runs/weights/diffusion-pretrain.pt",
+      "provenance": "examples/diffusion_pretrain.py, seed 152026: trained from scratch on external data only (MoS2 Zenodo 8432222, BaSnO3 Zenodo 23348710, simulated graphene, Warwick Zenodo 3689490); no Challenge images, no photo weights",
+      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 16, "steps": 2000, "lr": 0.0001, "samples": 8, "sampling_steps": 50},
+      "calibration": "distance"
+    }
+  }
+}
