@@ -1,8 +1,8 @@
-# Reddy & Kalinin verstehen und fair übertreffen
+# Reddy & Kalinin · Was lässt sich auf die Challenge übertragen?
 
 [Start](Start.md) · [Versuchsplan](Versuchsplan.md) · [Kalibrierung](Unsicherheit.md) · 16.12.2026
 
-**Unsere Referenz für Challenge 1.27** ist die Idee des sequenziellen Schätzers. Das Paper zeigt, wie man unzuverlässige Scanzeilen erkennt, ihren Einfluss reduziert und Lücken von beiden Seiten schließt. Bei uns liefert die Maske die Positionen der fehlenden Werte schon mit. Deshalb sollten wir zwei Gegner ernst nehmen, den Kalman-Filter mit Rückwärtsglättung und Total Variation (TV). Einen direkt vergleichbaren Challenge-Score liefert das Paper nicht.
+**Das Leitpaper für Challenge 1.27** zeigt, wie man unzuverlässige Scanzeilen erkennt, ihren Einfluss reduziert und Lücken von beiden Seiten schließt. Die Challenge liefert die Positionen der fehlenden Werte schon mit. Dadurch ist neben dem Kalman-Filter mit Rückwärtsglättung auch der Vergleich mit Total Variation (TV) aufschlussreich. Die Studie liefert keinen direkt vergleichbaren Challenge-Score. [PDF im Repository](../../paper/2609.10638v1.pdf)
 
 **Quelle** · Surya Prakash Reddy und Sergei V. Kalinin, [Physics-Informed Sequential Reconstruction of Scanning Probe Microscopy Images with Calibrated Uncertainty, arXiv:2609.10638v1](https://arxiv.org/pdf/2609.10638v1). Ausgewertet wurde die lokale 40-seitige Version einschließlich Supplement. Für die gemeinsame Lektüre zuerst Abb. 1–2 zur Methode, dann Abb. 5 mit dem Text auf S. 12 und schließlich Tabellen S2, S5 und S6 lesen. Die Modellnummern entscheiden darüber, welche Aussage zulässig ist.
 
@@ -49,7 +49,7 @@ Die Vorhersage lautet $z^-_k=A z_{k-1}$ mit Kovarianz $P^-_k=A P_{k-1} A^T+Q$. F
 
 **q bewertet die Eingabe. σ beschreibt die Unsicherheit der Ausgabe.** Nach einer langen Lücke kann der nächste Messwert zuverlässig sein, obwohl der vorhergesagte Zustand noch sehr unsicher ist. Die Rohkarte für die geschätzte Oberfläche ergibt sich aus der Wurzel des geglätteten Varianzeintrags. Clipping und datenabhängige Gewichte schränken ihre probabilistische Interpretation ein. Wenn wir einen verrauschten Messwert vorhersagen, müssen wir die Beobachtungsvarianz berücksichtigen oder die Gesamtstreuung direkt an verdeckten Messwerten kalibrieren.
 
-## Welche Ergebnisse müssen wir tatsächlich schlagen?
+## Welche Ergebnisse sind vergleichbar?
 
 | Modell | Verwendete Information | Welche Aussage das Paper trägt |
 |---|---|---|
@@ -75,9 +75,9 @@ Bei bekannter Maske liegt TV rund 17 % unter dem Fehler von M10. TV bevorzugt Fl
 
 Im separaten Vergleich mit 120 synthetischen Fällen, zwölf Modellvarianten und zwei Ausgabestufen entstehen 2.880 Einträge. Tabelle S4 berichtet im Mittel 9,50 % weniger RMSE durch Qualitätsgewichtung und 6,61 % weniger durch RTS. Sechs statt zwei Zustandsgrößen bringen keinen klaren Vorteil. Die getestete laterale Korrektur erhöht den Fehler im Mittel um 3,35 %, die konkrete Fusion beider Messrichtungen um 66,26 %. Diese Effekte stammen aus gepaarten Variantenvergleichen. Sie lassen sich weder addieren noch als Ergebnis für M07 allein lesen. Die Autoren weisen auf die Abhängigkeit mehrerer Einträge desselben Falls hin.
 
-## Wie wir die Referenz einsetzen
+## Mögliche Vergleiche
 
-Im [Versuchsplan](Versuchsplan.md) stehen die drei Vergleichsverfahren, die Prüfungen pro Maske und das vorgeschlagene Erfolgskriterium. Die [Kalibrierungsnotiz](Unsicherheit.md) beschreibt die Übertragung von M08 auf eine einzelne Aufnahme. Bei [STEM](STEM.md) bleibt die Übertragung eine eigene Hypothese. Die experimentellen Gittertests des Papers betreffen STM, eine andere Messmethode als HAADF-STEM.
+Der [Versuchsplan](Versuchsplan.md) enthält mögliche Referenzen, Diagnosen pro Maske und alternative Erfolgskriterien. Die [Kalibrierungsnotiz](Unsicherheit.md) beschreibt die Übertragung von M08 auf eine einzelne Aufnahme. Bei [STEM](STEM.md) bleibt die Übertragung eine eigene Hypothese. Die experimentellen Gittertests des Papers betreffen STM, eine andere Messmethode als HAADF-STEM.
 
 ## Lehrversuch reproduzieren
 

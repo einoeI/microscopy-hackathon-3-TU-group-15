@@ -1,6 +1,6 @@
 # Wann ist eine Lücke vertrauenswürdig?
 
-[Start](Start.md) · [Generative Verfahren](Generativ.md) · [Versuchsplan](Versuchsplan.md)
+[Start](Start.md) · [Pipelines und Ensembles](Pipelines.md) · [Generative Verfahren](Generativ.md) · [Evaluation](Versuchsplan.md)
 
 Eine Domänenwand kann links oder rechts durch ein Loch laufen. Sind beide Wege gleich plausibel, ergibt ihr Mittel womöglich zwei schwache Wände. Der mittlere quadratische Fehler kann dabei klein sein. Die Frage, wo tatsächlich eine Wand liegt, bleibt offen. Deshalb sollten wir neben den geforderten Karten für Mittelwert und Standardabweichung einzelne plausible Verläufe aufbewahren.
 
@@ -28,7 +28,22 @@ $$
 
 Das ist die Varianz der endlichen Mischung. Bei unabhängigen Ziehungen aus einer unbekannten Verteilung stattdessen deren Stichprobenvarianz mit Nenner K−1 schätzen. Für beide Varianten gilt beim Rückweg aus einer Normierung y = a·x + b, dass die Standardabweichung mit |a| multipliziert wird. Der Offset beeinflusst nur den Mittelwert. [Lakshminarayanan et al., NeurIPS 2017](https://proceedings.neurips.cc/paper_files/paper/2017/hash/9ef2ed4b7fd2c810847ffa5fa85bce38-Abstract.html) liefern die Grundlage für den Ensemble-Vergleich.
 
-## Was wir aus der Kalibrierung von Reddy und Kalinin übernehmen
+## Welche Streuung passt zu einem gewichteten Ensemble?
+
+Bei nichtnegativen Gewichten mit Summe eins gibt es zwei verschiedene Fragen.
+
+**Wie breit ist eine Mischung möglicher Vorhersageverteilungen?** Wird mit Wahrscheinlichkeit $w_k$ die Verteilung von Modell $k$ gewählt, ergibt sich
+
+$$
+\mu=\sum_k w_k\mu_k,\qquad
+v_{\rm Mischung}=\sum_k w_k\left[v_k+(\mu_k-\mu)^2\right].
+$$
+
+**Wie groß ist der Fehler eines gewichteten Mittelwerts?** Werden alle Schätzungen gemittelt, ist der Fehler $e=\sum_k w_k e_k$. Bei festen Gewichten und Fehlerkovarianz $\Sigma$ beträgt seine Varianz $w^\top\Sigma w$. Für den mittleren quadratischen Fehler kommt noch der quadrierte Bias hinzu. Zwei Modelle können dieselbe Wand falsch platzieren. Die Streuung ihrer Mittelwerte bleibt dann klein, während der tatsächliche Fehler groß ist.
+
+Bei gelernten Gewichten, einer harten Auswahl oder einer [Kaskade](Pipelines.md) kann die vollständige Regel auf separaten Bildern ausgewertet werden. Ihre Restfehler liefern eine Basis für die Kalibrierung, auch wenn einzelne Methoden gar keine eigene Varianz liefern. Bei einer Kette lassen sich die Standardabweichungen der Stufen wegen ihrer Abhängigkeit nicht einfach addieren.
+
+## Übertragbare Ideen aus der Kalibrierung von Reddy und Kalinin
 
 Die Autoren lernen eine monotone Zuordnung von der rohen Unsicherheit zu einer empirisch angepassten Streuung. Bei den beschädigten Pixeln steigt die Abdeckung eines 95-%-Intervalls von 72,23 % auf 90,87 %. Sie bleibt damit 4,13 Prozentpunkte unter dem Ziel. [Tabelle S6 im Supplement, S. 31](https://arxiv.org/pdf/2609.10638v1#page=31) betrifft M08 mit zwei Aufnahmen. Die Zahl 90,87 % ist weder die Challenge-Metrik `coverage_90` noch ein Kalibrierungsnachweis für das Hauptmodell M07.
 
@@ -51,7 +66,7 @@ $$
 \mathrm{CRPS}=\sigma\left[z(2\Phi(z)-1)+2\phi(z)-1/\sqrt{\pi}\right].
 $$
 
-Bei perfektem Mittelwert kostet eine zu breite Verteilung noch etwa 0,234·σ. Für σ gegen null geht der Score in den absoluten Fehler über. So lässt sich eine lokale Implementierung prüfen. Grundlage ist [Gneiting & Raftery, 2007](https://sites.stat.washington.edu/raftery/Research/PDF/Gneiting2007jasa.pdf). Die Formel ist ein lokales Gauß-Modell. Der Startertext spezifiziert die serverseitige Berechnung nicht vollständig.
+Bei perfektem Mittelwert kostet eine zu breite Verteilung noch etwa 0,234·σ. Für σ gegen null geht der Score in den absoluten Fehler über. Grundlage ist [Gneiting & Raftery, 2007](https://sites.stat.washington.edu/raftery/Research/PDF/Gneiting2007jasa.pdf). Der [Server](https://huggingface.co/spaces/adityaraghavan98/mic-hackathon-1.27-scoring/blob/fc49f390ab65199c0d0c8f90909cdc878e2318a9/scoring.py) mittelt genau diese Gauß-Formel über fehlende Pixel und dividiert durch die Spannweite des Referenzbildes. Zwei verschiedene Stichprobenverteilungen mit gleichem übergebenem Mittelwert und gleicher Standardabweichung ergeben denselben Score. Für die wissenschaftliche Interpretation kann es trotzdem relevant sein, ob sich die möglichen Wandlagen auf zwei getrennte Bereiche konzentrieren.
 
 ## Wo die Forschung weitergeht
 

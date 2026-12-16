@@ -60,9 +60,9 @@ Ein allgemeiner Mikroskopie-Roadmap-Artikel hebt die Kernrisiken hervor: hochwer
 
 Die Challenge-Normalisierung erfolgt pro Bild an der wahren Datenrange. Darum sollten Methoden mit identischem Train/Test-Protokoll verglichen werden; eine natürliche Foto-Benchmark wie FFHQ oder ImageNet beantwortet die Challenge-Metrik nicht. Die beobachteten Pixel nach der Rekonstruktion wieder exakt einzusetzen verhindert, dass ein Verfahren auch gültige Messungen überschreibt.
 
-## Auswahlregel
+## Mögliche Vergleiche
 
-Für die Challenge zuerst Interpolation, Total Variation und den [sequenziellen Schätzer von Reddy und Kalinin](Reddy-Kalinin.md) auf denselben Lücken vergleichen. TV bevorzugt kleine räumliche Änderungen und kann einzelne scharfe Übergänge erhalten. Der sequenzielle Schätzer schreibt dagegen die lokale Steigung entlang der Scanrichtung fort. An einer verdeckten Stufe können beide Verfahren scheitern, wenn auch auf unterschiedliche Weise. Deshalb Lage und Höhe der Stufe zusätzlich zum mittleren Fehler prüfen. LaMa und Diffusionsverfahren anschließend mit demselben [Versuchsplan](Versuchsplan.md) bewerten.
+Interpolation, Total Variation und der [sequenzielle Schätzer von Reddy und Kalinin](Reddy-Kalinin.md) setzen unterschiedliche Strukturen voraus. TV bevorzugt kleine räumliche Änderungen und kann einzelne scharfe Übergänge erhalten. Der sequenzielle Schätzer schreibt die lokale Steigung entlang der Scanrichtung fort. Bei einer verdeckten Stufe sind Lage und Höhe der Stufe zusätzlich zum mittleren Fehler informativ. Für LaMa, Diffusion und [Ensembles](Pipelines.md) ist derselbe [Vergleich](Versuchsplan.md) möglich.
 
 ## Literaturauswahl (Primärquellen)
 

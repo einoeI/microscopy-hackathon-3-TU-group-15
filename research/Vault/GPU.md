@@ -2,7 +2,9 @@
 
 [Zur Übersicht](Start.md) · [Challenge-Beschreibung](../../challenge/Introduction.md)
 
-**Zuerst CPU messen.** Bei einzelnen 256 × 256-Bildern sind Zeileninterpolation und einfache lokale Verfahren gute CPU-Referenzen. Als ersten GPU-Kandidaten einen iterativen Fourier- oder TV-Solver bzw. einen strukturierten GP wählen, falls er auf den Zielmasken die Qualität verbessert. Der größte praktische GPU-Hebel ist häufig die parallele Berechnung vieler Bilder, Unsicherheitsrealisierungen oder Patch-Koeffizienten. Eine schnellere Implementation kann mehr Kandidaten im gleichen Zeitbudget liefern. Die Prognosefähigkeit bei `cutoff` hängt weiterhin vom Prior und den sichtbaren Strukturen ab.
+**Ressourcen des Teams.** Eine lokale RTX 3090 steht zur Verfügung. Der gemeinsam genutzte JupyterHub zeigt pro Science Notebook eine GPU und die Optionen T4, T4 mit mehr vCPUs, V100, V100 mit mehr Speicher und A40. Die freien Plätze in den Screenshots vom 15.12. sind eine Momentaufnahme. Ob sich „More Memory“ auf den GPU-Speicher bezieht, geht daraus nicht hervor.
+
+Bei einzelnen 256 × 256-Bildern sind Zeileninterpolation und einfache lokale Verfahren gute CPU-Referenzen. GPU-Kandidaten sind etwa iterative Fourier- oder TV-Löser, strukturierte GPs, Netztraining und wiederholtes Sampling. Für den [Vergleich vieler Ensembles](Pipelines.md) kann das Wiederverwenden gespeicherter Einzelvorhersagen mehr Rechenzeit sparen als eine schnellere Einzelinferenz. Die Prognosefähigkeit bei `cutoff` hängt weiterhin vom Prior und den sichtbaren Strukturen ab.
 
 ## Was die veröffentlichten Messungen belegen
 
