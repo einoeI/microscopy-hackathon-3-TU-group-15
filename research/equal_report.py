@@ -31,6 +31,8 @@ def _paths(case, metadata):
         kind = "mixed"
     yield f"case/{kind}", h
     yield from routes.items()
+    # On a stopped scan the reference predicts the visible median everywhere.
+    yield "patch/cutoff" if case.mask_kind == "cutoff" else "patch/other", patch
     if "fourier" in metadata:
         reason = metadata["fourier"]["fallback"]
         path = {None: "lattice", "constant": "constant"}.get(reason, "smooth")
@@ -137,13 +139,18 @@ def report(run):
     members = config["methods"][ensemble]["params"]["candidates"]
     summary = defaultdict(list)
     walls = Counter()
+    examples = {}
     for case in roles["validation"]:
         rows = pairs[case.case_id]
         means, stds, meta = _predictions(case, rows, config["seed"], ensemble, members)
         if case.dataset == "pfm_amplitude":
-            walls.update(
-                profile_counts(case, {n: means[n] for n in ("axes", "nlm", ensemble)})
+            counts = profile_counts(
+                case, {n: means[n] for n in ("axes", "nlm", ensemble)}
             )
+            walls.update(counts)
+            for effect in ("new_missing", "new_broad", "new_multiple"):
+                if counts[effect]:
+                    examples.setdefault(effect, case.case_id)
         scores = {}
         for path, selected in _paths(case, meta):
             if not selected.any():
@@ -183,6 +190,7 @@ def report(run):
         },
         "paths": paths,
         "pfm_profiles": walls,
+        "first_pfm_case": examples,
     }
 
 

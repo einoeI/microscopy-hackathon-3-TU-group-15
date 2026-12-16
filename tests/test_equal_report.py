@@ -36,6 +36,8 @@ def test_paired_report_and_calibration(tmp_path):
     result = report(run)
     paths = result["paths"]
     assert paths["all"]["cases"] == 1
+    assert paths["nlm"] == paths["patch/other"]
+    assert "patch/cutoff" not in paths
     assert (
         paths["nlm"]["pixels"] + paths.get("fallback", {}).get("pixels", 0)
         == paths["all"]["pixels"]
