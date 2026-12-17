@@ -15,6 +15,7 @@ from examples import regionweight as rw
 from examples import regionweight_probes as probes
 from research import holeweight_fit as fit
 from research import holeweight_oracle as oracle
+from tests.helpers import winning_scopes
 from trustfill.api import DATASETS, MASKS, Input
 from trustfill.storage import save_json
 
@@ -338,28 +339,23 @@ def test_single_and_multiple_paths_exhaust_cases_even_when_events_overlap():
     assert summary["active"] == sum(summary["multi_routes"].values())
 
 
+def hole_comparisons(gain=0.002):
+    controls = (
+        "harmonic",
+        "wavelet",
+        "fixedweight",
+        "strongweight",
+        "regionweight",
+        "regionprobe",
+        "single",
+    )
+    return {name: winning_scopes(gain) for name in controls}
+
+
 def test_deployment_requires_every_simpler_contrast_group_and_inner_win():
     from research import holeweight_compare as comparison
 
-    win = {
-        "delta": [-0.002, 0.0],
-        "width": [0.001, 0.0],
-        "high": [-0.001, 0.0],
-        "groups": 3,
-        "omissions": 3,
-    }
-    paired = {
-        n: {"all": win, "without_stem": win}
-        for n in (
-            "harmonic",
-            "wavelet",
-            "fixedweight",
-            "strongweight",
-            "regionweight",
-            "regionprobe",
-            "single",
-        )
-    }
+    paired = hole_comparisons()
     choices = ["L3-48-0.5"] * 5
 
     def allowed():
@@ -369,10 +365,11 @@ def test_deployment_requires_every_simpler_contrast_group_and_inner_win():
     choices[0] = "regionweight"
     assert not allowed()
     choices[0] = "L3-48-0.5"
-    paired["regionprobe"]["without_stem"] = dict(win, high=[0.0, 0.0])
+    ref = paired["regionprobe"]
+    ref["without_stem"]["high"][0] = 0
     assert not allowed()
-    paired["regionprobe"]["without_stem"] = win
-    paired["regionprobe"]["all"] = dict(win, width=[0.002, 0.01])
+    ref["without_stem"]["high"][0] = -0.001
+    ref["all"]["width"][0] = 0.002
     assert not allowed()
 
 
@@ -427,28 +424,7 @@ def test_technical_preview_preserves_free_choice_and_requires_both_external_chec
     from research.holeweight_finalist import technical_gate
 
     free = ["regionweight"] * 5
-    win = {
-        "cases": 3660,
-        "groups": 94,
-        "omissions": 94,
-        "delta": [-2e-6, -1e-6],
-        "width": [1.5e-6, 1e-6],
-        "high": [-1e-6, 0],
-    }
-    # The extra check without STEM is the sign after each omission.
-    subset = dict(win, cases=3090, groups=75, omissions=75, width=[3e-6, 1e-6])
-    pairs = {
-        n: {"all": win.copy(), "without_stem": subset.copy()}
-        for n in (
-            "harmonic",
-            "wavelet",
-            "fixedweight",
-            "strongweight",
-            "regionweight",
-            "regionprobe",
-            "single",
-        )
-    }
+    pairs = hole_comparisons(2e-6)
 
     def summary():
         return {
@@ -466,13 +442,13 @@ def test_technical_preview_preserves_free_choice_and_requires_both_external_chec
     pairs["harmonic"]["all"]["omissions"] -= 1
     with pytest.raises(ValueError, match="Incomplete"):
         technical_gate(summary(), free)
-    pairs["harmonic"]["all"] = win.copy()
+    pairs["harmonic"]["all"]["omissions"] += 1
     for name in ("regionprobe", "single"):
         pairs[name]["without_stem"]["high"] = [0, 0]
     with pytest.raises(ValueError, match="external"):
         technical_gate(summary(), free)
     for name in ("regionprobe", "single"):
-        pairs[name]["without_stem"] = subset
+        pairs[name]["without_stem"]["high"] = [-1e-6, 0]
         pairs[name]["all"]["width"] = [2e-6, 1e-6]
     with pytest.raises(ValueError, match="external"):
         technical_gate(summary(), free)

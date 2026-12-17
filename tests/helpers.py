@@ -200,3 +200,23 @@ def edge_case():
     truth = np.array([[np.nan, 2, 4], [1, 2, 3]], dtype=np.float32)
     holdout = np.array([[0, 1, 1], [0, 0, 0]], dtype=bool)
     return Case("key", "stem", "tile", "group", 1, "blobs", 0, 42, truth, holdout)
+
+
+def winning_scopes(gain=0.002):
+    """Independent scopes for #32. Without STEM only the sign must survive."""
+
+    def row(n, groups, width):
+        return dict(
+            cases=n,
+            groups=groups,
+            omissions=groups,
+            delta=[-gain, 0],
+            high=[-gain / 2, 0],
+            width=[width, 0],
+        )
+
+    return {"all": row(3660, 94, gain / 2), "without_stem": row(3090, 75, 1.5 * gain)}
+
+
+def winning_pairs(names):
+    return {name: {"all": winning_scopes()} for name in names}

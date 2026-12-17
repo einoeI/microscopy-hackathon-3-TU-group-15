@@ -8,28 +8,12 @@ import pytest
 from research import regionprobe_finalist as export
 from research import regionprobe_report as report
 from research.regionprobe_report import IMAGE, MAIN, OLD
+from tests.helpers import winning_pairs
 from trustfill.storage import checksum, save_json
 
 
-def comparisons():
-    def block(n, groups):
-        return {
-            "cases": n,
-            "groups": groups,
-            "omissions": groups,
-            "delta": [-0.002, 0],
-            "width": [0.001, 0],
-            "high": [-0.001, 0],
-        }
-
-    return {
-        name: {"all": {"all": block(3660, 94), "without_stem": block(3090, 75)}}
-        for name in report.SIMPLE
-    }
-
-
 def test_package_requires_strict_win_and_all_without_stem_omissions():
-    paired = comparisons()
+    paired = winning_pairs(report.SIMPLE)
     summary = {
         "paired": paired,
         "decision": report.decision(paired),
@@ -37,7 +21,7 @@ def test_package_requires_strict_win_and_all_without_stem_omissions():
     }
     export.eligible(summary)
     for name in report.SIMPLE:
-        trial = comparisons()
+        trial = winning_pairs(report.SIMPLE)
         trial[name]["all"]["all"]["width"][0] = 0.002
         assert not report.decision(trial)["eligible"]
     paired[OLD]["all"]["without_stem"]["high"][0] = 0.0

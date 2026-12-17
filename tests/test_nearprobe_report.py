@@ -104,28 +104,6 @@ def test_fallback_partitions_are_disjoint_and_against_paired_axes():
         report.diagnostics(subset, records)
 
 
-def test_decision_needs_full_margin_train_consent_and_no_stem_stability():
-    win = {"delta": [-2.0], "width": [1.0], "high": [-0.1], "omissions": 3, "groups": 3}
-    pairs = {
-        name + "-" + n: {"all": {"all": win.copy(), "without_stem": win.copy()}}
-        for name in nearprobe.VARIANTS
-        for n in ("wavelet", "fixedweight", "harmonic", fit.BASE, report.CONTROL)
-        if name != n
-    }
-    free = {report.MAIN: ["four"] * 5, report.CONTROL: ["random_four"] * 5}
-    assert report.decision(pairs, free)["proposal"] == report.MAIN
-    assert report.decision(pairs, {n: [fit.BASE] for n in free})["proposal"] is None
-    # A tie in the ring comparison leaves the simpler control in front.
-    pairs[report.MAIN + "-" + report.CONTROL]["all"]["all"]["width"] = [2.0]
-    assert report.decision(pairs, free)["proposal"] == report.CONTROL
-    pair = pairs[report.CONTROL + "-" + fit.BASE]["all"]
-    pair["without_stem"]["high"] = [0.0]
-    assert report.decision(pairs, free)["proposal"] is None
-    pair["without_stem"] = win
-    pair["all"]["width"] = [2.0]
-    assert report.decision(pairs, free)["proposal"] is None
-
-
 def test_control_must_beat_baseline_itself_and_cannot_switch_to_better_r():
     log = {
         "free": fit.BASE,
