@@ -1,8 +1,8 @@
 # Tabellen zur Bestandsaufnahme · #81
 
-[Einordnung und Rangliste](audit.md) · [Folds](#folds) · [Teilmengen](#teilmengen) · [Größte Fehler](#größte-fehler) · [AFM](#afm-höhe) · [PFM](#pfm-amplitude) · [Topografie](#topografie) · [KPFM](#kpfm) · [STEM](#stem) · [Pfade](#pfade) · [Train](#train-0) · [Herkunft](#herkunft)
+[Einordnung und Rangliste](audit.md) · [30 Zellen](#wo-der-restfehler-liegt) · [Folds](#folds) · [Teilmengen](#teilmengen) · [Größte Fehler](#größte-fehler) · [AFM](#afm-höhe) · [PFM](#pfm-amplitude) · [Topografie](#topografie) · [KPFM](#kpfm) · [STEM](#stem) · [Pfade](#pfade) · [Train](#train-0) · [Herkunft](#herkunft) · [Laufzeiten](#laufzeiten) · [Reproduktion](#reproduktion) · [Lizenzen](#werkzeuge-und-lizenzen)
 
-**Leseschlüssel.** Die Paare sind **NRMSE / normalisierter Gauß-CRPS**, beide kleiner besser. Die Zellen je Kanal zeigen die NRMSE oben, den CRPS darunter. Alle Reihen verwenden `constant`, außer den ausdrücklich mit `_mask` oder `_distance` bezeichneten. Jede Methode hat ihre eigene Streuung aus Calibration. Gleiches Bild und gleiche Maske können deshalb bei identischem Mittelwert unterschiedliche CRPS haben. Die Zahlen stammen aus gespeicherten lokalen v3-Fällen.
+**Leseschlüssel.** SW steht für den eingefrorenen Mittelwert von [`strongweight`](strongweight.md). Die Paare sind **NRMSE / normalisierter Gauß-CRPS**, beide kleiner besser. Die Zellen je Kanal zeigen die NRMSE oben, den CRPS darunter. Alle Reihen verwenden `constant`, außer den ausdrücklich mit `_mask` oder `_distance` bezeichneten. Jede Methode hat ihre eigene Streuung aus Calibration. Gleiches Bild und gleiche Maske können deshalb bei identischem Mittelwert unterschiedliche CRPS haben. Die Zahlen stammen aus gespeicherten lokalen v3-Fällen.
 
 | Kennzeichnung | Reihen | Geltungsbereich | Fälle pro Reihe | Vergleich |
 | --- | ---: | --- | ---: | --- |
@@ -16,6 +16,47 @@ Diese **65 Reihen** umfassen Varianten, Kontrollen und andere Kalibrierungen. Me
 - `equal_stem` und `equal_axes` bezeichnen die beiden [#38-Paare](equal.md). `_hard` und `strong_hard` wählen hart, `strong_equal` mittelt den Satz von [#61](strongweight.md). `lookup_channel` ignoriert die Maske, `lookup_fixed` nutzt den festen Gewinner PatchMatch aus [#37](lookup.md).
 - `fixed_all` und `final_all` mitteln alle zugelassenen, `_active` nur die positiv gewichteten Mitglieder. `fixed_simple` ist harmonisch, auf STEM je zur Hälfte harmonisch und Fourier. `finalmix_start` ist der Ausgangspunkt der Nachbearbeitung. `pixel_image` mittelt die gelernten Gewichte über die Lücken des jeweiligen Bildes, `pixel_equal` mittelt die Kandidaten.
 - Die 720er und 570er Reihen sind keine Schätzungen für fehlende Kanäle oder Folds. Die nur in den ursprünglichen PRs belegten Randmittel für weitere CS- und GMRF-Varianten stehen [gesondert](#ergänzende-standardwerte).
+
+## Wo der Restfehler liegt
+
+**34,95 % der SW-NRMSE entfallen auf fünf Cutoff-Zellen, 20,34 % auf Lakes.** Die größte Zelle ist STEM-Cutoff (8,62 %). Ihr Rückstand zum besten Einzelverfahren macht aber nur 0,001161 / 30 ≈ 0,000039 im Gesamtmittel aus. Bei einem neuen Verfahren zählen sowohl das Fehlerniveau als auch der belegte Abstand.
+
+Die [vorab benannte Auswahl](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/81#issuecomment-7792655004) umfasst `axes`, `harmonic`, `biharmonic`, `tv`, `nlm`, `patch`, `wavelet` und `gmrf_aniso`, auf STEM zusätzlich `fourier` und `cs`. Niedrigste ungerundete NRMSE, Gleichstand alphabetisch. SW schlägt den Einzelsieger in **18/30** Zellen. Die Einzelspitzen verteilen sich auf GMRF (17), Wavelet (8), Fourier (4) und NLM (1). Die Glättung bleibt Kontrolle. Sie wäre nur bei KPFM-Cutoff besser als der aufgeführte Einzelgewinner (0,120449), dort bleibt SW mit 0,120063 vorn.
+
+Anteil = Zellwert von SW geteilt durch die Summe der 30 SW-Zellwerte. **Positive Δ** bedeuten niedrigeren Fehler beim Einzelverfahren. Die Summe der ungerundeten Anteile ist 100 %. Dieser beschreibende Vergleich bestimmt keine neue Einsatzregel.
+
+| Kanal | Maske | Fälle | Einzelsieger | NRMSE | SW | Δ SW − Einzel | Anteil |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| STEM | Cutoff | 95 | `wavelet` | 0,144393 | 0,145554 | +0,001161 | 8,62 % |
+| KPFM | Cutoff | 50 | `wavelet` | 0,121641 | 0,120063 | −0,001579 | 7,11 % |
+| Topografie | Cutoff | 255 | `wavelet` | 0,120991 | 0,119642 | −0,001350 | 7,08 % |
+| PFM-Amplitude | Cutoff | 105 | `wavelet` | 0,110304 | 0,109211 | −0,001092 | 6,47 % |
+| AFM-Höhe | Cutoff | 105 | `wavelet` | 0,094911 | 0,095849 | +0,000938 | 5,67 % |
+| KPFM | Lakes | 50 | `gmrf_aniso` | 0,090097 | 0,087658 | −0,002439 | 5,19 % |
+| PFM-Amplitude | Lakes | 105 | `wavelet` | 0,078994 | 0,077635 | −0,001359 | 4,60 % |
+| STEM | Lakes | 95 | `fourier` | 0,079995 | 0,076076 | −0,003919 | 4,50 % |
+| STEM | Scanlinien | 95 | `fourier` | 0,072357 | 0,072289 | −0,000069 | 4,28 % |
+| Topografie | Lakes | 255 | `gmrf_aniso` | 0,072527 | 0,071709 | −0,000818 | 4,25 % |
+| STEM | Zufallslinien | 95 | `fourier` | 0,071878 | 0,071423 | −0,000454 | 4,23 % |
+| STEM | Blobs | 95 | `nlm` | 0,072601 | 0,070687 | −0,001914 | 4,18 % |
+| STEM | Einzelpixel | 95 | `fourier` | 0,069763 | 0,069083 | −0,000679 | 4,09 % |
+| PFM-Amplitude | Blobs | 105 | `gmrf_aniso` | 0,057268 | 0,054440 | −0,002828 | 3,22 % |
+| KPFM | Scanlinien | 50 | `wavelet` | 0,053296 | 0,052868 | −0,000428 | 3,13 % |
+| PFM-Amplitude | Scanlinien | 105 | `gmrf_aniso` | 0,048982 | 0,047708 | −0,001273 | 2,82 % |
+| KPFM | Blobs | 50 | `gmrf_aniso` | 0,045490 | 0,046476 | +0,000987 | 2,75 % |
+| PFM-Amplitude | Zufallslinien | 105 | `gmrf_aniso` | 0,044855 | 0,043327 | −0,001528 | 2,57 % |
+| KPFM | Zufallslinien | 50 | `wavelet` | 0,042064 | 0,040609 | −0,001456 | 2,40 % |
+| PFM-Amplitude | Einzelpixel | 105 | `gmrf_aniso` | 0,033789 | 0,033986 | +0,000197 | 2,01 % |
+| AFM-Höhe | Lakes | 105 | `gmrf_aniso` | 0,031349 | 0,030427 | −0,000921 | 1,80 % |
+| Topografie | Scanlinien | 255 | `gmrf_aniso` | 0,028679 | 0,028521 | −0,000158 | 1,69 % |
+| Topografie | Blobs | 255 | `gmrf_aniso` | 0,027356 | 0,028416 | +0,001060 | 1,68 % |
+| KPFM | Einzelpixel | 50 | `gmrf_aniso` | 0,027212 | 0,027278 | +0,000066 | 1,61 % |
+| Topografie | Zufallslinien | 255 | `gmrf_aniso` | 0,018331 | 0,018482 | +0,000152 | 1,09 % |
+| AFM-Höhe | Blobs | 105 | `gmrf_aniso` | 0,012000 | 0,012692 | +0,000692 | 0,75 % |
+| AFM-Höhe | Scanlinien | 105 | `gmrf_aniso` | 0,010735 | 0,011063 | +0,000328 | 0,65 % |
+| Topografie | Einzelpixel | 255 | `gmrf_aniso` | 0,009577 | 0,010423 | +0,000846 | 0,62 % |
+| AFM-Höhe | Zufallslinien | 105 | `gmrf_aniso` | 0,009087 | 0,009419 | +0,000332 | 0,56 % |
+| AFM-Höhe | Einzelpixel | 105 | `gmrf_aniso` | 0,005190 | 0,006048 | +0,000858 | 0,36 % |
 
 ## Folds
 
@@ -619,6 +660,14 @@ Für [CS #19](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/pull/
 | Einzelpixel | 0,0333 | 0,0312 | 0,0210 | 0,0197 |
 | Cutoff | 0,1656 | 0,1809 | 0,1601 | 0,1094 |
 
+## Laufzeiten
+
+**Laufzeiten aus [#61](strongweight.md).** Quick mit 30 Fällen ergab 0,046549 / 0,032162 gegen 0,053956 / 0,035899 für `axes`, bei 23,82 gegen 0,10 s summierter Inferenz. Standard benötigte 719,66 gegen 2,76 s, Full 3.439,68 gegen 13,30 s. Das sind gespeicherte Einzelzeiten unter paralleler Last. Laufzeit mit Cache, CPU-Zeit und Inferenzsumme sind verschiedene Größen. Quick prüft die technische Vergleichbarkeit und hat eine eigene kleine Kalibrierstichprobe. Die unveränderten Lauf-IDs sind `quick-1a75c1ff27a5e49d`, `standard-b17925b40fdc9bf7` und `full-58d8efdf085e8c1f` (Stand `9d70708`).
+
+**Streuungsdiagnose auf Train 0.** Mit den vorhandenen Mittelwerten dauerte die Streuungsdiagnose einschließlich Raster, Kontrollen und Nachprüfung rund 64 s, die Bereitstellung der Train-Statistiken zuvor rund 61 s. Bei neuer Inferenz überspringt SW in 1.325 von 2.220 Train-Fällen mindestens ein Mitglied. Für die Streuung S aller Mitglieder wären dort **1.641 zusätzliche Einzelvorhersagen** nötig. Im archivierten Full sind es 2.765 fehlende von 11.550 möglichen Endvorhersagen. Die inneren Selbstprüfungen liefern keine Endvorhersagen. Deshalb gehören eine Variante nur mit aktiven Mitgliedern, ein Laufzeitvergleich und eine Kontrolle gegen Unterdeckung in einen Folgeversuch. Aus dem CRPS allein folgt keine Freigabe.
+
+Für die drei [Folgeprüfungen](audit.md) waren mit vorhandenen Mittelwerten 90–150, 60–100 und 45–75 Minuten veranschlagt. Das sind Planwerte. Rang 3 ist zurückgestellt.
+
 ## Pfade
 
 Je Zeile werden **alle Zielpixel H der genau gleichen Fälle** mit `constant` verglichen. Eine Zeile mit gemischten Fällen misst daher keine isolierte Pixelwirkung. Innerhalb einer Unterteilung summieren sich die Häufigkeiten auf 3.660, bei Fourier und CS auf 570. Die Zellen jeder Teilmenge werden neu gleich gewichtet. Werte verschiedener Pfade lassen sich weder direkt kausal vergleichen noch nach Fallzahl zum Full-Wert addieren.
@@ -670,7 +719,44 @@ Bei harmonisch gab es keinen Ausfall, bei GMRF keinen Regionsabbruch, bei Patch 
 
 ## Train 0
 
-Nur 2.220 Fälle der Folds 2, 3 und 4. Diese Diagnosen sind von den archivierten äußeren Ergebnissen oben getrennt. [Rechenweg, Vergleichsgruppen und Grenzen](audit.md#spielraum-auf-train-0).
+Hier werden nur die **2.220 Train-Fälle von Fold 0** verwendet. Das sind 74 Bilder, 57 operative Herkunftsgruppen und 24.114.942 zusätzliche Zielpixel H. Die drei Teilfolds 2, 3 und 4 wurden abwechselnd zurückgehalten. Für die jeweils andere Seite blieben zwei vollständige Teilfolds. Zielwerte von Validation 0 und Calibration 1 spielen hier keine Rolle. Die Verfahren waren bereits eingefroren, mehrere hatten genau diese Bilder bei der Parameterwahl gesehen. Die Eingrenzung auf Teilmengen erfolgte ebenfalls auf Train 0. Die internen Vergleiche sind deshalb explorativ. [Einordnung](audit.md#spielraum-auf-train-0).
+
+### Streuung bei gleichem Bild
+
+**Die Ensemblemitglieder liefern räumliche Information über den Fehler. Der niedrigere CRPS geht mit zu engen Intervallen einher.** Ausgangspunkt sind die drei festen Mitglieder von SW, auf STEM vier. Der Mittelwert μ und seine Gewichte bleiben für jeden Fall unverändert. S ist je Pixel die ungewichtete Standardabweichung aller Mitgliedsmittelwerte in Messeinheiten, einschließlich Nullgewichten, mit Divisor Anzahl der Mitglieder. Es gilt
+
+$$
+\sigma^2(p)=a^2\sigma_{\mathrm{distance}}^2(p)+b^2 S^2(p).
+$$
+
+Die [Projektkalibratoren](../trustfill/calibration.py) für `constant`, `mask` und `distance` wurden je Teilung ausschließlich auf den beiden inneren Anpassungsfolds neu geschätzt. Auf denselben zwei Folds minimiert ein gemeinsames Paar den CRPS über 30 gleich gewichtete Zellen. Getestet wurden a ∈ {0,5 / 0,75 / 1 / 1,25 / 1,5} und b ∈ {0 / 0,5 / 1 / 2}. Bei Gleichstand gewinnen kleineres b, geringerer Abstand von a zu 1 und zuletzt kleineres a. Die einfachere Kontrolle „Faktor“ erlaubt nur b = 0. Sie ist eine Neuskalierung von `distance` und hat eine andere Bedeutung als die Framework-Option `scale` für native Streuungen.
+
+| Train 0 | Fälle | Distanz | Faktor | + Streuung | Vertauscht¹ | Abdeckung Distanz | Abdeckung + Streuung |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Alle | 2.220 | 0,032509 | 0,032094 | 0,031636 | 0,031926 | 90,32 % | 87,06 % |
+| Ohne STEM | 1.890 | 0,027365 | 0,026895 | 0,026451 | 0,026791 | 90,50 % | 88,03 % |
+| Ohne Cutoff | 1.850 | 0,025924 | 0,025552 | 0,025093 | 0,025358 | 90,36 % | 87,89 % |
+| STEM-Cutoff | 55 | 0,087494 | 0,085251 | 0,083079 | 0,083435 | 89,93 % | 84,32 % |
+| Cutoff ohne STEM | 315 | 0,059917 | 0,059694 | 0,059666 | 0,060103 | 90,22 % | 82,57 % |
+| Fold 2 | 720 | 0,031288 | 0,030726 | 0,030359 | 0,030597 | 92,52 % | 89,61 % |
+| Fold 3 | 720 | 0,035488 | 0,035429 | 0,034796 | 0,034986 | 87,73 % | 85,69 % |
+| Fold 4 | 780 | 0,031227 | 0,030674 | 0,030292 | 0,030718 | 90,29 % | 85,66 % |
+
+¹ Die Vertauschung ordnet S **innerhalb desselben Falls und derselben Abstandsklasse** auf H zufällig um und lässt a und b unverändert. Die Pixelverteilung von S innerhalb dieser Klassen bleibt gleich. Die räumliche Zuordnung geht verloren. Diese Negativkontrolle kennt H und ist allein für die Auswertung geeignet. Für jeden Fall initialisiert der Little-Endian-Wert der ersten acht Bytes von SHA-256 über `152026/` plus Fall-ID den NumPy-Generator `default_rng`. Klassen aufsteigend, Grenzen 2, 4, 8, 16, 32 mit Gleichheit in der höheren Klasse.
+
+- **Was erklärt den Gewinn?** `constant` erreicht 0,035377, `mask` 0,032908, `distance` 0,032509. Ein Faktor von 0,75 in allen drei Teilungen senkt den CRPS auf 0,032094, aber die Abdeckung auf 84,25 %. Die zusätzliche Streuung senkt den CRPS in 28 von 30 Zellen, im Gesamtmittel um weitere 0,000458 (1,43 %). Die beiden Ausnahmen sind KPFM- und Topografie-Cutoff. Die Rundung erfolgt erst nach der Differenzbildung.
+- **Wie viel ist ortsspezifisch?** Für die zurückgehaltenen Folds 2 / 3 / 4 werden die Faktoren a = 0,75 / 0,75 / 0,5 und b = 1 / 1 / 2 gewählt. Gegen die Vertauschung mit gleichen Faktoren sinkt der CRPS in 30/30 Zellen um im Mittel 0,000291. Lässt man auch die vertauschte Kontrolle ihr Paar selbst bestimmen, erreicht sie 0,031869. Es bleiben 0,000234 Vorteil. Eine feste Permutation prüft die Richtung, sie liefert keinen Signifikanztest.
+- **Wie stabil ist das?** Bei Auslassung jeweils einer der 57 Gruppen liegt Δ CRPS gegenüber dem Faktor zwischen −0,000490 und −0,000392, gegenüber der gleich skalierten Vertauschung zwischen −0,000306 und −0,000262. Die Schätzungen bleiben dabei fest. Ohne STEM beträgt der Vorteil gegen den Faktor 0,000444. Bei Cutoff insgesamt sinkt die Abdeckung auf 82,92 %. [Aufschlüsselung nach Kanal und Maske](#zusatznutzen-der-streuung).
+- **Wie weit könnte es höchstens gehen?** Für festen Mittelwert minimiert σ = |y − μ| / √(ln 2) den Gauß-CRPS eines einzelnen Pixels. Die Ableitung nach σ ist 2φ((y − μ)/σ) − 1/√π mit φ als Standardnormaldichte. Mit dem numerischen Boden der [Metrik](../trustfill/metrics.py) ergibt das hier 0,024735. Diese unrealistische Untergrenze nutzt die unbekannten Fehler jedes Pixels. Sie sagt nichts darüber, welcher Anteil erlernbar ist.
+
+### Rückfall bei geringer Stütze
+
+Unter zwei verschiedenen Gruppen pro Distanzklasse bleibt der Maskenwert, nötigenfalls der Kanalwert. Die Formel nutzt dann diese gröbere Streuung als Basis. Jede Zeile vergleicht dieselben H-Pixel gegen `axes` mit eigener innerer Distanzkalibrierung. Die Fallzahlen überschneiden sich. Im kleinen Rückfallpfad verschlechtert die zusätzliche Streuung den CRPS um 0,000398 gegenüber Distanz allein.
+
+| Stütze | Fälle | Pixel in H | Zellen | SW + Streuung | SW Distanz | axes Distanz |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Klasse | 2.220 | 24.100.325 | 30 | 0,056029 / 0,031623 | 0,056029 / 0,032496 | 0,065347 / 0,037908 |
+| Rückfall | 34 | 14.617 | 11 | 0,052173 / 0,030965 | 0,052173 / 0,030568 | 0,069085 / 0,041696 |
 
 ### Zusatznutzen der Streuung
 
@@ -697,6 +783,33 @@ Alle Varianten verwenden denselben Mittelwert. Paare stehen hier für **CRPS / 9
 | Zufallslinien | 370 | 0,026440<br>97,14 % | 0,022577<br>91,01 % | 0,022468<br>90,67 % | 0,022047<br>85,33 % | 0,021602<br>87,99 % | 0,021849<br>87,26 % | 0,021852<br>87,96 % |
 | Einzelpixel | 370 | 0,024133<br>98,10 % | 0,018463<br>90,56 % | 0,018462<br>90,54 % | 0,018153<br>85,16 % | 0,017781<br>88,28 % | 0,017950<br>87,57 % | 0,017955<br>88,13 % |
 | Scanlinien | 370 | 0,028541<br>95,77 % | 0,026153<br>90,55 % | 0,025921<br>90,18 % | 0,025468<br>84,54 % | 0,025032<br>87,37 % | 0,025297<br>86,71 % | 0,025263<br>87,38 % |
+
+### Was ein Orakel leisten könnte
+
+Die ersten fünf Vergleichsspalten nach SW benutzen die wahren Train-Ziele **auch bei der Entscheidung**. Sie geben optimistische Untergrenzen für den Fehler innerhalb der genannten Klasse. „Zelle“ wählt SW oder ein Einzelverfahren pro Kanal und Maske. „Bild × Maske“ hält diese Wahl über alle fünf Wiederholungen fest. „Fall“ darf sie je Wiederholung ändern. „Paar“ mischt SW konvex mit höchstens einem weiteren Mitglied. Die beiden rechten Spalten bestimmen Wahl bzw. Paar je Zelle auf den jeweils anderen zwei Teilfolds.
+
+| Train 0 | SW | Zelle | Bild × Maske | Fall | Paar pro Zelle | Paar pro Fall | Wahl innen | Paar innen |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Alle | 0,056059 | 0,055770 | 0,055122 | 0,054524 | 0,055522 | 0,054215 | 0,056004 | 0,055776 |
+| Ohne STEM | 0,047923 | 0,047600 | 0,047069 | 0,046487 | 0,047322 | 0,046147 | 0,047759 | 0,047481 |
+| Ohne Cutoff | 0,044440 | 0,044199 | 0,043787 | 0,043418 | 0,043969 | 0,043138 | 0,044352 | 0,044114 |
+| STEM-Cutoff | 0,137416 | 0,136524 | 0,131151 | 0,127487 | 0,136117 | 0,127068 | 0,139713 | 0,139900 |
+| Cutoff ohne STEM | 0,108334 | 0,107902 | 0,106964 | 0,105698 | 0,107578 | 0,105234 | 0,107902 | 0,107638 |
+| Fold 2 | 0,054160 | 0,053338 | 0,052501 | 0,051782 | 0,053218 | 0,051507 | 0,053842 | 0,053611 |
+| Fold 3 | 0,060712 | 0,060574 | 0,059966 | 0,059324 | 0,060357 | 0,059011 | 0,060861 | 0,060620 |
+| Fold 4 | 0,054072 | 0,054060 | 0,053547 | 0,053100 | 0,053692 | 0,052767 | 0,054062 | 0,053840 |
+
+**Ein reiner Wechsel bringt wenig.** Muss sich das Orakel je Zelle auf ein Einzelverfahren festlegen, kommt es auf 0,056488 und liegt damit hinter SW. Darf es SW behalten, sinkt der Fehler gegenüber SW um höchstens 0,000289. Bei innerer Wahl bleiben 0,000054. Eine Mischung je Zelle lässt höchstens 0,000537 zu, intern bleiben 0,000282. Mit Kenntnis der Ziele pro Fall liegt die optimistische Grenze für den Gewinn unter den getesteten Paaren bei 0,001843. Diese Grenzen gelten weder für neue Kandidaten noch für pixelweise Gewichte. [Zellweise Orakel](#orakel-je-zelle).
+
+Für ein Mitglied v und Anteil t ∈ [0,1] ist die gemischte Vorhersage μ + t(v − μ). Pro Fall genügen die Mittel von e², eu und u² auf H mit e = (μ − y)/R und u = (v − μ)/R bei der Referenzspannweite R. Minimiert wird das Mittel der **Fallwurzeln** √(⟨e²⟩ + 2t⟨eu⟩ + t²⟨u²⟩). Pro Zelle haben alle Bilder fünf Wiederholungen. [SciPy, beschränkte skalare Minimierung](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize_scalar.html) mit `xatol=1e-10` und Prüfung beider Endpunkte genügt. Bei Gleichstand kleinerer Anteil, dann Name. Für das Fallorakel genügt −⟨eu⟩/⟨u²⟩, auf das Intervall begrenzt, bei identischen Bildern t = 0.
+
+### Ein zusätzlicher Anteil
+
+**GMRF vor Biharmonik ist auf Train direkt belegt.** Auf 30 Zellen erreicht `gmrf_aniso` 0,062220 gegenüber 0,063601 für `biharmonic`. Es gewinnt in allen 30, ohne STEM um 0,001579 und nach Auslassung einzelner Gruppen insgesamt um 0,001288 bis 0,001521. Das ist der Vergleich der vollständigen Adapter einschließlich ihrer Rückfälle. Das historische SW behält seinen bisherigen Satz.
+
+Als **einziger fester Zusatzkandidat** mit innen bestimmtem Anteil pro Zelle verbessert GMRF die NRMSE über alle 30 Zellen um 0,000221. Jede andere vorab zugelassene und über alle Kanäle verfügbare Einzelergänzung verliert im selben Vergleich. Selbst bei GMRF ist der 30-Zellen-Vorteil in Teilfold 3 weg (Δ +0,000005). Bei STEM-Cutoff schadet GMRF um 0,001951. Auf den **20 Zellen ohne Cutoff und STEM** sinkt die NRMSE bei 1.575 Fällen von 0,035841 auf 0,035385. Ein 50:50-Mittel kommt auf 0,035600, derselbe Fit mit Biharmonik auf 0,035835, mit Wavelet auf 0,035937 und mit harmonisch auf 0,035979. Die gegenüber SW eingesparten 0,000456 entsprechen × 20/30 rund 0,000304 im Gesamtmittel.
+
+Bei 46 einzelnen Gruppenauslassungen liegen die Differenzen zu SW zwischen −0,000520 und −0,000421, zum 50:50-Mittel zwischen −0,000294 und −0,000151. Der beste Anteil bei Kenntnis der ganzen Zelle ergäbe 0,035293. Ein aufwendigeres Modell hat wenig Spielraum, wenn es bei demselben Paar bleibt. [Kontrollen je Fold und Kanal](#ein-weiteres-mitglied-für-strongweight).
 
 ### Ein weiteres Mitglied für strongweight
 
@@ -727,6 +840,16 @@ Die NRMSE bei fester Beimischung 1:1, bei einem auf zwei Teilfolds optimierten A
 | PFM-Amplitude | 65 | 0,109172 | 0,101657 | 0,101722 | 0,101652 | 0,101667 | 0,101673 | 0,101668 | 0,101349 | 0,101326 |
 | Topografie | 155 | 0,127874 | 0,119592 | 0,119765 | 0,119570 | 0,119585 | 0,119540 | 0,119539 | 0,119265 | 0,119262 |
 | KPFM | 30 | 0,119490 | 0,116536 | 0,116886 | 0,116559 | 0,116536 | 0,116539 | 0,116538 | 0,116377 | 0,116200 |
+
+### Scanabbruch
+
+**Vier Nicht-STEM-Zellen, 315 Fälle.** Die innere Paarwahl erreicht 0,107638 gegenüber 0,108334 für SW. Bei Auslassung einzelner Gruppen bleibt Δ zwischen −0,000778 und −0,000263. Alle drei inneren Teilungen wählen Wavelet für AFM-Höhe, Patch für PFM und Topografie sowie `axes` für KPFM. Dies beschreibt die Diagnose. Es legt keine künftige Kanaltabelle fest.
+
+Allein bei AFM-Höhe sinkt der Fehler von 0,095551 auf 0,093562. Eine harmonische Beimischung erreicht dort 0,093568. Über alle vier Zellen erreicht SW mit harmonischer Ergänzung 0,107830 und mit Wavelet 0,107827.
+
+Als Kontrolle für Rang 3 dient durchgehend die harmonische Beimischung. Ihr Anteil am Gewinn der freien Wahl ist (0,108334 − 0,107830) / (0,108334 − 0,107638) ≈ **72,4 %**. Über alle 30 Zellen bleiben der freien Wahl gegenüber der harmonischen Kontrolle (0,10783017 − 0,10763819) × 4/30 ≈ **0,000026 NRMSE**. Deshalb ist Rang 3 bewusst zurückgestellt.
+
+**STEM-Cutoff getrennt lassen.** Das Paarorakel liegt bei 0,136117 gegen SW mit 0,137416. Die inneren Entscheidungen springen zwischen CS, TV und Fourier und verschlechtern den zurückgehaltenen Fehler auf 0,139900. Bei nur elf Train-Kacheln aus höchstens zwei Frames gibt es keine belastbare Grundlage für eine Sonderregel.
 
 ### Orakel je Zelle
 
@@ -789,5 +912,27 @@ Die Kurz-IDs bezeichnen die untersuchten Läufe und den im Lauf vermerkten Code.
 | #37 | `standard-8333199a02bf359f` | `d1f23d4` | 720 | `axes`, `channel`, `fixed`, `lookup`, `patch_smooth` |
 
 Zusätzlich wurden die Offline-Referenzen aus dem v3-Bericht `full-0126b5e0d037098f`, die fünf Foldtabellen von [#61](strongweight_tables.md), die Vergleichstabellen aus [#32](finalists_tables.md), die Kandidatenberichte von [#39](fixedweight.md), [#40](pixel.md) und [#69](finalmix.md) herangezogen. Diagnostische Orakel von #40, Wiederholungsseeds und die mit einer vorhandenen Reihe identische Kalibrierwahl von #32 sind keine eigenen Verfahren. Für #18 zeigt die Matrix die konstant kalibrierten Kontrollen, für die Distanzvarianten siehe [Originalvergleich](patch.md#gepaarte-ergebnisse).
+
+## Reproduktion
+
+Die Analysen für #81 liefen mit den lokalen Hilfsskripten `train_spread.py` (Streuung), `oracles.py` (Orakel und Mischungen) und `controls.py` (einfache Kontrollen). Sie sind nicht im Repository enthalten. Die folgenden Schritte beschreiben die Rechnung anhand der gespeicherten Fälle.
+
+1. **Datenstand prüfen.** Der Bericht bezieht sich auf den gemeinsamen Code in `e4866f6` und die [archivierten Methodenstände](#herkunft). [Offline-Anleitung](OFFLINE.md) und [Auswertungsvertrag](EVALUATION.md) verwenden. In einem eigenen Laufordner `python -m trustfill prepare --source "$SOURCE" --root "$OUT"` ausführen. Erwartet werden Manifest v3 `a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615`, Seed 152026, 122 Bilder und 94 operative Gruppen. Keine externen Daten, keine neue Inferenz und keine Serverwertung.
+2. **Läufe zuordnen.** [Quelltabelle](#herkunft) mit `run.json` und `results.json` abgleichen. Nur Fälle mit Status `ok` übernehmen. Zuerst pro Reihe die vollständige Menge an Fall-IDs und ihre Eindeutigkeit prüfen. Für gemeinsam vorliegende Felder außerdem Fold, Herkunft, Bild, Kanal, Maske, Replikat, Seed und H-Größe prüfen. Die sechs zentralen Dateihashes der verglichenen Runner-Läufe stimmten überein. Sekundärberichte ohne diese Metadaten wurden über Fall-ID, Vollständigkeit und Überlappung der Kontrollen geprüft. Größte Abweichung doppelter Metriken 1,95 × 10⁻¹¹ oder kleiner. PSNR-Grenze 100 dB unverändert.
+3. **Mittelung nachrechnen.** Pro Methode und Teilmenge die fünf Wiederholungen eines Bildes je Maskenart mitteln, dann die Bilder je Kanal und Maske, dann die vertretenen Zellen gleich. Bei Pfaden nur vorhandene Wiederholungen bzw. Bilder zählen. Die [Fall-ID-Prüfsumme](../research/lookup_fit.py) ist SHA-256 der sortierten UTF-8-IDs mit je einem abschließenden LF. Quick gegen #61 auf NRMSE, Standard gegen Full Fold 0 auf NRMSE und CRPS geprüft. Die 65 Reihen ergeben 180.240 eindeutige Paare aus Reihe und Fall.
+4. **Train isolieren.** [`inner_rows` aus #61](strongweight_oof.md) mit `mode="full"` und `fold=0` liefert die drei Train-Partitionen. Die zugehörigen unkalibrierten Mittelwerte aus #69 sind `wavelet` und `gmrf_aniso`, auf STEM zusätzlich `cs`. Der [Nachweis zu #69](finalmix.md) dokumentiert den GMRF-Mittelwertadapter zu `bab9298` mit 30 identischen Pilotfällen sowie den CS-Abgleich von `412c354` zu `f0fb879` auf allen 570 STEM-Fällen. Keine trainierten Mischungen fremder Folds, keine gespeicherten kalibrierten Streuungen. Der SW-Mittelwert hat keinen Checkpoint und denselben Satz in allen fünf Rotationen. Fallidentität, Partitions- und Mittelwert-Prüfsummen, NRMSE je Mitglied und gewichtete Summe gegen die gespeicherte SW-Prognose prüfen. Nach einem Pilot mit einem Fall je Zelle wurden alle 2.220 Fälle einbezogen.
+5. **Diagnosen nachvollziehen.** [Formel und Raster](#streuung-bei-gleichem-bild) sowie [Orakel und innere Teilungen](#was-ein-orakel-leisten-könnte) anwenden. Alle Varianten behalten bei der Streuungsdiagnose dasselbe μ. Auf mindestens einem Fall je Teilfold und Zelle wurden sechs Varianten gegen `trustfill.metrics.evaluate` geprüft, insgesamt 90 Fälle. Die drei eingebauten Kalibratoren wurden zusätzlich mit `Calibrator.predict` abgeglichen. Gruppenspannweiten sind Minimum und Maximum bei Auslassung je einer bekannten Gruppe **ohne Neuanpassung**. Sie sind keine Konfidenzintervalle.
+
+| Auswahl | Fälle | SHA-256 über die Fall-IDs |
+| --- | ---: | --- |
+| Standard, Fold 0 | 720 | `dc6e5098b5c0c4c7c49ae03f8f6a31af147a282cbaf52049b0a4679fa46808bf` |
+| Train 0 | 2.220 | `0c36ac15990e4445bb78b5805ce2dec2037e8ed12f3c4be2a8ea67a5282930a2` |
+| Full | 3.660 | `2cfd5b3a51930dcbab93ed0fc7c5111ddf8386996f7f9aa517d486805471dc9f` |
+
+## Werkzeuge und Lizenzen
+
+Für lineare Systeme, FFT und Wörterbuchlernen kommen [SciPy](https://raw.githubusercontent.com/scipy/scipy/main/LICENSE.txt), [NumPy](https://numpy.org/doc/stable/license.html) und [scikit-learn](https://raw.githubusercontent.com/scikit-learn/scikit-learn/main/COPYING) infrage (je BSD-3-Clause). [scikit-image 0.26](https://scikit-image.org/docs/stable/license.html) hat dateispezifische Lizenzen, überwiegend BSD-3-Clause. Für [PyWavelets 1.10.0](https://pypi.org/project/PyWavelets/1.10.0/) gelten MIT und BSD-3-Clause, für [PyTorch](https://raw.githubusercontent.com/pytorch/pytorch/main/LICENSE) eine BSD-artige Lizenz mit Einzelhinweisen. Das sind Bausteine für die Verfahren. Der [SPM-Referenzcode](https://github.com/SergeiVKalinin/spm-reconstruction) (MIT) diente nur zum Nachlesen.
+
+Vertiefung im Forschungsarchiv zu [Inpainting](../research/Vault/Inpainting.md), [STEM](../research/Vault/STEM.md), [SPM](../research/Vault/Reddy-Kalinin.md) und [Unsicherheit](../research/Vault/Unsicherheit.md).
 
 [Zurück zur Bestandsaufnahme](audit.md)
