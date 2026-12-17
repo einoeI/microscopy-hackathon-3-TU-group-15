@@ -12,7 +12,7 @@ Die [Challenge](../challenge/Introduction.md#the-data) nennt zwei STEM-Strukture
 
 **STEM.** Keines der 171 Paare belegt eine Überlappung. Über alle Verschiebungen mit mindestens 2.048 gemeinsam sichtbaren Pixeln erreichte die Pearson-Korrelation höchstens 0,982 (gedrehte Kontrolle 0,969). Am selben Versatz korrelierten die horizontalen Differenzen nur mit 0,048. Gefordert waren 0,999 und 0,99.
 
-Von 684 möglichen Randvergleichen waren 499 auswertbar. Drei erfüllten die Kriterien und übertrafen alle 3.086 versetzten Kontrollen (Maximum 0,957). Rechts an 11 passt 1, darunter 14, links davon 12 (r = 0,982–0,988). Für den vierten Anschluss 11/12 fehlen beide Randzeilen. Das geforderte geschlossene Rechteck lässt sich damit nicht prüfen.
+Von 684 möglichen Randvergleichen waren 499 auswertbar. Drei erfüllten die Kriterien und übertrafen alle 3.086 versetzten Kontrollen (Maximum 0,957). Rechts an 11 passt 1, darunter 14, links davon 12 (r = 0,982–0,988). Für den vierten Anschluss 11/12 fehlen beide Randzeilen. Das geforderte geschlossene Rechteck lässt sich damit nicht prüfen. Nach der Vorabregel bleibt die Zuordnung offen. **Die drei passenden Ränder sind trotzdem ein starker Hinweis auf benachbarte Kacheln.** 11, 1, 14 und 12 liegen in den Folds 1, 2, 3 und 0. Sind sie Nachbarn, sehen Train oder Calibration in jeder dieser Rotationen Bildinhalte direkt neben der Validation.
 
 **Eine plausible Vierergruppe** bilden 5, 6, 13 und 16. Sie haben die niedrigsten Intensitätsmediane und je einen [Fourier-Peak](../examples/fourier.py) bei −78° bis −77° mit 13,1–13,7 px Periode (Winkel ab Bildhorizontaler, y nach unten). Bei 0, 2, 3, 9, 10, 15 und 18 liegen Peaks nahe 0° mit rund 14,4 px Periode. Acht Kacheln liefern kein stabiles Gitter, darunter alle vier aus Fold 0. Die maskierte Autokorrelation bis ±16 px trennt 11/8 Kacheln, links 12/7, rechts 11/8. Auch die Intensitätsbereiche überlappen. Die geforderte stabile Trennung 15/4 fehlt.
 
@@ -24,7 +24,7 @@ Von 684 möglichen Randvergleichen waren 499 auswertbar. Drei erfüllten die Kri
 | PFM-Amplitude | 210 | 0,631 | 0,492 | keine, Schwelle 0,90 |
 | AFM × PFM | 441 | 0,608 | 0,657 | keine, gleiche Nummern höchstens 0,302 |
 
-**Offene Paare.** Elf weitere Vergleiche lagen über dem 99. Perzentil ihrer Kontrollen, neun davon über Foldgrenzen hinweg. Das betrifft AFM 6/12, 9/17, 16/17, 17/20 und PFM 0/9, 0/15, 10/12, 10/15, 12/15. Kanalübergreifend fielen AFM 12 und 6 mit PFM 0 auf (r = −0,608 und −0,543). Das sind Hinweise. Unterschiedliche Kontraste können echte Partner verdecken.
+**Offene Paare.** Elf weitere Vergleiche lagen über dem 99. Perzentil ihrer Kontrollen, neun davon über Foldgrenzen hinweg. Innerhalb eines Kanals fielen auf: AFM 6/12, 9/17, 16/17, 17/20 und PFM 0/9, 0/15, 10/12, 10/15, 12/15. Kanalübergreifend waren es AFM 12 und 6 mit PFM 0 (r = −0,608 und −0,543). PFM 0/15 liegt ganz in Fold 4, AFM 12 und PFM 0 liegen dagegen in verschiedenen Folds. Sind Paare über Foldgrenzen echt, enthalten Train oder Calibration dieselbe Probenstelle wie die Validation, und die lokalen Fehler fallen zu günstig aus. Das sind Hinweise. Unterschiedliche Kontraste können echte Partner verdecken.
 
 ## Wie stark betrifft das die Auswertung?
 
