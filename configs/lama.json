@@ -6,21 +6,21 @@
   "methods": {
     "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
     "axes_distance": {"predict": "trustfill.reference:axes", "calibration": "distance"},
-    "lama": {
+    "lama_s1000": {
       "train": "examples.lama:train",
       "factory": "examples.lama:build",
       "checkpoint": "runs/weights/lama-pretrain.pt",
       "provenance": "examples/lama_pretrain.py, seed 152026: big-lama generator (huggingface.co/smartywu/big-lama, Apache 2.0, best.ckpt SHA-256 fccb7adffd53ec09..., converted by examples/lama_convert.py), pretrained on external data only (MoS2 Zenodo 8432222, BaSnO3 Zenodo 23348710, simulated graphene, Warwick Zenodo 3689490); no Challenge images",
-      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 8, "steps": 1000, "lr": 0.00003},
+      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 8, "steps": 1000, "lr": 3e-05},
       "calibration": "distance"
     },
-    "lama_mask": {
+    "lama_s4000": {
       "train": "examples.lama:train",
       "factory": "examples.lama:build",
       "checkpoint": "runs/weights/lama-pretrain.pt",
       "provenance": "examples/lama_pretrain.py, seed 152026: big-lama generator (huggingface.co/smartywu/big-lama, Apache 2.0, best.ckpt SHA-256 fccb7adffd53ec09..., converted by examples/lama_convert.py), pretrained on external data only (MoS2 Zenodo 8432222, BaSnO3 Zenodo 23348710, simulated graphene, Warwick Zenodo 3689490); no Challenge images",
-      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 8, "steps": 1000, "lr": 0.00003},
-      "calibration": "mask"
+      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 8, "steps": 4000, "lr": 3e-05},
+      "calibration": "distance"
     }
   }
 }
