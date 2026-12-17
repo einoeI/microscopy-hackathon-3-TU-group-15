@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, Input, Prediction, Reconstructor
+from trustfill.api import DATASETS, Case, Input, Prediction, Reconstructor
 from trustfill.storage import encode
 
 
@@ -86,3 +86,68 @@ def assert_rejects_bad_pairs(run, report):
     finally:
         path.write_bytes(original)
         prediction.write_bytes(original_prediction)
+
+
+def bank_case(fold, rep=0):
+    dataset = "stem" if fold % 2 else "topography"
+    image = f"{dataset}-{fold}"
+    key = f"{dataset}/{image}/blobs/{rep}"
+    truth = np.arange(100, dtype=np.float32).reshape(10, 10)
+    truth[0, 0] = np.nan
+    h = np.zeros_like(truth, dtype=bool)
+    h[2:4, 4 + rep] = True
+    return Case(key, dataset, image, image, fold, "blobs", rep, 34, truth, h)
+
+
+def prediction_bank(root):
+    """Two repeats per fold, with the original bank and its extra #69 columns."""
+    from research import finalmix_generate as extra_models
+    from research import finalmix_oof, lookup_oof, strongweight_generate
+    from research import strongweight_oof as bank
+    from trustfill import data
+    from trustfill.storage import checksum, digest, save_json
+
+    cases = [bank_case(f, r) for f in range(data.FOLDS) for r in (0, 1)]
+    info = strongweight_generate.provenance()
+    catalog = lookup_oof.catalog() | info["catalog"]
+    assert digest(catalog) == bank.CATALOG_SHA256
+    extra = {n: extra_models.candidate(n) for n in extra_models.COMMITS}
+
+    def partitions(folder, columns):
+        hashes = {}
+        for fold in range(data.FOLDS):
+            part = folder / f"{fold}.json"
+            rows = {}
+            for c in cases:
+                if c.fold != fold:
+                    continue
+                members = {
+                    n: {"path": n, "sha256": "abc", "nrmse": 0.1}
+                    for n in columns
+                    if n not in ("fourier", "cs") or c.dataset == "stem"
+                }
+                rows[c.case_id] = dict(
+                    bank._identity(c, info["seed"]),
+                    members=members,
+                    input_sha256=data._input_hash(c.truth, c.holdout),
+                )
+            save_json(part, rows)
+            hashes[str(fold)] = checksum(part)
+        return hashes
+
+    old, new = root / finalmix_oof.BASE / bank.FOLDER, root / finalmix_oof.FOLDER
+    base = dict(
+        info,
+        catalog=catalog,
+        split_id=bank._split_id(cases),
+        parts=partitions(old, catalog),
+    )
+    save_json(old / "index.json", base)
+    extension = dict(
+        base,
+        catalog=catalog | extra,
+        base_sha256=digest(base),
+        parts=partitions(new, extra),
+    )
+    save_json(new / "index.json", extension)
+    return cases

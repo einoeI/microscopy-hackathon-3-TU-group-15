@@ -5,108 +5,87 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from research import finalmix_oof as extended
 from research import lookup_oof as oof
 from research import strongweight_generate as gen
 from research import strongweight_oof as bank
+from tests.helpers import bank_case, prediction_bank
 from trustfill import data
-from trustfill.api import Case
-from trustfill.storage import checksum, digest, save_json
+from trustfill.storage import digest, save_json
 
 
-def sample(fold, rep):
-    dataset = "stem" if fold % 2 else "topography"
-    image = f"{dataset}-{fold}"
-    key = f"{dataset}/{image}/blobs/{rep}"
-    truth = np.arange(100, dtype=np.float32).reshape(10, 10)
-    truth[0, 0] = np.nan
-    h = np.zeros_like(truth, dtype=bool)
-    h[2:4, 4 + rep] = True
-    return Case(key, dataset, image, image, fold, "blobs", rep, 34, truth, h)
-
-
-@pytest.fixture(scope="module")
-def info():
-    info = gen.provenance()
-    info["catalog"] = oof.catalog() | info["catalog"]
-    assert digest(info["catalog"]) == bank.CATALOG_SHA256
-    return info
-
-
-@pytest.fixture
-def indexed(tmp_path, info):
-    cases = [sample(f, r) for f in range(data.FOLDS) for r in (0, 1)]
-    folder = tmp_path / bank.FOLDER
-    parts = {}
+@pytest.mark.parametrize("reader", [bank, extended], ids=["base", "extended"])
+def test_bank_roles_do_not_open_held_files(tmp_path, reader):
+    cases = prediction_bank(tmp_path)
+    root = tmp_path / extended.BASE if reader is bank else tmp_path
+    folders = [tmp_path / extended.BASE / bank.FOLDER, tmp_path / extended.FOLDER]
     for fold in range(data.FOLDS):
-        part = folder / f"{fold}.json"
-        rows = {}
-        for case in cases:
-            if case.fold != fold:
-                continue
-            members = {
-                n: {"path": n, "sha256": "abc", "nrmse": 0.01}
-                for n in info["catalog"]
-                if n != "fourier" or case.dataset == "stem"
-            }
-            rows[case.case_id] = dict(
-                bank._identity(case, info["seed"]),
-                input_sha256=data._input_hash(case.truth, case.holdout),
-                members=members,
-            )
-        save_json(part, rows)
-        parts[str(fold)] = checksum(part)
-    index = dict(info, parts=parts, split_id=bank._split_id(cases))
-    save_json(folder / "index.json", index)
-    return cases, folder
-
-
-def test_training_opens_only_permitted_files_including_wraparound(tmp_path, indexed):
-    cases, folder = indexed
-    for fold in range(data.FOLDS):
-        hidden = [folder / f"{i}.json" for i in (fold, (fold + 1) % data.FOLDS)]
-        for path in hidden:
+        held = (fold, (fold + 1) % data.FOLDS)
+        paths = [d / f"{i}.json" for d in folders for i in held]
+        for path in paths:
             path.rename(path.with_suffix(".hidden"))
-        selected = list(bank.inner_rows(tmp_path, cases, "full", fold))
-        assert {c.case_id for c, _ in selected} == {
-            c.case_id for c in data.select(cases, "full", fold, "train")
-        }
+        selected = list(reader.inner_rows(root, cases, "full", fold))
         assert len(selected) == 6
+        assert {c.case_id for c, _ in selected} == {
+            c.case_id for c in cases if c.fold not in held
+        }
         for c, members in selected:
             assert ("fourier" in members) == (c.dataset == "stem")
-            assert "nrmse" in members["harmonic"]
-        for path in hidden:
+            assert "harmonic" in members and all("nrmse" in m for m in members.values())
+            if reader is extended:
+                assert ("cs" in members) == (c.dataset == "stem")
+                assert {"gmrf_aniso", "wavelet"} <= members.keys()
+        for path in paths:
             path.with_suffix(".hidden").rename(path)
-        for role, part in [("calibration", (fold + 1) % 5), ("validation", fold)]:
-            held = list(bank.evaluation_rows(tmp_path, cases, "full", fold, role))
-            assert len(held) == 2 and all(c.fold == part for c, _ in held)
+        for role, part in zip(("validation", "calibration"), held, strict=True):
+            rows = list(reader.evaluation_rows(root, cases, "full", fold, role))
+            assert len(rows) == 2 and all(c.fold == part for c, _ in rows)
             assert all(
-                set(m) == {"path", "sha256"} for _, ms in held for m in ms.values()
+                m.keys() == {"path", "sha256"} for _, ms in rows for m in ms.values()
             )
-    quick = list(bank.inner_rows(tmp_path, cases, "quick", 0))
+    quick = list(reader.inner_rows(root, cases, "quick", 0))
     assert len(quick) == 3 and all(c.replicate == 0 for c, _ in quick)
     with pytest.raises(ValueError, match="calibration or validation"):
-        list(bank.evaluation_rows(tmp_path, cases, "full", 0, "train"))
+        list(reader.evaluation_rows(root, cases, "full", 0, "train"))
 
 
-def test_incompatible_inputs_and_corrupt_partition_are_rejected(tmp_path, indexed):
-    cases, folder = indexed
+def test_rejects_leaks_modified_memberships_and_corrupt_partitions(
+    tmp_path, monkeypatch
+):
+    cases = prediction_bank(tmp_path)
+    root = tmp_path / extended.BASE
 
     def train(rows):
-        return list(bank.inner_rows(tmp_path, rows, "standard", 0))
+        return list(bank.inner_rows(root, rows, "standard", 0))
 
     leak = [replace(c, group_id="shared") if c.fold in (0, 3) else c for c in cases]
     with pytest.raises(ValueError, match="leaking"):
         train(leak)
     with pytest.raises(ValueError, match="Different cases"):
         train(cases[1:])
-    with pytest.raises(ValueError, match="Unpaired"):
-        train([replace(c, holdout=~c.holdout) if c.fold == 4 else c for c in cases])
-    with pytest.raises(ValueError, match="Unpaired"):
-        train([replace(c, truth=c.truth + 1) if c.fold == 2 else c for c in cases])
+    target = next(c for c in cases if c.fold == 2)
+    for change in (dict(holdout=~target.holdout), dict(truth=target.truth + 1)):
+        with pytest.raises(ValueError, match="Unpaired"):
+            train([replace(c, **change) if c is target else c for c in cases])
+
+    # An erroneous Quick subset may never give training access to Calibration.
+    select = data.select
+
+    def leaked(rows, mode, fold, role):
+        if mode == "quick" and role == "train":
+            return [c for c in rows if c.fold == 1]
+        return select(rows, mode, fold, role)
+
+    with monkeypatch.context() as m:
+        m.setattr(data, "select", leaked)
+        with pytest.raises(ValueError, match="Forbidden Train"):
+            list(bank.inner_rows(root, cases, "quick", 0))
+
+    folder = root / bank.FOLDER
     (folder / "2.json").write_text("{}")
     with pytest.raises(ValueError, match="Modified"):
         train(cases)
-    index = bank.read_index(tmp_path)
+    index = bank.read_index(root)
     index["catalog"]["tv"]["method"]["params"]["tol"] = 1.0
     save_json(folder / "index.json", index)
     with pytest.raises(ValueError, match="catalog"):
@@ -114,7 +93,7 @@ def test_incompatible_inputs_and_corrupt_partition_are_rejected(tmp_path, indexe
 
 
 def test_raw_generation_binds_case_seed_and_model_and_checks_mean(tmp_path):
-    case = sample(2, 0)
+    case = bank_case(2)
     gen.generate(tmp_path, [case], threads=1)
     info = oof.read(tmp_path / bank.RAW / "provenance.json")
     seed = oof.identity(case, info["seed"])["seed"]
