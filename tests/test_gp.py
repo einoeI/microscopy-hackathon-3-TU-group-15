@@ -59,3 +59,8 @@ def test_rejects_bad_options():
     x, _ = case({"noise": "both"})
     with pytest.raises(ValueError):
         gp.predict(x)
+
+
+def test_report_distance_bins():
+    from examples.gp_report import EDGES, bin_label
+    assert [bin_label(i) for i in range(len(EDGES))] == ["1-1", "2-3", "4-7", "8-15", "16-31", "32+"]
