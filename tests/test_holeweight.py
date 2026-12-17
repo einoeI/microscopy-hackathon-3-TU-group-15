@@ -15,8 +15,8 @@ from examples import regionweight as rw
 from examples import regionweight_probes as probes
 from research import holeweight_fit as fit
 from research import holeweight_oracle as oracle
-from tests.helpers import winning_scopes
-from trustfill.api import DATASETS, MASKS, Input
+from tests.helpers import selection_rows, winning_scopes
+from trustfill.api import DATASETS, Input
 from trustfill.storage import save_json
 
 
@@ -206,16 +206,11 @@ def test_clairvoyant_optima_are_joint_across_bands_but_separable_by_hole():
 
 def test_frozen_choice_and_balanced_cell_mean():
     assert len(hw.GRID) == 12 and len({t[1:] for t in hw.GRID.values()}) == 6
-    rows = []
-    for d in DATASETS:
-        for m in MASKS:
-            c = SimpleNamespace(dataset=d, mask_kind=m, image_id=d, case_id=d + m)
-            scores = dict.fromkeys(fit.ORDER, 1.1)
-            scores.update(
-                {"regionweight": 1.0008, "L1-48-0.5": 1.0009, "L3-16-0.02": 1.0}
-            )
-            rows.append((c, scores))
+    scores = dict.fromkeys(fit.ORDER, 1.1)
+    scores.update({"regionweight": 1.0008, "L1-48-0.5": 1.0009, "L3-16-0.02": 1.0})
+    rows = selection_rows(scores)
     a = fit.select(rows)
+    assert a["scores"] == pytest.approx(scores)
     assert a["choice"] == "L1-48-0.5" and a["free"] == "regionweight"
     rows[-1][1]["L1-48-0.5"] = 1.5
     assert fit.select(rows)["choice"] == "L3-16-0.02"
@@ -373,23 +368,9 @@ def test_deployment_requires_every_simpler_contrast_group_and_inner_win():
     assert not allowed()
 
 
-def test_selection_averages_repeats_then_images_then_cells():
-    rows = []
-    for dataset in DATASETS:
-        for kind in MASKS:
-            n = 2 if dataset == DATASETS[0] and kind == MASKS[0] else 1
-            for i in range(n):
-                for repeat in range(1 + 2 * i):
-                    c = SimpleNamespace(
-                        dataset=dataset,
-                        mask_kind=kind,
-                        image_id=str(i),
-                        case_id=f"{dataset}/{kind}/{i}/{repeat}",
-                    )
-                    rows.append((c, dict.fromkeys(fit.ORDER, 1.0 + repeat)))
-    scores = fit.select(rows)
-    assert np.isclose(scores["scores"]["strongweight"], 1 + 0.5 / 30)
-    assert scores["free"] == "strongweight"
+def test_equal_train_scores_favour_existing_control():
+    rows = selection_rows(dict.fromkeys(fit.ORDER, 1.0))
+    assert fit.select(rows)["free"] == "strongweight"
 
 
 def test_archived_compares_native_manifest_even_if_legacy_table_omits_it(

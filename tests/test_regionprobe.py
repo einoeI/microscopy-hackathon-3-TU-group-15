@@ -11,8 +11,13 @@ from examples import regionweight as rw
 from examples import regionweight_probes as probes
 from research import nearprobe_probes, regionprobe_probes
 from research import regionprobe_prepare as prepare
-from tests.helpers import probe_members
-from trustfill.api import DATASETS, MASKS, Input
+from tests.helpers import (
+    assert_masked_prediction,
+    probe_members,
+    region_cell,
+    region_model,
+)
+from trustfill.api import MASKS, Input
 from trustfill.storage import checksum, digest, save_json
 
 
@@ -27,16 +32,6 @@ def members(x, names=("a", "b")):
     return probe_members(x, names, np.arange(len(names)) - 0.3)
 
 
-def cell(n=2):
-    weights = [1 / n] * n
-    return {
-        "cell": weights,
-        "regions": [weights] * 3,
-        "route": "cell",
-        "routes": ["region"] * 3,
-    }
-
-
 @pytest.mark.parametrize("kind", MASKS)
 @pytest.mark.parametrize("level", [1, 3])
 def test_two_checks_are_bitwise_regionweight(kind, level):
@@ -49,12 +44,12 @@ def test_two_checks_are_bitwise_regionweight(kind, level):
     expected, _ = rw.predict_from(
         x,
         list(panel),
-        cell(),
+        region_cell(),
         {"rule": "self", "level": level, "ridge": 0.02},
         inputs[0],
         probes.probe(x, panel),
     )
-    got = regionprobe.mix(x, list(panel), cell(), level, masks[:2], inputs)
+    got = regionprobe.mix(x, list(panel), region_cell(), level, masks[:2], inputs)
     np.testing.assert_array_equal(got.mean, expected.mean)
     for key in ("weights", "routes", "probe_px", "deepest", "probe_total"):
         assert got.metadata[key] == expected.metadata[key]
@@ -66,7 +61,7 @@ def test_all_available_probes_only(count):
     masks = nearprobe_masks.random_masks(x, 4)[:count]
     panel = members(x)
     raw = regionprobe.live(x, panel, masks)
-    out = regionprobe.mix(x, list(panel), cell(), 3, masks, raw)
+    out = regionprobe.mix(x, list(panel), region_cell(), 3, masks, raw)
     assert out.metadata["checks"] == count
     assert out.metadata["probe_total"] == sum(int(m.sum()) for m in masks)
     assert np.isfinite(out.mean).all()
@@ -76,10 +71,10 @@ def test_all_available_probes_only(count):
         np.testing.assert_allclose(out.mean[x.mask], 0.2)
     if count == 4:
         with pytest.raises(ValueError, match="geometry"):
-            regionprobe.mix(x, list(panel), cell(), 3, masks[::-1], raw)
+            regionprobe.mix(x, list(panel), region_cell(), 3, masks[::-1], raw)
         raw[2]["3_a"] = np.ones(1, np.float32)
         with pytest.raises(ValueError, match="Invalid probe"):
-            regionprobe.mix(x, list(panel), cell(), 3, masks, raw)
+            regionprobe.mix(x, list(panel), region_cell(), 3, masks, raw)
 
 
 def test_completing_checks_computes_only_missing_members(monkeypatch, tmp_path):
@@ -130,7 +125,7 @@ def test_failure_on_last_check_removes_member_from_entire_mixture():
     raw = regionprobe.live(x, panel, masks)
     del raw[2]["3_b"]
     raw[3][3]["failed"] = {"b": "ValueError"}
-    p = regionprobe.mix(x, list(panel), cell(), 3, masks, raw)
+    p = regionprobe.mix(x, list(panel), region_cell(), 3, masks, raw)
     assert p.metadata["names"] == ["a"]
     assert p.metadata["probe_failures"] == {"b": "ValueError"}
     np.testing.assert_allclose(p.mean[x.mask], -0.3)
@@ -163,24 +158,9 @@ def test_skip_fourth_mask_in_the_adapter_and_reject_other_policies(
     tmp_path, monkeypatch
 ):
     x = sample()
-    panels = {
-        d: sorted(
-            [
-                "gmrf_aniso",
-                "harmonic",
-                "wavelet",
-                "nlm",
-                "fourier" if d == "stem" else "patch",
-            ]
-        )
-        for d in DATASETS
-    }
+    model = region_model({"level": 3, "rule": "self", "ridge": 0.02})
+    panels = model["panels"]
     checkpoint = tmp_path / "model.pt"
-    model = {
-        "choice": {"level": 3, "rule": "self", "ridge": 0.02},
-        "panels": panels,
-        "cells": {d: {kind: cell(5) for kind in MASKS} for d in DATASETS},
-    }
     save_json(checkpoint, model)
     params = {"candidates": {}, "level": 3, "checks": 4, "checkpoint": str(checkpoint)}
     monkeypatch.setattr(probes, "candidates", lambda _: members(x, panels[x.dataset]))
@@ -188,7 +168,7 @@ def test_skip_fourth_mask_in_the_adapter_and_reject_other_policies(
     monkeypatch.setattr(
         nearprobe_masks, "random_masks", lambda _x, count: found[:count]
     )
-    got = regionprobe.build(params)(x)
+    got = assert_masked_prediction(regionprobe.build(params), x)
     assert got.metadata["checks"] == 3
     for extra in ({"level": 6}, {"checks": 3}):
         with pytest.raises(ValueError, match="frozen"):

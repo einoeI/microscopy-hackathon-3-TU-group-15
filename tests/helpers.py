@@ -2,7 +2,9 @@
 
 import json
 from dataclasses import replace
+from itertools import product
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -220,3 +222,45 @@ def winning_scopes(gain=0.002):
 
 def winning_pairs(names):
     return {name: {"all": winning_scopes()} for name in names}
+
+
+def selection_rows(scores):
+    """Mean multiplier one only after averaging repeats, then images, then cells.
+
+    Two images in the first cell average to two. The next cell scores zero.
+    The rest have one image each with multiplier one.
+    """
+    special = {0: ((0, 0, 0, 0, 5), (3,)), 1: ((0,),)}
+    rows = []
+    for i, (d, mask) in enumerate(product(DATASETS, MASKS)):
+        for image, repeats in enumerate(special.get(i, ((1,),))):
+            for rep, factor in enumerate(repeats):
+                key = f"{d}/{mask}/{image}/{rep}"
+                c = SimpleNamespace(
+                    dataset=d, mask_kind=mask, image_id=str(image), case_id=key
+                )
+                rows.append((c, {n: v * factor for n, v in scores.items()}))
+    return rows
+
+
+def region_cell(n=2):
+    weights = [1 / n] * n
+    return dict(
+        cell=weights,
+        regions=[weights.copy() for _ in range(3)],
+        route="cell",
+        routes=["region"] * 3,
+    )
+
+
+def region_model(choice, panels=None):
+    if panels is None:
+        common = ("gmrf_aniso", "harmonic", "wavelet", "nlm")
+        panels = {
+            d: sorted((*common, "fourier" if d == "stem" else "patch"))
+            for d in DATASETS
+        }
+    cells = {
+        d: {m: region_cell(len(names)) for m in MASKS} for d, names in panels.items()
+    }
+    return dict(choice=dict(choice), panels=panels, cells=cells)

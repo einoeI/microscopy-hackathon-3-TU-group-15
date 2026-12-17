@@ -12,7 +12,7 @@ from examples import nearweight as nw
 from examples import regionweight_probes as probes
 from examples.nearweight_memo import combine
 from research import nearweight_fit as fit
-from tests.helpers import assert_masked_prediction, probe_members
+from tests.helpers import assert_masked_prediction, probe_members, selection_rows
 from trustfill.api import DATASETS, MASKS, Input
 from trustfill.storage import save_json
 
@@ -183,17 +183,12 @@ def test_admission_order_is_relative_to_the_eligible_minimum():
 
 
 def test_selection_pools_images_before_equal_cells():
-    rows = []
-    for d in DATASETS:
-        for m in MASKS:
-            for image, copies, loss in (("x", 5, 0.0), ("y", 1, 2.0)):
-                c = SimpleNamespace(dataset=d, mask_kind=m, image_id=image)
-                rows.extend([(c, dict.fromkeys(nw.GRID, loss))] * copies)
+    rows = selection_rows(dict.fromkeys(nw.GRID, 1.0))
     result = fit.select(rows)
     assert result["scores"]["g48"] == pytest.approx(1)
     assert result["choice"] == "g48" and result["free"] == nw.BASE
     with pytest.raises(ValueError, match="Incomplete"):
-        fit.select(rows[:-6])
+        fit.select(rows[:-1])
 
 
 def test_rank_diagnostic_keeps_tied_denominators_paired():

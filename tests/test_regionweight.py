@@ -8,9 +8,9 @@ import pytest
 from examples import equal, selfweight
 from examples import regionweight as rw
 from examples import regionweight_probes as checks
-from tests.helpers import assert_masked_prediction, probe_members
+from tests.helpers import assert_masked_prediction, probe_members, region_model
 from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, MASKS, Input
+from trustfill.api import MASKS, Input
 from trustfill.storage import checksum, digest, encode, save_json
 
 
@@ -203,20 +203,7 @@ def test_live_factory_can_process_a_new_image_without_a_probe_bank(tmp_path):
 
     config = fit.experiment(tmp_path, "full", cached=False)["methods"]["regionweight"]
     assert "probe_index" not in config["params"]
-    panel = ["gmrf_aniso", "harmonic", "nlm", "wavelet"]
-    cell = {
-        "cell": [0.2] * 5,
-        "regions": [[0.2] * 5] * 3,
-        "route": "cell",
-        "routes": ["region"] * 3,
-    }
-    model = {
-        "panels": {
-            d: sorted([*panel, "fourier" if d == "stem" else "patch"]) for d in DATASETS
-        },
-        "cells": {d: {k: cell for k in MASKS} for d in DATASETS},
-        "choice": fit.GRID[4],
-    }
+    model = region_model(fit.GRID[4])
     path = tmp_path / "model.pt"
     save_json(path, model)
     predict = rw.build(dict(config["params"], checkpoint=path))

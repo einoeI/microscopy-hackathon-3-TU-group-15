@@ -13,6 +13,7 @@ from research import (
     selector_fit,
 )
 from research import regionweight_fit as fit
+from tests.helpers import region_model
 from trustfill.api import DATASETS, MASKS
 
 
@@ -127,21 +128,11 @@ def test_channel_and_sparse_region_fallback():
 
 def test_reject_incomplete_or_corrupt_checkpoint():
     panels = regionweight_data.choose_members(rows())[0]
-    cell = {
-        "cell": [0.2] * 5,
-        "regions": [[0.2] * 5] * 3,
-        "route": "cell",
-        "routes": ["region"] * 3,
-    }
-    model = {
-        "choice": fit.GRID[4],
-        "panels": panels,
-        "cells": {d: {k: cell for k in MASKS} for d in DATASETS},
-    }
+    model = region_model(fit.GRID[4], panels)
     rw.validate(model)
     with pytest.raises(ValueError):
         rw.validate(dict(model, choice=fit.GRID[5]))
-    cell["cell"] = [-1.0, 2.0, 0, 0, 0]
+    model["cells"]["stem"]["cutoff"]["cell"] = [-1.0, 2.0, 0, 0, 0]
     with pytest.raises(ValueError):
         rw.validate(model)
 

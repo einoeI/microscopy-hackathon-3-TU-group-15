@@ -1,7 +1,6 @@
 """Geometry, visible-only prediction and selection boundaries of issue #78."""
 
 from dataclasses import replace
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -15,8 +14,8 @@ from examples import regionweight_probes as source
 from research import nearprobe_fit as fit
 from research import nearprobe_geometry as geometry
 from research import nearprobe_probes as generate
-from tests.helpers import assert_masked_prediction, probe_members
-from trustfill.api import DATASETS, MASKS, Input
+from tests.helpers import assert_masked_prediction, probe_members, selection_rows
+from trustfill.api import MASKS, Input
 from trustfill.storage import checksum, save_json
 
 
@@ -268,32 +267,15 @@ def test_geometry_describes_pixel_weighted_components_and_post_hide_depth():
 
 
 def test_prefers_simpler_within_relative_band_and_balances_repeats():
-    rows = []
-    for d in DATASETS:
-        for kind in MASKS:
-            for image, copies, factor in [("i1", 5, 0), ("i2", 1, 2)]:
-                for j in range(copies):
-                    c = SimpleNamespace(
-                        dataset=d,
-                        mask_kind=kind,
-                        image_id=image,
-                        case_id=f"{d}/{kind}/{image}/{j}",
-                    )
-                    scores = dict.fromkeys(fit.OPTIONS, 2.0)
-                    scores.update(
-                        two=1.002,
-                        two_r=1.00099,
-                        four=1,
-                        four_r=1.0012,
-                        strongweight=1.0005,
-                    )
-                    rows.append((c, {k: v * factor for k, v in scores.items()}))
+    scores = dict.fromkeys(fit.OPTIONS, 2.0)
+    scores.update(two=1.002, two_r=1.00099, four=1, four_r=1.0012, strongweight=1.0005)
+    rows = selection_rows(scores)
     selection = fit.select(rows)
     assert selection["choice"] == "two_r" and selection["free"] == nearweight.BASE
     assert selection["beats_both"] == ["four"]
     assert selection["scores"]["four"] == pytest.approx(1.0)
     with pytest.raises(ValueError, match="Incomplete"):
-        fit.select(rows[:-6])
+        fit.select(rows[:-1])
     with pytest.raises(ValueError, match="Incomplete"):
         fit.select(rows + [rows[0]])
     rows[0][1]["four"] = np.nan
