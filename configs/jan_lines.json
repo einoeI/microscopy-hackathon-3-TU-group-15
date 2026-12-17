@@ -1,0 +1,49 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": [
+    "afm_height",
+    "pfm_amplitude",
+    "topography",
+    "kpfm",
+    "stem"
+  ],
+  "masks": [
+    "scan_lines"
+  ],
+  "methods": {
+    "axes": {
+      "predict": "trustfill.reference:axes",
+      "calibration": "constant"
+    },
+    "axes_distance": {
+      "predict": "trustfill.reference:axes",
+      "calibration": "distance"
+    },
+    "harmonic": {
+      "predict": "examples.harmonic:predict",
+      "params": {
+        "max_residual": 1e-06
+      },
+      "calibration": "distance"
+    },
+    "kalman_rts": {
+      "predict": "examples.kalman_rts:predict",
+      "params": {
+        "phi": 1.0,
+        "grid": "coarse",
+        "smooth": true
+      },
+      "calibration": "scale"
+    },
+    "kalman_rts_distance": {
+      "predict": "examples.kalman_rts:predict",
+      "params": {
+        "phi": 1.0,
+        "grid": "coarse",
+        "smooth": true
+      },
+      "calibration": "distance"
+    }
+  }
+}

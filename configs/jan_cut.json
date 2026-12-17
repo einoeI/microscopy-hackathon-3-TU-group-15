@@ -1,0 +1,239 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": [
+    "afm_height",
+    "pfm_amplitude",
+    "topography",
+    "kpfm",
+    "stem"
+  ],
+  "masks": [
+    "cutoff"
+  ],
+  "methods": {
+    "axes": {
+      "predict": "trustfill.reference:axes",
+      "calibration": "constant"
+    },
+    "axes_distance": {
+      "predict": "trustfill.reference:axes",
+      "calibration": "distance"
+    },
+    "harmonic": {
+      "predict": "examples.harmonic:predict",
+      "params": {
+        "max_residual": 1e-06
+      },
+      "calibration": "distance"
+    },
+    "ar": {
+      "predict": "examples.ar:predict",
+      "params": {
+        "by_dataset": {
+          "afm_height": {
+            "p": 3,
+            "center": "image_median",
+            "ridge": 0.0001
+          },
+          "kpfm": {
+            "p": 3,
+            "center": "image_median",
+            "ridge": 0.0001
+          },
+          "pfm_amplitude": {
+            "p": 4,
+            "center": "image_median",
+            "ridge": 0.0001
+          },
+          "stem": {
+            "p": 6,
+            "center": "image_median",
+            "ridge": 0.0001
+          },
+          "topography": {
+            "p": 2,
+            "center": "image_median",
+            "ridge": 0.0001
+          }
+        }
+      },
+      "calibration": "scale"
+    },
+    "ar_distance": {
+      "predict": "examples.ar:predict",
+      "params": {
+        "by_dataset": {
+          "afm_height": {
+            "p": 3,
+            "center": "image_median",
+            "ridge": 0.0001
+          },
+          "kpfm": {
+            "p": 3,
+            "center": "image_median",
+            "ridge": 0.0001
+          },
+          "pfm_amplitude": {
+            "p": 4,
+            "center": "image_median",
+            "ridge": 0.0001
+          },
+          "stem": {
+            "p": 6,
+            "center": "image_median",
+            "ridge": 0.0001
+          },
+          "topography": {
+            "p": 2,
+            "center": "image_median",
+            "ridge": 0.0001
+          }
+        }
+      },
+      "calibration": "distance"
+    },
+    "damped": {
+      "predict": "examples.damped:predict",
+      "params": {
+        "by_dataset": {
+          "afm_height": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.98,
+            "fallback": "image_median"
+          },
+          "kpfm": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.9,
+            "fallback": "image_median"
+          },
+          "pfm_amplitude": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.95,
+            "fallback": "image_median"
+          },
+          "stem": {
+            "k": 32,
+            "phi": 0.0,
+            "rho": 0.98,
+            "fallback": "image_median"
+          },
+          "topography": {
+            "k": 2,
+            "phi": 0.5,
+            "rho": 0.9,
+            "fallback": "image_median"
+          }
+        }
+      },
+      "calibration": "scale"
+    },
+    "damped_distance": {
+      "predict": "examples.damped:predict",
+      "params": {
+        "by_dataset": {
+          "afm_height": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.98,
+            "fallback": "image_median"
+          },
+          "kpfm": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.9,
+            "fallback": "image_median"
+          },
+          "pfm_amplitude": {
+            "k": 1,
+            "phi": 0.0,
+            "rho": 0.95,
+            "fallback": "image_median"
+          },
+          "stem": {
+            "k": 32,
+            "phi": 0.0,
+            "rho": 0.98,
+            "fallback": "image_median"
+          },
+          "topography": {
+            "k": 2,
+            "phi": 0.5,
+            "rho": 0.9,
+            "fallback": "image_median"
+          }
+        }
+      },
+      "calibration": "distance"
+    },
+    "dmd": {
+      "predict": "examples.dmd:predict",
+      "params": {
+        "by_dataset": {
+          "afm_height": {
+            "rank": 4,
+            "max_root": 0.99,
+            "center": "image_median"
+          },
+          "kpfm": {
+            "rank": 8,
+            "max_root": 0.9,
+            "center": "image_median"
+          },
+          "pfm_amplitude": {
+            "rank": 4,
+            "max_root": 0.95,
+            "center": "image_median"
+          },
+          "stem": {
+            "rank": 32,
+            "max_root": 0.99,
+            "center": "image_median"
+          },
+          "topography": {
+            "rank": 16,
+            "max_root": 0.9,
+            "center": "image_median"
+          }
+        }
+      },
+      "calibration": "scale"
+    },
+    "dmd_distance": {
+      "predict": "examples.dmd:predict",
+      "params": {
+        "by_dataset": {
+          "afm_height": {
+            "rank": 4,
+            "max_root": 0.99,
+            "center": "image_median"
+          },
+          "kpfm": {
+            "rank": 8,
+            "max_root": 0.9,
+            "center": "image_median"
+          },
+          "pfm_amplitude": {
+            "rank": 4,
+            "max_root": 0.95,
+            "center": "image_median"
+          },
+          "stem": {
+            "rank": 32,
+            "max_root": 0.99,
+            "center": "image_median"
+          },
+          "topography": {
+            "rank": 16,
+            "max_root": 0.9,
+            "center": "image_median"
+          }
+        }
+      },
+      "calibration": "distance"
+    }
+  }
+}

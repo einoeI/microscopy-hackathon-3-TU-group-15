@@ -1,0 +1,46 @@
+{
+  "seed": 152026,
+  "mode": "standard",
+  "datasets": [
+    "afm_height",
+    "pfm_amplitude",
+    "topography",
+    "kpfm",
+    "stem"
+  ],
+  "masks": [
+    "scan_lines",
+    "random_lines",
+    "lakes",
+    "blobs",
+    "dropped_pixels",
+    "cutoff"
+  ],
+  "methods": {
+    "axes": {
+      "predict": "trustfill.reference:axes",
+      "calibration": "constant"
+    },
+    "gp": {
+      "predict": "examples.gp:predict",
+      "params": {
+        "noise": "measurement"
+      },
+      "calibration": "scale"
+    },
+    "gp_constant": {
+      "predict": "examples.gp:predict",
+      "params": {
+        "noise": "measurement"
+      },
+      "calibration": "constant"
+    },
+    "gp_distance": {
+      "predict": "examples.gp:predict",
+      "params": {
+        "noise": "measurement"
+      },
+      "calibration": "distance"
+    }
+  }
+}
