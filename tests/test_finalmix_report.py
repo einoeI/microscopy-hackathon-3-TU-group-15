@@ -9,18 +9,13 @@ from examples import finalmix
 from research import finalmix_metrics as metrics
 from research import finalmix_report as comparison
 from research import fixedweight_metrics
+from tests.helpers import edge_case
 from trustfill.adapters import make_input
-from trustfill.api import DATASETS, MASKS, Case
-
-
-def example():
-    truth = np.array([[np.nan, 2, 4], [1, 2, 3]], dtype=np.float32)
-    holdout = np.array([[0, 1, 1], [0, 0, 0]], dtype=bool)
-    return Case("key", "stem", "tile", "group", 1, "blobs", 0, 42, truth, holdout)
+from trustfill.api import DATASETS, MASKS
 
 
 def test_control_means_do_not_reintroduce_screened_cs_or_tv():
-    x = make_input(example(), {}, 42)
+    x = make_input(edge_case(), {}, 42)
     raw = {
         n: np.full_like(x.image, i)
         for i, n in enumerate(finalmix.names("stem", True, True))
@@ -46,7 +41,7 @@ def test_control_means_do_not_reintroduce_screened_cs_or_tv():
 
 
 def test_stage_verification_rejects_mismatched_start_and_members():
-    c = example()
+    c = edge_case()
     cell = {"route": "channel", "weights": {"axes": 1.0}}
     policy = {"cells": {"stem": {"blobs": cell}}}
     model = {"finalmix": policy, "finalmix4": policy, "start": "finalmix"}
@@ -65,7 +60,8 @@ def test_stage_verification_rejects_mismatched_start_and_members():
 
 
 def test_paths_score_the_actual_refined_output_including_partial_fallback_pixels():
-    c = example()
+    c = edge_case()
+    # The #69 scorer delegates all original paths to #39 with the actual refined arrays.
     fallback = np.array([[0, 1, 0], [0, 0, 0]], dtype=bool)
     metadata = {
         "nlm": {
@@ -73,6 +69,8 @@ def test_paths_score_the_actual_refined_output_including_partial_fallback_pixels
             "fallback_pixels": 1,
             "fallback_packbits_hex": np.packbits(fallback).tobytes().hex(),
         },
+        "tv": {"converged": False},
+        "biharmonic": {"depth_fallback_pixels": 1, "fallback_reasons": {"size": 1}},
         "gmrf_aniso": {
             "fallback_reasons": {"excursion": 1},
             "depth_fallback_pixels": 1,
@@ -101,8 +99,11 @@ def test_paths_score_the_actual_refined_output_including_partial_fallback_pixels
             rows,
         )
     }
-    assert {k for k in paths if k.startswith("active/")} == {"active/4"}
+    assert {k for k in paths if k.startswith("active/")} == {"active/6"}
     for key in (
+        "cases/nlm/mixed",
+        "tv/limit",
+        "biharmonic/size+depth",
         "gmrf_aniso/excursion+depth",
         "direction/visible_clipped",
         "wavelet/limit",
@@ -114,6 +115,7 @@ def test_paths_score_the_actual_refined_output_including_partial_fallback_pixels
         assert paths[key][0] == 2
     count, values = paths["pixels/nlm/fallback/one_axis"]
     assert count == 1 and values[0] == pytest.approx(1 / 3) and values[2] == 0
+    assert values[1] > values[3]  # Each method uses its own calibrated sigma.
 
 
 def test_specialists_never_enter_a_full_channel_rank():
@@ -145,7 +147,7 @@ def test_leave_out_whole_multichannel_group_and_compare_width_to_gain():
             for i, delta in enumerate((0.2, -0.1, 0.0)):
                 for rep in range(5 if i == 0 else 1):
                     c = replace(
-                        example(),
+                        edge_case(),
                         dataset=d,
                         mask_kind=m,
                         group_id=f"g{i}",

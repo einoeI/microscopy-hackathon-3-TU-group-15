@@ -178,3 +178,25 @@ def probe_members(parent, names, values):
         name: Candidate(predict, {"value": value}, DATASETS, MASKS)
         for name, value in zip(names, values, strict=True)
     }
+
+
+def mixture_policy(names, tv=False, **active):
+    """Populate every cell, keeping the eligible zero-weight columns."""
+    cells = {}
+    for d in DATASETS:
+        weights = dict.fromkeys(names(d, tv), 0.0) | active
+        cells[d] = {m: {"route": "channel", "weights": weights.copy()} for m in MASKS}
+    return {"tv": tv, "cells": cells}
+
+
+def fixed_model(tv=False):
+    from examples import fixedweight
+
+    return mixture_policy(fixedweight.names, tv, harmonic=0.7, axes=0.3)
+
+
+def edge_case():
+    """Two held pixels next to one original gap."""
+    truth = np.array([[np.nan, 2, 4], [1, 2, 3]], dtype=np.float32)
+    holdout = np.array([[0, 1, 1], [0, 0, 0]], dtype=bool)
+    return Case("key", "stem", "tile", "group", 1, "blobs", 0, 42, truth, holdout)

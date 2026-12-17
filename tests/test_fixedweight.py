@@ -12,9 +12,10 @@ from research import fixedweight_check as check
 from research import fixedweight_fit as fit
 from research import lookup_oof as oof
 from research import strongweight_oof as bank
+from tests.helpers import fixed_model
 from trustfill import runner
 from trustfill.adapters import checked_prediction, make_input
-from trustfill.api import DATASETS, MASKS, Case, Prediction
+from trustfill.api import DATASETS, MASKS, Case
 from trustfill.storage import checksum, fingerprint, save_json
 
 
@@ -31,23 +32,6 @@ def sample(fold=2, i=0, dataset="topography", mask="blobs", rep=0):
 def gram(c, **errors):
     v = [errors.get(n, 1.0) for n in fixedweight.names(c.dataset, True)]
     return c, np.outer(v, v)
-
-
-def checkpoint(tv=False):
-    return {
-        "tv": tv,
-        "cells": {
-            d: {
-                m: {
-                    "route": "channel",
-                    "weights": dict.fromkeys(fixedweight.names(d, tv), 0.0)
-                    | {"harmonic": 0.7, "axes": 0.3},
-                }
-                for m in MASKS
-            }
-            for d in DATASETS
-        },
-    }
 
 
 def test_target_is_case_nrmse_and_matches_mixing_the_images(tmp_path):
@@ -70,10 +54,10 @@ def test_target_is_case_nrmse_and_matches_mixing_the_images(tmp_path):
     g = fit.case_gram(tmp_path, c, members)
     mixed = 0.7 * means["harmonic"].astype(float) + 0.3 * means["axes"].astype(float)
     expected = np.sqrt(np.mean(((mixed[c.holdout] - c.truth[c.holdout]) / 98) ** 2))
-    assert fit.held_loss(checkpoint(), c, g) == pytest.approx(expected)
+    assert fit.held_loss(fixed_model(), c, g) == pytest.approx(expected)
     # The last column (TV) cannot affect a model trained without TV.
     g[-1, :] = g[:, -1] = 900
-    assert fit.held_loss(checkpoint(), c, g) == pytest.approx(expected)
+    assert fit.held_loss(fixed_model(), c, g) == pytest.approx(expected)
     members["axes"]["nrmse"] += 0.01
     with pytest.raises(ValueError, match="residuals"):
         fit.case_gram(tmp_path, c, members)
@@ -189,35 +173,9 @@ def test_inner_split_keeps_groups_and_only_uses_two_train_folds():
         fit.select(rows, 4, spec)
 
 
-def test_adapter_uses_only_visible_input_and_nonzero_members(tmp_path, monkeypatch):
-    save_json(tmp_path / "model.pt", checkpoint())
-    calls = []
-
-    def member(x):
-        calls.append(x)
-        assert np.isnan(x.image[x.mask]).all()
-        assert set(x.config) == {"value"}
-        return Prediction(np.full(x.image.shape, x.config["value"]))
-
-    candidates = {
-        n: equal.Candidate(member, {"value": value}, DATASETS, MASKS)
-        for n, value in (("axes", 1.25), ("harmonic", 2.5))
-    }
-    monkeypatch.setattr(equal, "load_candidates", lambda _: candidates)
-    predict = fixedweight.build({"checkpoint": tmp_path / "model.pt", "candidates": {}})
-    x = make_input(sample(), {}, 19)
-    altered = replace(x, image=np.where(x.mask, 1e7, x.image))
-    p = predict(altered)
-    assert len(calls) == 2 and all(r.seed == x.seed for r in calls)
-    assert set(p.metadata["candidates"]) == candidates.keys()
-    np.testing.assert_allclose(p.mean[x.mask], 2.125)
-    np.testing.assert_array_equal(p.mean[~x.mask], x.image[~x.mask])
-    np.testing.assert_array_equal(p.mean, predict(x).mean)
-
-
 @pytest.mark.parametrize("bad", [-1e-10, 1.1, np.inf, np.nan, True, 0.29])
 def test_bad_simplex_or_candidate_fails(bad):
-    model = checkpoint()
+    model = fixed_model()
     cell = model["cells"]["topography"]["blobs"]
     cell["weights"]["axes"] = bad
     with pytest.raises(ValueError, match="simplex"):
@@ -233,7 +191,7 @@ def test_live_model_and_framework_hashes(tmp_path):
     method = config["methods"]["fixedweight"]
     path = Path(method["checkpoint"].format(fold=0))
     c = sample()
-    save_json(path, checkpoint())
+    save_json(path, fixed_model())
     save_json(
         path.with_name("training.json"),
         {"sha256": checksum(path), "train_images": [c.image_id]},
@@ -244,11 +202,8 @@ def test_live_model_and_framework_hashes(tmp_path):
     pred = checked_prediction(x, adapter(x))
     members = equal.load_candidates(params["candidates"])
     outputs = equal.run_candidates({n: members[n] for n in ("axes", "harmonic")}, x)
-    expected = sum(
-        checkpoint()["cells"][c.dataset][c.mask_kind]["weights"][n]
-        * p.mean.astype(float)
-        for n, p in outputs.items()
-    )
+    harmonic = outputs["harmonic"].mean.astype(float)
+    expected = 0.7 * harmonic + 0.3 * outputs["axes"].mean.astype(float)
     np.testing.assert_array_equal(pred.mean, expected.astype(np.float32))
     files = fingerprint(method, [0])["files"]
     assert set(method["sources"]) <= files.keys()
@@ -258,7 +213,7 @@ def test_live_model_and_framework_hashes(tmp_path):
         assert params["candidates"][name] in method["sources"]
     with pytest.raises(ValueError, match="outside"):
         runner.model_config(method, [sample(i=1)], 7, tmp_path, 0)
-    save_json(path, checkpoint(tv=True))
+    save_json(path, fixed_model(tv=True))
     with pytest.raises(ValueError, match="hash mismatch"):
         runner.model_config(method, [c], 7, tmp_path, 0)
 
@@ -292,7 +247,7 @@ def test_rebuild_checkpoint_checks_train_membership_and_inner_splits(
 
 
 def test_bank_mix_uses_float64_and_rounds_once():
-    cell = checkpoint()["cells"]["stem"]["blobs"]
+    cell = fixed_model()["cells"]["stem"]["blobs"]
     means = {
         "axes": np.array([3.125], dtype=np.float32),
         "harmonic": np.array([0.025], dtype=np.float32),

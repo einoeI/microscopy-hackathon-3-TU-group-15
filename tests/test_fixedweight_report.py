@@ -8,19 +8,14 @@ import pytest
 from examples import fixedweight
 from research import fixedweight_metrics as diagnostics
 from research import fixedweight_report as comparison
+from tests.helpers import edge_case
 from trustfill.adapters import make_input
-from trustfill.api import DATASETS, MASKS, Case, Prediction
+from trustfill.api import DATASETS, MASKS, Prediction
 from trustfill.storage import save_json, save_prediction
 
 
-def example():
-    truth = np.array([[np.nan, 2, 4], [1, 2, 3]], dtype=np.float32)
-    holdout = np.array([[0, 1, 1], [0, 0, 0]], dtype=bool)
-    return Case("key", "stem", "tile", "group", 1, "blobs", 0, 42, truth, holdout)
-
-
 def test_edges_skip_original_gaps_and_include_seams_and_interior():
-    c = example()
+    c = edge_case()
     mean = np.array([[1e6, 3, 3], [1, 2, 3]], dtype=np.float32)
     metrics = diagnostics.edges(c, mean, 3)
     assert metrics["edge_pairs"] == 3
@@ -33,7 +28,7 @@ def test_edges_skip_original_gaps_and_include_seams_and_interior():
 
 
 def test_equal_eligible_keeps_zero_weights_excludes_nonadmitted_tv():
-    x = make_input(example(), {}, 42)
+    x = make_input(edge_case(), {}, 42)
     policies = {
         "selector": {
             "channels": {
@@ -91,39 +86,6 @@ def test_scope_pooling_na_and_no_nonstem_fourier():
     assert summary["all/stem_cutoff"]["fourier"]["nrmse"] == 0.8
 
 
-def test_mixed_member_pixels_use_mixture_and_its_own_sigma():
-    c = example()
-    fallback = np.array([[0, 1, 0], [0, 0, 0]], dtype=bool)
-    meta = {
-        "nlm": {
-            "nlm_pixels": 2,
-            "fallback_pixels": 1,
-            "fallback_packbits_hex": np.packbits(fallback).tobytes().hex(),
-        },
-        "biharmonic": {"depth_fallback_pixels": 1, "fallback_reasons": {"size": 1}},
-        "tv": {"converged": False},
-    }
-    mean = np.nan_to_num(c.truth)
-    arr = {
-        "fixedweight": (mean + 1, np.ones_like(mean)),
-        "axes": (mean, np.ones_like(mean) * 0.1),
-    }
-    rows = {m: {"nrmse": 1, "crps": 2} for m in diagnostics.PAIR}
-    path = {
-        key: (n, v)
-        for key, n, v in diagnostics.path_scores(
-            c, {"route": "fallback_channel"}, meta, arr, rows
-        )
-    }
-    assert path["cases/nlm/mixed"][0] == 2
-    assert path["fallback_channel/stem"][0] == 2
-    assert path["tv/limit"][0] == path["biharmonic/size+depth"][0] == 2
-    n, values = path["pixels/nlm/fallback/one_axis"]
-    assert n == 1
-    assert values[0] == pytest.approx(1 / 3) and values[2] == 0
-    assert values[1] > values[3]
-
-
 def test_member_metadata_binds_bitmap_but_ignores_solver_time(tmp_path):
     metadata = {"fallback_bits": "first", "seconds": 1.5}
     save_prediction(
@@ -151,7 +113,7 @@ def test_group_sensitivity_refuses_to_drop_a_whole_cell():
             for mask in MASKS:
                 group = "pair" if dataset == "kpfm" else f"{dataset}-{i}"
                 c = replace(
-                    example(),
+                    edge_case(),
                     dataset=dataset,
                     mask_kind=mask,
                     image_id=f"{dataset}-{i}",
