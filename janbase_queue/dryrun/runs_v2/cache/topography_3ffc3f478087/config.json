@@ -1,0 +1,23 @@
+{
+  "selfcal": {
+    "objective": "crps_cal",
+    "draws": 6,
+    "lambda": 0.5,
+    "weighting": "distance",
+    "n_bins": 8,
+    "clip": [
+      0.1,
+      10
+    ],
+    "exclude_kinds": [
+      "cutoff"
+    ],
+    "sigma_model": "hetero",
+    "features": [
+      "activity",
+      "disagree"
+    ],
+    "tau": 0.25
+  },
+  "fusion": "precision_plus_disagreement"
+}

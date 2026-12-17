@@ -1,0 +1,8 @@
+{
+  "selfcal": {
+    "objective": "crps_cal",
+    "draws": 6,
+    "lambda": 1.0
+  },
+  "fusion": "precision_plus_disagreement"
+}

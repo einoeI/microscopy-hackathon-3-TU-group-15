@@ -1,0 +1,704 @@
+{
+  "_comment": "Queue C1-C9 for final_v3.1 (janbase on trustfill cases). Overlays deep-merge into base.json plus everything adopted. Disabled entries need model code that the janbase adapter does not have yet; their reason is in 'disabled_reason'. C3 runs without the 'loo' feature (not implemented).",
+  "experiments": [
+    {
+      "id": "C1",
+      "priority": 1,
+      "title": "Score-aligned self-calibration (CRPS + lambda * CalErr)",
+      "primary": "calib_error",
+      "variants": [
+        {
+          "name": "lam0.5",
+          "overlay": {
+            "selfcal": {
+              "objective": "crps_cal",
+              "lambda": 0.5
+            }
+          }
+        },
+        {
+          "name": "lam1",
+          "overlay": {
+            "selfcal": {
+              "objective": "crps_cal",
+              "lambda": 1.0
+            }
+          }
+        },
+        {
+          "name": "lam2",
+          "overlay": {
+            "selfcal": {
+              "objective": "crps_cal",
+              "lambda": 2.0
+            }
+          }
+        }
+      ],
+      "follow_ups": [
+        [
+          {
+            "name": "lam4",
+            "overlay": {
+              "selfcal": {
+                "objective": "crps_cal",
+                "lambda": 4.0
+              }
+            }
+          }
+        ],
+        [
+          {
+            "name": "lam1_w90",
+            "overlay": {
+              "selfcal": {
+                "objective": "crps_cal",
+                "lambda": 1.0,
+                "level_weights": [
+                  0.5,
+                  1,
+                  2,
+                  1
+                ]
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "id": "C2",
+      "priority": 2,
+      "after": [
+        "C1"
+      ],
+      "title": "Distance-matched self-calibration (weighted conformal, z = d / ell)",
+      "primary": "cov90_dev",
+      "eval": {
+        "mask_kinds": [
+          "lakes"
+        ]
+      },
+      "precheck": {
+        "cmd": "CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=8 /opt/sw/sci/2026.10/bin/python harness.py --precheck d1 --images {images} --out {out}",
+        "conditions": [
+          {
+            "key": "ks_max",
+            "op": ">",
+            "value": 0.1
+          }
+        ]
+      },
+      "guardrails": [
+        {
+          "metric": "crps",
+          "max_rel_worse": 0.005
+        },
+        {
+          "metric": "unc_err_corr",
+          "max_abs_worse": 0.01
+        },
+        {
+          "metric": "nrmse",
+          "max_rel_worse": 0.003
+        },
+        {
+          "metric": "calib_error",
+          "max_rel_worse": 0.02
+        }
+      ],
+      "variants": [
+        {
+          "name": "dist_weights",
+          "overlay": {
+            "selfcal": {
+              "weighting": "distance",
+              "n_bins": 8,
+              "clip": [
+                0.1,
+                10
+              ],
+              "exclude_kinds": [
+                "cutoff"
+              ]
+            }
+          }
+        },
+        {
+          "name": "dist_bins",
+          "overlay": {
+            "selfcal": {
+              "weighting": "distance_bins",
+              "bins": [
+                1,
+                3
+              ],
+              "bin_kappa": 200,
+              "exclude_kinds": [
+                "cutoff"
+              ]
+            }
+          }
+        }
+      ],
+      "follow_ups": [
+        [
+          {
+            "name": "dist_weights_cutoff",
+            "overlay": {
+              "selfcal": {
+                "weighting": "distance",
+                "n_bins": 8,
+                "clip": [
+                  0.1,
+                  10
+                ],
+                "exclude_kinds": []
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "id": "C4",
+      "priority": 3,
+      "enabled": false,
+      "disabled_reason": "needs the E50 warped-GP and E49 non-stationary std heads ported into janbase_core",
+      "title": "Decoupled heads: v3.1 mean, std pooled with warped GP (E50) / non-stationary GP (E49, AFM)",
+      "primary": "crps",
+      "variants": []
+    },
+    {
+      "id": "C3",
+      "priority": 4,
+      "after": [
+        "C2"
+      ],
+      "title": "Self-calibrated heteroscedastic std (disagreement, activity, z; no LOO)",
+      "primary": "unc_err_corr",
+      "guardrails": [
+        {
+          "metric": "crps",
+          "max_rel_worse": 0.005
+        },
+        {
+          "metric": "nrmse",
+          "max_rel_worse": 0.003
+        },
+        {
+          "metric": "calib_error",
+          "max_rel_worse": 0.02
+        }
+      ],
+      "if_adopted": [
+        {
+          "id": "C2",
+          "patch": {
+            "selfcal": {
+              "features": [
+                "activity",
+                "disagree"
+              ]
+            }
+          }
+        }
+      ],
+      "variants": [
+        {
+          "name": "tau0.25",
+          "overlay": {
+            "selfcal": {
+              "sigma_model": "hetero",
+              "features": [
+                "activity",
+                "disagree",
+                "z"
+              ],
+              "tau": 0.25
+            }
+          }
+        },
+        {
+          "name": "tau0.5",
+          "overlay": {
+            "selfcal": {
+              "sigma_model": "hetero",
+              "features": [
+                "activity",
+                "disagree",
+                "z"
+              ],
+              "tau": 0.5
+            }
+          }
+        },
+        {
+          "name": "tau1",
+          "overlay": {
+            "selfcal": {
+              "sigma_model": "hetero",
+              "features": [
+                "activity",
+                "disagree",
+                "z"
+              ],
+              "tau": 1.0
+            }
+          }
+        }
+      ],
+      "follow_ups": [
+        [
+          {
+            "name": "no_disagree",
+            "overlay": {
+              "selfcal": {
+                "sigma_model": "hetero",
+                "features": [
+                  "activity",
+                  "z"
+                ],
+                "tau": 0.5
+              }
+            }
+          },
+          {
+            "name": "no_z",
+            "overlay": {
+              "selfcal": {
+                "sigma_model": "hetero",
+                "features": [
+                  "activity",
+                  "disagree"
+                ],
+                "tau": 0.5
+              }
+            }
+          },
+          {
+            "name": "disagree_only",
+            "overlay": {
+              "selfcal": {
+                "sigma_model": "hetero",
+                "features": [
+                  "disagree"
+                ],
+                "tau": 0.5
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "id": "E11r",
+      "priority": 4.1,
+      "after": [
+        "C3"
+      ],
+      "compare_only": true,
+      "title": "Measure: UTK / Reddy-Kalinin M01 (our mask as quality map) without vs with per-image self-calibration",
+      "primary": "calib_error",
+      "report": [
+        "cov90_dev",
+        "crps",
+        "spearman",
+        "nrmse",
+        "coverage_90"
+      ],
+      "base_overlay": {
+        "baseline_model": "utk",
+        "selfcal": {
+          "enabled": false
+        }
+      },
+      "variants": [
+        {
+          "name": "utk_selfcal",
+          "overlay": {
+            "baseline_model": "utk",
+            "selfcal": {
+              "enabled": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C11",
+      "priority": 4.2,
+      "after": [
+        "C3"
+      ],
+      "compare_only": true,
+      "title": "Measure: per-image self-calibration (no GT) vs global isotonic GT calibration, 5-fold by image",
+      "primary": "calib_error",
+      "report": [
+        "cov90_dev",
+        "crps",
+        "spearman"
+      ],
+      "variants": [
+        {
+          "name": "global_iso_cv",
+          "overlay": {
+            "calibration": {
+              "mode": "global_iso",
+              "fit_scope": "cv_images"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C11b",
+      "priority": 4.3,
+      "after": [
+        "C3"
+      ],
+      "compare_only": true,
+      "title": "Measure: self-calibration vs global isotonic GT calibration fitted on the other four datasets (modality shift)",
+      "primary": "calib_error",
+      "report": [
+        "cov90_dev",
+        "crps",
+        "spearman"
+      ],
+      "variants": [
+        {
+          "name": "global_iso_lodo",
+          "overlay": {
+            "calibration": {
+              "mode": "global_iso",
+              "fit_scope": "leave_dataset_out"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C12a",
+      "priority": 4.4,
+      "after": [
+        "C3"
+      ],
+      "compare_only": true,
+      "title": "Measure: Kalman expert alone, coupled (Matern52 within row) vs independent columns",
+      "primary": "nrmse",
+      "report": [
+        "crps"
+      ],
+      "eval": {
+        "mask_kinds": [
+          "scan_lines",
+          "lakes",
+          "cutoff"
+        ]
+      },
+      "base_overlay": {
+        "experts": {
+          "only": "kalman"
+        }
+      },
+      "variants": [
+        {
+          "name": "kalman_indep",
+          "overlay": {
+            "experts": {
+              "only": "kalman"
+            },
+            "kalman": {
+              "lateral": "independent"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C12b",
+      "priority": 4.5,
+      "after": [
+        "C3"
+      ],
+      "compare_only": true,
+      "title": "Measure: full fused pipeline, coupled vs independent Kalman columns",
+      "primary": "nrmse",
+      "report": [
+        "crps"
+      ],
+      "eval": {
+        "mask_kinds": [
+          "scan_lines",
+          "lakes",
+          "cutoff"
+        ]
+      },
+      "variants": [
+        {
+          "name": "fused_indep",
+          "overlay": {
+            "kalman": {
+              "lateral": "independent"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "priority": 5,
+      "enabled": false,
+      "disabled_reason": "needs 3-6 model runs per case (hyperparameter mixture); not affordable before the 17.12. deadline",
+      "title": "Hyperparameter ensemble from the six fitting windows",
+      "primary": "cov90_dev",
+      "variants": []
+    },
+    {
+      "id": "C6",
+      "priority": 6,
+      "enabled": false,
+      "disabled_reason": "needs a quasi-periodic lattice expert and the D2 diagnostic",
+      "title": "Quasi-periodic lattice GP as third STEM expert",
+      "primary": "nrmse",
+      "variants": []
+    },
+    {
+      "id": "C7",
+      "priority": 7,
+      "title": "Kalman reversion to shrunk column means (AFM-height cutoff)",
+      "datasets": [
+        "afm_height"
+      ],
+      "primary": "nrmse",
+      "eval": {
+        "mask_kinds": [
+          "cutoff"
+        ]
+      },
+      "guardrails": [
+        {
+          "metric": "cov90_dev",
+          "max_abs_worse": 0.01
+        },
+        {
+          "metric": "calib_error",
+          "max_rel_worse": 0.02
+        }
+      ],
+      "variants": [
+        {
+          "name": "col_shrunk",
+          "overlay": {
+            "kalman": {
+              "reversion": "column_shrunk"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C7b",
+      "priority": 7.5,
+      "after": [
+        "C7"
+      ],
+      "title": "C7 on topography",
+      "datasets": [
+        "topography"
+      ],
+      "primary": "nrmse",
+      "eval": {
+        "mask_kinds": [
+          "cutoff"
+        ]
+      },
+      "guardrails": [
+        {
+          "metric": "cov90_dev",
+          "max_abs_worse": 0.01
+        },
+        {
+          "metric": "calib_error",
+          "max_rel_worse": 0.02
+        }
+      ],
+      "variants": [
+        {
+          "name": "col_shrunk",
+          "overlay": {
+            "kalman": {
+              "reversion": "column_shrunk"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C8",
+      "priority": 8,
+      "after": [
+        "C5"
+      ],
+      "title": "Empirical-Bayes alpha shrinkage with extra pseudo-cutoff blocks",
+      "primary": "calib_error",
+      "eval": {
+        "mask_kinds": [
+          "cutoff"
+        ]
+      },
+      "variants": [
+        {
+          "name": "blocks_only",
+          "overlay": {
+            "selfcal": {
+              "extra_cutoff_blocks": true
+            }
+          }
+        },
+        {
+          "name": "shrink1",
+          "overlay": {
+            "selfcal": {
+              "extra_cutoff_blocks": true,
+              "alpha_shrink": 1
+            }
+          }
+        },
+        {
+          "name": "shrink3",
+          "overlay": {
+            "selfcal": {
+              "extra_cutoff_blocks": true,
+              "alpha_shrink": 3
+            }
+          }
+        },
+        {
+          "name": "shrink10",
+          "overlay": {
+            "selfcal": {
+              "extra_cutoff_blocks": true,
+              "alpha_shrink": 10
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C9a",
+      "priority": 9,
+      "enabled": false,
+      "disabled_reason": "PnP-BM3D expert and oracle screen not implemented",
+      "title": "Screen: PnP-BM3D as third STEM expert",
+      "primary": "nrmse",
+      "variants": []
+    },
+    {
+      "id": "C9b",
+      "priority": 9.5,
+      "enabled": false,
+      "disabled_reason": "direct-sampling expert and oracle screen not implemented",
+      "title": "Screen: direct sampling as third expert on lakes",
+      "primary": "crps",
+      "variants": []
+    },
+    {
+      "id": "C9c",
+      "priority": 10,
+      "title": "Screen: quilted ensemble mean (E43) as third expert on cutoff",
+      "primary": "nrmse",
+      "eval": {
+        "mask_kinds": [
+          "cutoff"
+        ]
+      },
+      "precheck": {
+        "cmd": "OMP_NUM_THREADS=8 /opt/sw/sci/2026.10/bin/python harness.py --precheck quilt_oracle --images {images} --out {out}",
+        "conditions": [
+          {
+            "key": "rel_gain",
+            "op": ">=",
+            "value": 0.02
+          },
+          {
+            "key": "err_corr",
+            "op": "<",
+            "value": 0.9
+          }
+        ]
+      },
+      "guardrails": [
+        {
+          "metric": "crps",
+          "max_rel_worse": 0.005
+        },
+        {
+          "metric": "calib_error",
+          "max_rel_worse": 0.02
+        }
+      ],
+      "variants": [
+        {
+          "name": "quilt_third",
+          "overlay": {
+            "experts": {
+              "third": "quilt"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C4q",
+      "priority": 11,
+      "title": "Quilted ensemble as std source on cutoff (v3.1 mean unchanged)",
+      "primary": "crps",
+      "eval": {
+        "mask_kinds": [
+          "cutoff"
+        ]
+      },
+      "guardrails": [
+        {
+          "metric": "nrmse",
+          "max_rel_worse": 0.0
+        },
+        {
+          "metric": "calib_error",
+          "max_rel_worse": 0.02
+        },
+        {
+          "metric": "unc_err_corr",
+          "max_abs_worse": 0.01
+        }
+      ],
+      "variants": [
+        {
+          "name": "quilt_pool",
+          "overlay": {
+            "heads": {
+              "std_sources": [
+                "quilt"
+              ],
+              "pool": "log",
+              "disagreement": true
+            }
+          }
+        },
+        {
+          "name": "quilt_disagree",
+          "overlay": {
+            "heads": {
+              "std_sources": [
+                "quilt"
+              ],
+              "pool": "none",
+              "disagreement": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "selfcal": {
+    "objective": "coverage",
+    "draws": 6
+  },
+  "fusion": "precision_plus_disagreement"
+}

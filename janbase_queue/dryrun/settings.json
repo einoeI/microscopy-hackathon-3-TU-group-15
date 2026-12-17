@@ -1,0 +1,26 @@
+{
+  "harness_cmd": "/opt/sw/sci/2026.10/bin/python ../fake_harness.py --config {config} --images {images} --out {out}",
+  "image_index": "images.csv",
+  "base_configs": {"default": "fake_base.json", "stem": "fake_base_stem.json"},
+  "experiments": "../experiments.json",
+  "workdir": "runs",
+  "levels": [0.5, 0.8, 0.9, 0.95],
+  "confirm_fraction": 0.2,
+  "seed": 2026,
+  "bootstrap": 1000,
+  "alpha": 0.05,
+  "max_rounds": 3,
+  "max_harness_calls": 400,
+  "default_guardrails": [
+    {"metric": "crps", "max_rel_worse": 0.005},
+    {"metric": "unc_err_corr", "max_abs_worse": 0.01},
+    {"metric": "nrmse", "max_rel_worse": 0.003}
+  ],
+  "precheck_overrides": {
+    "C2": {"ks_max": 0.18},
+    "C6": {"lattice_ratio_to_ceiling": 0.85},
+    "C9a": {"rel_gain": 0.008, "err_corr": 0.95},
+    "C9b": {"rel_gain": 0.031, "err_corr": 0.84},
+    "C9c": {"rel_gain": 0.0015, "err_corr": 0.90}
+  }
+}

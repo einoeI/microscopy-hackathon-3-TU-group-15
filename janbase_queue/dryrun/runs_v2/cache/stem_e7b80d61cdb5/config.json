@@ -1,0 +1,12 @@
+{
+  "selfcal": {
+    "objective": "crps_cal",
+    "draws": 6,
+    "lambda": 0.5
+  },
+  "fusion": "precision_plus_disagreement",
+  "stem": {
+    "sqrt": true,
+    "rotated_gp": true
+  }
+}

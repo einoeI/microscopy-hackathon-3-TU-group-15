@@ -1,0 +1,43 @@
+{
+  "_comment": "Second runner: C7, C7b, C9c, C4q against plain v3.1, own workdir, same fixed split, shared parts cache (adaptive_runs/parts). Merge its adoptions into the main run by hand.",
+  "harness_cmd": "JANBASE_WORKERS=6 JANBASE_CAL_WORKERS=8 JANBASE_CAL_THREADS=2 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 /opt/sw/sci/2026.10/bin/python harness.py --config {config} --images {images} --out {out}",
+  "image_index": "images.csv",
+  "fixed_split": "split.json",
+  "base_configs": {
+    "default": "base.json"
+  },
+  "experiments": "experiments.json",
+  "workdir": "adaptive_runs_b",
+  "levels": [
+    0.5,
+    0.8,
+    0.9,
+    0.95
+  ],
+  "seed": 2026,
+  "bootstrap": 2000,
+  "alpha": 0.05,
+  "max_rounds": 3,
+  "max_harness_calls": 200,
+  "default_guardrails": [
+    {
+      "metric": "crps",
+      "max_rel_worse": 0.005
+    },
+    {
+      "metric": "unc_err_corr",
+      "max_abs_worse": 0.01
+    },
+    {
+      "metric": "nrmse",
+      "max_rel_worse": 0.003
+    }
+  ],
+  "precheck_overrides": {},
+  "only_experiments": [
+    "C7",
+    "C7b",
+    "C9c",
+    "C4q"
+  ]
+}
