@@ -515,7 +515,7 @@ Für alle vier Verfahren stimmen die Prüfsummen der jeweils zehn Dateien. Die v
 
 ### Feste Quellstände und Prüfungen
 
-Basis ist `fd62401`. Der Methodenstand von #69 ist `a322ecc`. Der Diff ab `45bf68c` grenzt die eigenen Dateien gegen die einbezogenen Abhängigkeiten ab. Alle Inferenzläufe verwendeten denselben Stand. Die zentralen Module, Masken, Splits, Rankingregeln sowie die Adapter der anderen Verfahren blieben unverändert.
+Die Messung basiert auf `fd62401` und dem Methodenstand `a322ecc`. Der Diff von `45bf68c` bis `6cc6c74` grenzt die eigenen Dateien gegen die einbezogenen Abhängigkeiten ab. Quick, Standard, Full und der lokale Export verwendeten denselben Stand. Die zentralen Module, Masken, Splits, Rankingregeln sowie die Adapter der anderen Verfahren blieben unverändert.
 
 | Eingebundener Stand | Zweck |
 |---|---|
@@ -525,13 +525,15 @@ Basis ist `fd62401`. Der Methodenstand von #69 ist `a322ecc`. Der Diff ab `45bf6
 | #15, PR #63, `eb2c6f7` | wavelet und Schrumpfung |
 | #62, PR #65, `1207fd8` | Vertrag für die Übergabe zwischen den Stufen |
 | #59, PR #67, `bab9298` | Anisotropes GMRF. Enthält auch die zusätzlichen Tests aus #54 `e5ef0e3` |
-| #19, PR #64, `412c354` | CS nur für STEM. Die spätere [Änderung der Stoppregel](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/compare/412c354...f0fb879) ist hier nicht enthalten |
+| #19, PR #64, `412c354` | CS nur für STEM. Die spätere [Änderung der Stoppregel](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/compare/412c354...f0fb879) war bei der Messung noch nicht enthalten |
 
 GMRF und CS waren bei der Festlegung noch Entwürfe. Der CS-Stand verwendet für die Norm im Abbruchkriterium BLAS mit einem Thread. Die Ergebnisse sind an diese Stände gebunden. Ein aktualisierter Adapter verändert die Prüfsumme und braucht einen eigenen Gleichheitsnachweis.
 
 **Tests.** `python -m pytest -q` bestand mit 418 Tests. Die [Tests zu Fit und Inferenz](../tests/test_finalmix.py), zur [Ablage](../tests/test_finalmix_oof.py) und zur [Auswertung](../tests/test_finalmix_report.py) prüfen unter anderem die Gleichheit mit #39 bei unveränderten Spalten, erlaubte Train-Zugriffe, Grenzen für B4, Nullgewichte, Stufenübergabe und Auslassungen. Ruff und Formatprüfung sind für die elf eigenen Python-Dateien sauber. Über den gesamten Branch bleiben fünf Ruff-Befunde in den fest eingebundenen Dateien `examples/biharmonic.py`, `examples/gmrf.py` und `tests/test_harmonic.py` offen.
 
-**Integration und Übergabe.** Der simulierte Merge mit `main` bei `31f8a29` ist konfliktfrei. In der isolierten Quellkopie bestanden 478 Tests. Das optionale Testmodul für #40 wurde wegen fehlendem PyTorch übersprungen. Der [Leser für die Übergabe](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/blob/31f8a29609c963f3d65c87dd9a5316971c85cdd7/research/finalists_add.py) akzeptiert im isolierten Methodenstand `a322ecc` die sechs veröffentlichten Prüfpräfixe, Train-Nachweise und Rollen. Für B und axes sind die benötigten 7.320 rohen Kalibrierungsvorhersagen vorhanden. Diese Prüfung der Eingaben nimmt keine spätere Kalibrierungswahl vorweg. Für die Übergabe von B die drei nativen Laufordner zusammen mit diesem Methodenstand verwenden. Der neuere CS-Code auf `main` hat einen anderen Quellhash.
+**Integration und Übergabe.** Nach den Läufen wurde der Issue-Branch wegen der bereits auf `main` integrierten Abhängigkeiten in `bec89ef` mit der Basis `31f8a29` abgeglichen. Die Dateien von #69 blieben dabei unverändert. In der isolierten Quellkopie dieses Integrationsstands bestanden 478 Tests. Das optionale Testmodul für #40 wurde wegen fehlendem PyTorch übersprungen. Der [Leser für die Übergabe](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/blob/31f8a29609c963f3d65c87dd9a5316971c85cdd7/research/finalists_add.py) akzeptiert im isolierten Methodenstand `a322ecc` die sechs veröffentlichten Prüfpräfixe, Train-Nachweise und Rollen. Für B und axes sind die benötigten 7.320 rohen Kalibrierungsvorhersagen vorhanden. Diese Prüfung der Eingaben nimmt keine spätere Kalibrierungswahl vorweg. Für die Übergabe von B die drei nativen Laufordner zusammen mit diesem Methodenstand verwenden. Der neuere CS-Code auf `main` hat einen anderen Quellhash.
+
+**Gleichheitsprüfung für CS.** Die geänderte Normberechnung in `f0fb879` liefert auf allen 570 identischen STEM-Eingaben bitgleiche Float32-Mittelwerte. Iterationszahlen und Abbruchentscheidungen sind gleich. Nur der Diagnosewert `last_change` weicht in 384 Fällen um höchstens 1,77 × 10⁻¹⁹ ab. Der Vergleich prüft die gespeicherten Ausgaben ohne Neuanpassung oder erneute Bewertung. Er ersetzt weder die ursprünglichen Prüfsummen noch den für die Reproduktion angegebenen Quellstand.
 
 ## Reproduktion
 
