@@ -162,3 +162,28 @@ def test_deep_pixels_copy_sigma_at_capped_depth(adapter):
     np.testing.assert_array_equal(p.std_raw[deep].reshape(-1, 56), np.tile(cap, (20, 1)))
     assert p.metadata["depth_capped_pixels"] == deep.sum()
     np.testing.assert_array_equal(p.mean[deep], np.median(truth[~mask]))
+
+
+def test_increment_variance_uses_only_fully_measured_stencils():
+    rng = np.random.default_rng(5)
+    work = rng.normal(size=(20, 24))
+    mask = np.zeros(work.shape, bool)
+    mask[5:9, 6:11] = True
+    mask[14, :] = True
+    cfg = {"min_stencils": 32, "max_ratio": 10}
+    w_x, w_y = 1.3, 0.7
+    expected = []
+    for i in range(1, 19):
+        for j in range(1, 23):
+            if mask[i - 1:i + 2, j].any() or mask[i, j - 1:j + 2].any():
+                continue
+            dxx = work[i, j - 1] - 2 * work[i, j] + work[i, j + 1]
+            dyy = work[i - 1, j] - 2 * work[i, j] + work[i + 1, j]
+            expected.append((w_x * dxx + w_y * dyy) ** 2)
+    s2, meta = gmrf.increment_variance(work, mask, w_x, w_y, cfg)
+    assert meta == {"s2_source": "five_point", "s2_stencils": len(expected)}
+    assert s2 == pytest.approx(np.mean(expected), rel=1e-12)
+    for fill in (0.0, 1e6, -1e6):
+        placed = np.where(mask, fill, work)
+        assert gmrf.increment_variance(placed, mask, w_x, w_y, cfg)[0] == s2
+        assert gmrf.anisotropy(placed, mask, cfg)[:2] == gmrf.anisotropy(work, mask, cfg)[:2]
