@@ -101,6 +101,12 @@ def test_manifest_ssim_support_matches_metric_and_quick_selection(prepared):
 
 def test_rotations_keep_acquisitions_together(prepared):
     source, directory, _ = prepared
+    # Only the real Challenge collection should get the verified KPFM pairs.
+    manifest = json.loads((directory / "manifest.json").read_text())
+    assert manifest["group_mapping"] is None
+    kpfm = {i["group_id"] for i in manifest["images"] if i["dataset"] == "kpfm"}
+    assert len(kpfm) == 5
+
     _, cases = load(source, directory)
     all_validation = Counter()
     for fold in range(5):
@@ -200,8 +206,8 @@ def test_group_mapping_keeps_frames_together_and_reports_uncovered_roles(tmp_pat
     mapping.write_text(json.dumps({"groups": groups, "folds": folds}), encoding="utf-8")
     directory = tmp_path / "dataset"
     digest = prepare(source, directory, 42, mapping)
-    assert load(source, directory)[0] == digest
-    _, cases = load(source, directory)
+    loaded_digest, cases = load(source, directory)
+    assert loaded_digest == digest
     for group, fold in folds.items():
         assert {case.fold for case in cases if case.group_id == group} == {fold}
     assert {case.dataset for case in cases if case.group_id == "sample-a"} == {
@@ -333,15 +339,6 @@ def test_incomplete_challenge_collection_fails_closed():
     images = [image for image in _challenge_images() if image.image_id != "kpfm_0003"]
     with pytest.raises(ValueError, match="Incomplete Challenge collection"):
         _resolve_mapping(images, None)
-
-
-def test_synthetic_collection_does_not_get_challenge_pair_mapping(prepared):
-    _, directory, _ = prepared
-    manifest = json.loads((directory / "manifest.json").read_text())
-    assert manifest["group_mapping"] is None
-    assert (
-        len({i["group_id"] for i in manifest["images"] if i["dataset"] == "kpfm"}) == 5
-    )
 
 
 def test_old_dataset_requests_explicit_migration(prepared):
