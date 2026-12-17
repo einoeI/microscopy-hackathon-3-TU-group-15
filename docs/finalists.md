@@ -7,7 +7,7 @@
 
 **Lokal gewinnt regionprobe unter den sieben Kandidaten.** Vier statt zwei Prüfmasken senken die NRMSE gegenüber regionweight um 0,29 %. Gegenüber allen sechs einfacheren Kandidaten übersteigt der Full-Vorsprung die jeweilige Spannweite. Bei keiner Auslassung wechselt das Vorzeichen.
 
-**Dem Team schlagen wir regionweight vor.** Es benötigt zwei Prüfmasken und auf den Originalen [1,46 statt 2,25 Sekunden pro Bild](regionprobe.md#laufzeit-und-lokale-prüfung). Parallele Arbeit kann die Zeitmessung verzerren. Das Team entscheidet, ob der kleine lokale Vorteil von regionprobe den Mehraufwand rechtfertigt.
+**Dem Team schlagen wir regionweight vor.** Nach der Regel aus #32 läge regionprobe vorn. Der Vorschlag für regionweight stützt sich auf die einmalige offizielle Bewertung beider Pakete in #36. [AGENTS.md](../AGENTS.md) erlaubt diese Grundlage für die Auswahl unter fertigen Verfahren. Es benötigt zwei Prüfmasken und auf den Originalen [1,46 statt 2,25 Sekunden pro Bild](regionprobe.md#laufzeit-und-lokale-prüfung). Parallele Arbeit kann die Zeitmessung verzerren. Das Team entscheidet, ob der kleine lokale Vorteil von regionprobe den Mehraufwand rechtfertigt.
 
 **Bis 17:30 Uhr am 17.12. (Wien) zu klären** sind die Wahl des Finalisten, der Abgabekanal, die Zuständigkeit, die Gegenprüfung und die Urheberangaben.
 
@@ -113,7 +113,7 @@ Alle **122 Originale** haben genau eine der sechs bekannten Maskenarten. [Leser]
 P='<geprüfter Paketordner>'
 D='<lokale Challenge-Daten>'
 python -m research.official check "$P" --source "$D" || echo "ABWEICHUNG: Paket"
-sha256sum "$P/proposal.json" "$P"/*-payload.npz || echo "ABWEICHUNG: Dateien"
+sha256sum "$P/proposal.json" "$P"/*-payload.npz || echo "ABWEICHUNG: Dateien"  # Ausgabe mit der lokalen Checkliste vergleichen
 ```
 
 **Notfallweg nur mit harmonic.** Falls das Team umschwenkt, das separat geprüfte Paket mit eigener Streuung und eigenem Beleg verwenden.
