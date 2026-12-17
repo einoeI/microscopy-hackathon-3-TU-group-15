@@ -21,7 +21,7 @@ python -m trustfill run --source challenge/data --root runs/lama --config config
 
 Der big-lama-Generator mit Fast-Fourier-Faltungen ([Suvorov et al.](https://github.com/advimman/lama), Commit `786f5936`, Apache 2.0) ist nach `examples/lama_ffc.py` portiert. Alle BatchNorm-Schichten sind eingefroren, die Fourier-Einheit rechnet in float32. Der sichtbare Wertebereich wird auf 0,1–0,9 abgebildet und in drei Kanäle kopiert. Die Ausgabe ist das Kanalmittel. Normierung und Vorfüllung nutzen nur sichtbare Pixel.
 
-Das Vortraining verwendet ausschließlich externe Daten (MoS2, BaSnO3, simuliertes Graphen, Warwick-STEM) mit künstlichen Lücken und ohne Challenge-Bilder. Die Feinabstimmung pro Rotation nutzt nur Train-Bilder und verlustbehaftet nur die Prüfmaske H. Calibration schätzt die Streuung. Beide Varianten verwenden float32, Batch 8, Lernrate 3·10⁻⁵ und Distanzkalibrierung.
+Das Vortraining verwendet ausschließlich externe Daten (MoS2, BaSnO3, simuliertes Graphen, Warwick-STEM) mit künstlichen Lücken und ohne Challenge-Bilder. Es startet von den konvertierten big-lama-Gewichten und läuft 10.000 Schritte mit Batch 8 und Lernrate 10⁻⁴ (Tesla V100 oder T4, float32). Die Feinabstimmung pro Rotation nutzt nur Train-Bilder und verlustbehaftet nur die Prüfmaske H. Calibration schätzt die Streuung. Beide Varianten verwenden float32, Batch 8, Lernrate 3·10⁻⁵ und Distanzkalibrierung.
 
 ## Vergleich auf v3
 
@@ -35,11 +35,13 @@ Code-Stand `b636fdb`, Seed 152026, Manifest-SHA-256 `a0640ec1005c69fac91b12fd008
 | lama_s1000 | 0,05613 | 0,03332 | 0,7001 | 0,8879 |
 | axes_distance | 0,06681 | 0,04040 | 0,6552 | 0,8859 |
 
+Im Full-Lauf brauchte `lama_s4000` im Mittel je Rotation 41,0 min Feinabstimmung und 0,037 s Vorhersage pro Fall. Der Checkpoint ist 409 MB groß. Für `lama_s1000` sind diese Werte nicht einzeln erfasst.
+
 ## Grenzen
 
 - Die Schrittzahl wurde auf denselben Validierungsfällen verglichen, auf denen die Tabelle beruht. Der Unterschied zwischen 1.000 und 4.000 Schritten liegt unter 0,3 % und ist keine belastbare Rangfolge.
 - Nur lokale Zahlen, keine Serverergebnisse. Auf den ursprünglichen Lücken liegen keine lokalen Zielwerte vor.
-- Laufzeiten und GPU-Speicher von Vortraining, Feinabstimmung und Inferenz sind noch offen. Die tatsächlich verwendeten Vortrainingsparameter sind hier noch nicht belegt.
+- Der GPU-Speicher ist offen. Die Laufzeit des Vortrainings wurde nicht einzeln erfasst.
 - Die Generatorgewichte stammen aus Fotodaten (Places2) und gehen über das Vortraining in alle Rotationen ein.
 - Die 19 STEM-Kacheln stammen aus zwei Frames mit unbekannter Einzelzuordnung. STEM-Ergebnisse sind deshalb nur explorativ. Weitere AFM/PFM-Abhängigkeiten sind möglich.
 - Eine Kontrolle ohne externes Vortraining gibt es für LaMa nicht.
