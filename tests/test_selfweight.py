@@ -10,6 +10,7 @@ import pytest
 from examples import fourier, selfweight
 from examples.equal import Candidate, load_candidates, run_candidates
 from research.selfweight_train import choose, report
+from tests.helpers import assert_masked_prediction
 from trustfill.adapters import checked_prediction
 from trustfill.api import MASKS, Case, Input, Prediction
 from trustfill.runner import validate
@@ -171,9 +172,8 @@ def test_smoothing_matches_forced_fourier_fallback(monkeypatch):
     x = _input()
     monkeypatch.setattr(fourier, "_peaks", lambda *args: ([], "weak_peaks"))
     expected = fourier.predict(x).mean
-    np.testing.assert_array_equal(selfweight.smooth(x).mean, expected)
-    poisoned = replace(x, image=np.where(x.mask, 1e30, x.image))
-    np.testing.assert_array_equal(selfweight.smooth(poisoned).mean, expected)
+    p = assert_masked_prediction(selfweight.smooth, x)
+    np.testing.assert_array_equal(p.mean, expected)
 
 
 @pytest.mark.parametrize("suffix", ["", "_all"])
@@ -207,7 +207,7 @@ def test_identical_candidates_and_declared_sources(suffix):
                 <= fingerprint(method, [0])["files"].items()
             )
         call = selfweight.build(method["params"])
-        p = call(x)
+        p = assert_masked_prediction(call, x, hidden=-1e15)
         assert len(p.metadata["checks"]) == params["checks"]
         w = p.metadata["weights"]
         assert min(w.values()) >= 0 and sum(w.values()) == pytest.approx(1)
@@ -215,9 +215,6 @@ def test_identical_candidates_and_declared_sources(suffix):
         np.testing.assert_array_equal(
             checked_prediction(x, p).mean, expected.astype(np.float32)
         )
-        poisoned = call(replace(x, image=np.where(x.mask, -1e15, x.image)))
-        assert poisoned.metadata == p.metadata
-        np.testing.assert_array_equal(poisoned.mean, p.mean)
 
 
 def test_only_train_labels_and_cost_tiebreak():

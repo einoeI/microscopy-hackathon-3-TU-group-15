@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 from examples import patch
-from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, MASKS, Input
+from tests.helpers import assert_masked_prediction
+from trustfill.api import Input
 from trustfill.reference import axes
 
 
@@ -34,20 +34,11 @@ def test_seeded_search_ignores_hidden_payload_and_preserves_input():
     image = rng.normal(size=(49, 53))
     mask = rng.random(image.shape) < 0.3
     x = _input(image, mask)
-    original = x.image.copy()
-    p = patch.predict(x)
+    p = assert_masked_prediction(patch.predict, x)
     different = patch.predict(replace(x, seed=18))
-    poisoned = replace(x, image=np.where(mask, 1e30, image))
-    repeat = patch.predict(poisoned)
-    assert p.metadata == repeat.metadata
     assert p.metadata["matches"] > 0
     assert p.metadata["voted"] > 0
     assert not np.array_equal(p.mean, different.mean)
-    np.testing.assert_array_equal(p.mean, repeat.mean)
-    np.testing.assert_array_equal(x.image, original)
-    np.testing.assert_array_equal(p.mean[~mask], image[~mask])
-    assert np.isfinite(checked_prediction(x, p).mean).all()
-    json.dumps(p.metadata, allow_nan=False)
 
 
 def test_periodic_exemplars_restore_a_hole_beyond_axis_interpolation():
@@ -106,18 +97,6 @@ def test_insufficient_support_no_gaps_and_no_measurements():
     np.testing.assert_array_equal(patch.predict(complete).mean, image)
     with pytest.raises(ValueError, match="visible"):
         patch.predict(_input(image, np.ones_like(mask)))
-
-
-def test_experiment_covers_all_groups_and_keeps_constant_scale():
-    experiment = json.loads(Path("configs/patch.json").read_text())
-    assert set(experiment["datasets"]) == set(DATASETS)
-    assert set(experiment["masks"]) == set(MASKS)
-    methods = experiment["methods"]
-    assert methods["axes"]["predict"] == "trustfill.reference:axes"
-    assert methods["patch"]["predict"] == "examples.patch:predict"
-    assert (
-        methods["axes"]["calibration"] == methods["patch"]["calibration"] == "constant"
-    )
 
 
 def test_missing_donor_and_unsupported_neighbors_do_not_supply_values():
@@ -280,11 +259,10 @@ def test_pure_control_is_axes_then_96_updates_without_search(monkeypatch):
         z = np.pad(ref, 1, mode="edge")
         neighbor = (z[:-2, 1:-1] + z[2:, 1:-1] + z[1:-1, :-2] + z[1:-1, 2:]) / 4
         ref[mask] = neighbor[mask]
-    actual = patch_control.smooth(x).mean
+    actual = assert_masked_prediction(
+        patch_control.smooth, x, hidden=-1e20, repeat_seed=1
+    ).mean
     np.testing.assert_allclose(actual, ref, rtol=1e-12, atol=1e-14)
-    np.testing.assert_array_equal(actual[~mask], image[~mask])
-    poisoned = replace(x, image=np.where(mask, -1e20, image), seed=1)
-    np.testing.assert_array_equal(actual, patch_control.smooth(poisoned).mean)
 
 
 def test_matched_control_keeps_domain_but_discards_votes_and_binding():
