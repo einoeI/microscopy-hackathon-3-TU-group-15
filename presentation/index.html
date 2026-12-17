@@ -174,7 +174,13 @@
   .take .limits li { font-size: 28px; color: var(--ink-soft); margin-bottom: 12px; }
 
   /* ---------- Short version (4 slides) ---------- */
-  .why.two { grid-template-columns: 1fr 1fr; margin-top: 64px; }
+  .why.two { grid-template-columns: 1fr 1fr; margin-top: 40px; }
+  .combo { display: flex; align-items: center; justify-content: space-between; margin-top: 44px; padding: 22px 32px; border-left: 8px solid var(--tu-blue); background: #f2f7fa; }
+  .combo div { display: flex; align-items: center; gap: 20px; }
+  .combo b { font-size: 88px; line-height: 1; color: var(--tu-blue); }
+  .combo span { font-size: 36px; font-weight: 700; line-height: 1.2; }
+  .combo small { display: block; font-size: 26px; font-weight: 400; color: var(--ink-soft); }
+  .combo i { font-size: 56px; font-style: normal; color: var(--ink-soft); }
   .why.two h3 { font-size: 46px; } .why.two p { font-size: 36px; }
   .needs { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
   .need { border-top: 8px solid var(--tu-blue); padding-top: 24px; }
@@ -225,14 +231,21 @@
         <div><h3>Fill the gaps</h3><p>Scan faster and rescue damaged measurements.</p></div>
         <div><h3>Say how sure we are</h3><p>Every filled pixel gets an uncertainty σ.</p></div>
       </div>
+      <div class="combo">
+        <div><b>5</b><span>image types<small>AFM height · topography · PFM · KPFM · STEM</small></span></div>
+        <i>×</i>
+        <div><b>6</b><span>gap types<small>from single pixels to a scan cut off</small></span></div>
+        <i>=</i>
+        <div><b>30</b><span>different<br>problems</span></div>
+      </div>
     </div>
-    <div class="notes">(~30 s) We are group 15 from TU Wien. Microscopes like AFM or STEM scan an image line by line, and they often lose data: skipped lines, dirt, or a scan that stops early. We fill these gaps. And for every filled pixel we say how sure we are. The challenge has five datasets and six types of gaps.</div>
+    <div class="notes">(~30 s) We are group 15 from TU Wien. Microscopes like AFM or STEM scan an image line by line, and they often lose data: skipped lines, dirt, or a scan that stops early. We fill these gaps. And for every filled pixel we say how sure we are. The images come from five different measurement types, from atomic force microscopy to electron microscopy. And there are six types of gaps. That makes 30 different problems.</div>
   </section>
 
   <!-- 2 · Why an ensemble -->
   <section class="slide" data-title="Why an ensemble">
     <div class="kicker">Why an ensemble?</div>
-    <h1>Different gaps need different models</h1>
+    <h1>No one method fits all</h1>
     <div class="body">
       <div class="needs">
         <div class="need">
@@ -250,7 +263,7 @@
       </div>
       <div class="task">So we blend four models and learn their weights <b>for each type of gap</b>.</div>
     </div>
-    <div class="notes">(~30 s) Why an ensemble? Because gaps are very different. In a large hole nothing is measured nearby, so a model has to know what such images look like. There, LaMa gets 62 to 74 percent of the weight. In a thin gap, the neighbours already tell us a lot. There, our classical mix and diffusion carry 72 to 92 percent. So we blend four models and learn the weights for each type of gap.</div>
+    <div class="notes">(~30 s) With 30 different problems, no one method fits all. The type of gap alone changes a lot. In a large hole nothing is measured nearby, so a model has to know what such images look like. There, LaMa gets 62 to 74 percent of the weight. In a thin gap, the neighbours already tell us a lot. There, our classical mix and diffusion carry 72 to 92 percent. So we blend four models and learn the weights for each type of gap.</div>
   </section>
 
   <!-- 3 · Models -->
