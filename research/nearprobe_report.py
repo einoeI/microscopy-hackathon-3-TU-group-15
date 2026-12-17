@@ -9,6 +9,7 @@ import numpy as np
 
 from examples import nearprobe as method
 from examples.nearprobe_memo import Memo
+from research import ensemble_report as ensemble
 from research import finalists, finalists_calibration, regionweight_report
 from research import finalists_report as audit
 from research import lookup_oof as oof
@@ -343,33 +344,11 @@ def combine(
     verified(root, full, cases)
     selection = decisions(full)
     folder = full / FOLDER
-    runs, records = {}, {}
-    for mode, run in (("quick", quick), ("standard", standard), ("full", full)):
-        info, pairs = oof.checked_run(run, fit.experiment(root, mode), cases)
-        rows = [r for pair in pairs.values() for r in pair.values()]
-        if any(
-            r["psnr"] > 100 or not np.isfinite([r["nrmse"], r["crps"]]).all()
-            for r in rows
-        ):
-            raise ValueError("Invalid native metric")
-        runs[mode] = {
-            "name": run.name,
-            "cases": len(pairs),
-            "ids_sha256": id_hash(pairs),
-            "commit": info["environment"]["commit"],
-            "results_sha256": checksum(run / "results.json"),
-            "summary": audit.summaries(rows)["all/all"],
-            "inference_s": {
-                n: sum(pair[n]["inference_s"] for pair in pairs.values())
-                for n in info["config"]["methods"]
-            },
-        }
+    pairs, runs = ensemble.native_runs(
+        fit.experiment, root, cases, quick, standard, full
+    )
     refs = references(cases, pairs, strong, stage1, strong_choice, finalmix)
-    for k in range(5):
-        block = oof.read(folder / f"checked-{k}.json")
-        if block.keys() != {c.case_id for c in cases if c.fold == k}:
-            raise ValueError("Incomplete paired set")
-        records.update(block)
+    records = ensemble.checked_records(folder, cases)
     scores, table = {}, []
     for c in cases:
         key = c.case_id

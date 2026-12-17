@@ -9,6 +9,7 @@ import numpy as np
 
 from examples import nearprobe_masks, regionprobe, regionweight_probes
 from examples import regionweight as rw
+from research import ensemble_report as ensemble
 from research import (
     finalists,
     finalists_calibration,
@@ -20,7 +21,6 @@ from research import lookup_oof as oof
 from research import regionprobe_prepare as prep
 from research import regionweight_diagnostics as diag
 from research import regionweight_stats as stats
-from research.lookup_fit import id_hash
 from research.lookup_report import scores as pair_scores
 from research.patch_report import _summary
 from research.regionprobe_prepare import IMAGE, MAIN
@@ -309,34 +309,12 @@ def diagnostics(cases, records, scores):
 
 def combine(root, cases, quick, standard, full, region):
     path = full / FOLDER
-    runs, records = {}, {}
-    for mode, run in (("quick", quick), ("standard", standard), ("full", full)):
-        info, pairs = oof.checked_run(run, prep.experiment(root, mode), cases)
-        rows = [r for pair in pairs.values() for r in pair.values()]
-        if any(
-            r["psnr"] > 100 or not np.isfinite([r["nrmse"], r["crps"]]).all()
-            for r in rows
-        ):
-            raise ValueError("Invalid native metric")
-        runs[mode] = {
-            "name": run.name,
-            "cases": len(pairs),
-            "ids_sha256": id_hash(pairs),
-            "commit": info["environment"]["commit"],
-            "results_sha256": checksum(run / "results.json"),
-            "summary": audit.summaries(rows)["all/all"],
-            "inference_s": {
-                n: sum(r[n]["inference_s"] for r in pairs.values())
-                for n in info["config"]["methods"]
-            },
-        }
+    pairs, runs = ensemble.native_runs(
+        prep.experiment, root, cases, quick, standard, full
+    )
     _, base = reference(region, cases, pairs)
     selection = choices(full)
-    for k in range(data.FOLDS):
-        part = oof.read(path / f"checked-{k}.json")
-        if part.keys() != {c.case_id for c in cases if c.fold == k}:
-            raise ValueError("Incomplete verified cases")
-        records.update(part)
+    records = ensemble.checked_records(path, cases)
     scores, table = {}, []
     for c in cases:
         key = c.case_id
@@ -371,7 +349,7 @@ def combine(root, cases, quick, standard, full, region):
             )
     result = {
         "runs": runs,
-        "manifest": info["manifest"],
+        "manifest": oof.settings()["manifest"],
         "reference": REFERENCE,
         "train_sha256": checksum(root / MAIN / "train.json"),
         "calibration": {

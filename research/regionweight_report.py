@@ -10,6 +10,7 @@ import numpy as np
 from examples import fixedweight
 from examples import regionweight as rw
 from examples import regionweight_probes as checks
+from research import ensemble_report as ensemble
 from research import finalists, finalists_add, finalists_calibration
 from research import finalists_report as audit
 from research import lookup_oof as oof
@@ -107,28 +108,6 @@ def external(run, method, cases, pairs):
         "run": run.name,
         "commit": info["environment"]["commit"],
         "results": checksum(run / "results.json"),
-    }
-
-
-def check_rows(root, run, cases, mode):
-    info, rows = oof.checked_run(run, fit.experiment(root, mode), cases)
-    if any(
-        v["psnr"] > 100 or not np.isfinite([v["nrmse"], v["crps"]]).all()
-        for pair in rows.values()
-        for v in pair.values()
-    ):
-        raise ValueError("Invalid native rows")
-    summary = audit.summaries([r for pair in rows.values() for r in pair.values()])
-    return rows, {
-        "run": run.name,
-        "commit": info["environment"]["commit"],
-        "cases": len(rows),
-        "ids_sha256": id_hash(rows),
-        "summary": summary["all/all"],
-        "inference_s": {
-            n: sum(r[n]["inference_s"] for r in rows.values())
-            for n in info["config"]["methods"]
-        },
     }
 
 
@@ -298,7 +277,8 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
     folder = full / "regionweight_report"
     runs = {}
     for mode, run in (("quick", quick), ("standard", standard), ("full", full)):
-        pairs, runs[mode] = check_rows(root, run, cases, mode)
+        pairs, summary = ensemble.native_run(run, fit.experiment(root, mode), cases)
+        runs[mode] = {"run": run.name, **summary}
     references = {
         name: external(run, name, cases, pairs)
         for name, run in (
@@ -318,12 +298,7 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
         or base.keys() != pairs.keys()
     ):
         raise ValueError("Incompatible single-member reference set")
-    values = {}
-    for fold in range(5):
-        partial = oof.read(folder / f"checked-{fold}.json")
-        if partial.keys() != {c.case_id for c in cases if c.fold == fold}:
-            raise ValueError("Incomplete diagnostic rows")
-        values.update(partial)
+    values = ensemble.checked_records(folder, cases)
     paired, table = {}, []
     for c in cases:
         key = c.case_id

@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from examples import holeweight as hw
+from research import ensemble_report as ensemble
 from research import holeweight_diagnostics as diag
 from research import holeweight_fit as fit
 from research import holeweight_report as report
@@ -255,17 +256,15 @@ def combine(
         raise ValueError("Use the matching probe count")
     name = REGIONS[gate["count"]]
     selected = report.decisions(full)
-    runs, pairs = report.native(root, cases, quick, standard, full)
+    pairs, runs = ensemble.native_runs(
+        fit.experiment, root, cases, quick, standard, full
+    )
     prior, proof = references(
         cases, pairs, region, four, strong, stage1, stage2, finalists
     )
     folder = full / report.FOLDER
-    records, scores = {}, {}
-    for k in range(5):
-        part = oof.read(folder / f"checked-{k}.json")
-        if part.keys() != {c.case_id for c in cases if c.fold == k}:
-            raise ValueError("Incomplete #79 replay")
-        records.update(part)
+    records = ensemble.checked_records(folder, cases)
+    scores = {}
     for c in cases:
         key = c.case_id
         checked = records[key]
