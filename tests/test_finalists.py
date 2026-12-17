@@ -8,6 +8,7 @@ import pytest
 from research import finalists as catalog
 from research import finalists_calibration as calibration
 from research import finalists_report as audit
+from tests.helpers import choice_file
 from trustfill import runner
 from trustfill.adapters import make_input
 from trustfill.api import Case, Prediction
@@ -62,20 +63,15 @@ def test_wrong_training_groups_and_modified_checkpoint_are_detected(tmp_path):
 def test_inner_choice_tolerance_and_missing_support():
     spec = catalog.settings()
     assert calibration.choose({}, spec) == "constant"
-    assert (
-        calibration.choose({"distance": 1.0, "mask": 1.0001, "constant": 1.1}, spec)
-        == "mask"
-    )
-    assert (
-        calibration.choose({"distance": 1.0, "mask": 1.1, "constant": 1.0009}, spec)
-        == "constant"
-    )
-    assert (
-        calibration.choose({"distance": 1.0, "mask": 1.01, "constant": 1.1}, spec)
-        == "distance"
-    )
+    for constant, mask, expected in [
+        (1.1, 1.0001, "mask"),
+        (1.0009, 1.1, "constant"),
+        (1.1, 1.01, "distance"),
+    ]:
+        losses = dict(constant=constant, mask=mask, distance=1.0)
+        assert calibration.choose(losses, spec) == expected
     with pytest.raises(ValueError, match="Incomplete"):
-        calibration.choose({"constant": 0.1, "mask": np.nan, "distance": 1.0}, spec)
+        calibration.choose(dict(constant=0.1, mask=np.nan, distance=1.0), spec)
 
 
 def test_inner_group_never_calibrates_itself_or_its_partner():
@@ -143,16 +139,12 @@ def test_pairing_rejects_duplicate_and_wrong_seed(tmp_path):
 
 def test_saved_choice_binds_catalog_and_file_content(tmp_path):
     spec = catalog.settings()
-    doc = {
-        "manifest": spec["manifest"],
-        "catalog_sha256": catalog.digest(spec),
-        "methods": {n: {} for n in spec["methods"] if n not in spec["controls"]},
-    }
-    path = tmp_path / f"calibration-{catalog.digest(doc)}.json"
-    save_json(path, doc)
-    assert catalog.read_choices(path) == doc["methods"]
-    doc["methods"]["fixedweight"]["proposed_kind"] = "constant"
-    save_json(path, doc)
+    methods = {n: {} for n in spec["methods"] if n not in spec["controls"]}
+    path = choice_file(tmp_path, spec, methods)
+    assert catalog.read_choices(path) == methods
+    changed = catalog.read(path)
+    changed["methods"]["fixedweight"]["proposed_kind"] = "constant"
+    save_json(path, changed)
     with pytest.raises(ValueError, match="changed"):
         catalog.read_choices(path)
 

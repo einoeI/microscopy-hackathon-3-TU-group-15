@@ -10,7 +10,7 @@ from research import finalists as catalog
 from research import finalists_add as extra
 from research import finalists_package as package
 from research import finalists_report as audit
-from tests.helpers import grouped_cells
+from tests.helpers import choice_file, grouped_cells
 from trustfill.api import DATASETS
 from trustfill.metrics import METRICS
 from trustfill.storage import checksum, digest, save_json
@@ -80,14 +80,8 @@ def test_addition_cannot_invalidate_or_reuse_the_original_choices(tmp_path):
     )
     assert method["params"] == {"rule": "mix", "panel": 3, "checks": 2, "ridge": 0.02}
     assert "checkpoint" not in method
-    doc = {
-        "manifest": spec["manifest"],
-        "catalog_sha256": digest(spec),
-        "methods": {"strongweight": {}},
-    }
-    path = tmp_path / f"calibration-{digest(doc)}.json"
-    save_json(path, doc)
-    assert catalog.read_choices(path, spec) == doc["methods"]
+    path = choice_file(tmp_path, spec, {"strongweight": {}})
+    assert catalog.read_choices(path, spec) == {"strongweight": {}}
     with pytest.raises(ValueError, match="changed"):
         catalog.read_choices(path)
 

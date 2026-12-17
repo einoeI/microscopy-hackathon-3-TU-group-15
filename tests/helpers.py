@@ -11,7 +11,7 @@ import pytest
 
 from trustfill.adapters import checked_prediction
 from trustfill.api import DATASETS, MASKS, Case, Input, Prediction, Reconstructor
-from trustfill.storage import encode
+from trustfill.storage import checksum, digest, encode, save_json
 
 
 def assert_masked_prediction(
@@ -116,7 +116,6 @@ def prediction_bank(root):
     from research import finalmix_oof, lookup_oof, strongweight_generate
     from research import strongweight_oof as bank
     from trustfill import data
-    from trustfill.storage import checksum, digest, save_json
 
     cases = [bank_case(f, r) for f in range(data.FOLDS) for r in (0, 1)]
     info = strongweight_generate.provenance()
@@ -285,3 +284,10 @@ def region_model(choice, panels=None):
         d: {m: region_cell(len(names)) for m in MASKS} for d, names in panels.items()
     }
     return dict(choice=dict(choice), panels=panels, cells=cells)
+
+
+def choice_file(root, spec, methods):
+    doc = dict(manifest=spec["manifest"], catalog_sha256=digest(spec), methods=methods)
+    path = root / f"calibration-{digest(doc)}.json"
+    save_json(path, doc)
+    return path
