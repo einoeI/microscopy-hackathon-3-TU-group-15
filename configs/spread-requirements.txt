@@ -1,0 +1,2 @@
+# Optional for the cross-method tests. The analysis itself uses requirements-eval.txt.
+-r finalists-requirements.txt

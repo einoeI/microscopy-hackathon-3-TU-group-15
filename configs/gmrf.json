@@ -1,0 +1,38 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "median": {"predict": "trustfill.reference:median", "calibration": "constant"},
+    "linear": {"predict": "trustfill.reference:linear", "calibration": "constant"},
+    "axes_mask": {"predict": "trustfill.reference:axes", "calibration": "mask"},
+    "axes_distance": {"predict": "trustfill.reference:axes", "calibration": "distance"},
+    "biharmonic": {
+      "predict": "examples.biharmonic:predict",
+      "params": {"max_region_pixels": 65536, "max_depth": 8.0, "max_excursion": 1.0, "clip": false},
+      "calibration": "distance"
+    },
+    "biharmonic_mask": {
+      "predict": "examples.biharmonic:predict",
+      "params": {"max_region_pixels": 65536, "max_depth": 8.0, "max_excursion": 1.0, "clip": false},
+      "calibration": "mask"
+    },
+    "biharmonic_constant": {
+      "predict": "examples.biharmonic:predict",
+      "params": {"max_region_pixels": 65536, "max_depth": 8.0, "max_excursion": 1.0, "clip": false},
+      "calibration": "constant"
+    },
+    "gmrf": {
+      "predict": "examples.gmrf:predict",
+      "params": {"max_region_pixels": 65536, "max_depth": 8.0, "max_excursion": 1.0, "clip": false, "ridge": 0.0001, "n_exact": 1000, "mc_samples": 128, "mc_seed": 59, "min_stencils": 32, "max_ratio": 10.0},
+      "calibration": "scale"
+    },
+    "gmrf_aniso": {
+      "predict": "examples.gmrf:predict_aniso",
+      "params": {"max_region_pixels": 65536, "max_depth": 8.0, "max_excursion": 1.0, "clip": false, "ridge": 0.0001, "n_exact": 1000, "mc_samples": 128, "mc_seed": 59, "min_stencils": 32, "max_ratio": 10.0},
+      "calibration": "scale"
+    }
+  }
+}

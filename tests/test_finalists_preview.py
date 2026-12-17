@@ -1,0 +1,73 @@
+"""Deployment previews use five checked folds and cannot change the measured input."""
+
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from examples import fixedweight
+from research import finalists_preview as preview
+from tests.helpers import mixture_policy
+from trustfill.api import DATASETS, MASKS, Input, Prediction
+from trustfill.calibration import Calibrator
+
+
+def model(tv):
+    name = "tv" if tv else "harmonic"
+    return mixture_policy(
+        lambda d, tv: reversed(fixedweight.names(d, tv)), tv, **{name: 1.0}
+    )
+
+
+def test_named_average_preserves_simplex_with_one_optional_member():
+    parts = [model(False) for _ in range(4)] + [model(True)]
+    merged = preview.average(parts)
+    for d in DATASETS:
+        for m in MASKS:
+            w = merged["cells"][d][m]["weights"]
+            assert w["harmonic"] == 0.8
+            assert w["tv"] == 0.2
+            assert sum(w.values()) == 1
+            assert ("fourier" in w) == (d == "stem")
+    assert not parts[0]["tv"]
+    with pytest.raises(ValueError, match="five"):
+        preview.average(parts[:-1])
+    parts[0]["cells"]["stem"]["cutoff"]["route"] = "cell"
+    with pytest.raises(ValueError, match="common route"):
+        preview.average(parts)
+
+
+@pytest.mark.parametrize("recompute", [True, False])
+def test_local_preview_reuses_or_replaces_mean_and_recalibrates(tmp_path, recompute):
+    raw = np.array([[10, np.nan], [30, 50]], dtype=np.float32)
+    mask = np.isnan(raw)
+    img = SimpleNamespace(
+        dataset="afm_height",
+        image_id="one",
+        original_kind="blobs",
+        truth=raw,
+        original_mask=mask,
+    )
+    base = {"one__mean": np.nan_to_num(raw, nan=17)}
+    x = Input(raw, mask, "afm_height", "blobs", {}, 123)
+    cal = Calibrator("constant")
+    cal.update(
+        x, Prediction(base["one__mean"]), np.nan_to_num(raw, nan=20), mask, "training"
+    )
+
+    def predict(current):
+        assert current.seed == 123 and np.isnan(current.image[0, 1])
+        return Prediction(np.full_like(raw, 25))
+
+    result = preview.pack_channel(
+        tmp_path,
+        [img],
+        base,
+        {"one": {"seed": 123, "mask_kind": "blobs"}},
+        predict if recompute else None,
+        cal,
+    )
+    assert result["missing"] == 1
+    with np.load(tmp_path / "afm_height-payload.npz", allow_pickle=False) as packed:
+        assert packed["one__mean"].item() == (25 if recompute else 17)
+        assert packed["one__std"].item() == 3

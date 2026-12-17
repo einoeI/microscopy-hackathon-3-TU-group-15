@@ -1,0 +1,21 @@
+{
+  "method": {
+    "factory": "examples.regionprobe:build",
+    "calibration": "constant",
+    "provenance": "Issue #93. Frozen self panels and paired Train checkpoints from #76. Four random probes from #78, no depth reweighting.",
+    "sources": [
+      "configs/regionprobe.json",
+      "configs/regionprobe-requirements.txt",
+      "configs/regionweight-finalist.json",
+      "examples/regionweight.py",
+      "examples/nearprobe_masks.py",
+      "examples/nearprobe_memo.py",
+      "research/nearprobe_probes.py",
+      "research/nearprobe_geometry.py",
+      "research/nearweight_probes.py",
+      "research/regionprobe_probes.py",
+      "research/regionprobe_prepare.py"
+    ]
+  },
+  "levels": {"regionprobe": 3, "regionprobe_l1": 1}
+}

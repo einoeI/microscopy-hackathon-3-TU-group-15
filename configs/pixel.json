@@ -1,0 +1,44 @@
+{
+  "candidates": {
+    "harmonic": "configs/harmonic.json",
+    "nlm": "configs/lookup_candidates.json",
+    "patch": "configs/lookup_candidates.json",
+    "fourier": "configs/fourier.json"
+  },
+  "harmonic_commit": "f0fd88e369cb7833091ca7598f7c3dfb3e2e2669",
+  "reader_commit": "36c84318a9452b6c163f64069ed3563b22042493",
+  "reader_sha256": "2787e4428abaaffde2123b60dec350924387c6afb75fdeb9f59cdc5a2d200c3f",
+  "architectures": ["point", "cnn"],
+  "seeds": [152026, 152027, 152028],
+  "check_at": [2, 4, 8],
+  "batch": 16,
+  "learning_rate": 0.002,
+  "weight_decay": 0.0001,
+  "regularization": 0.0002,
+  "time_limit_s": 7200,
+  "method": {
+    "factory": "examples.pixel:build",
+    "params": {"device": "cuda"},
+    "calibration": "constant",
+    "provenance": "Issue #40, grouped inner Train only, fold-specific selection and refit in adjacent training.json.",
+    "sources": [
+      "configs/pixel.json",
+      "configs/pixel-requirements.txt",
+      "configs/selector-requirements.txt",
+      "configs/lookup.json",
+      "configs/lookup_candidates.json",
+      "configs/harmonic.json",
+      "configs/fourier.json",
+      "examples/harmonic.py",
+      "examples/nlm.py",
+      "examples/patch.py",
+      "examples/patch_control.py",
+      "examples/fourier.py",
+      "research/pixel_bank.py",
+      "research/pixel_fit.py",
+      "research/lookup_oof.py",
+      "research/lookup_fit.py",
+      "research/selector_fit.py"
+    ]
+  }
+}
