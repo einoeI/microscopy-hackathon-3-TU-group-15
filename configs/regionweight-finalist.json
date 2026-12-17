@@ -1,0 +1,16 @@
+{
+  "commit": "10638fefe72b1b86d13ff1261acb55a54de076d0",
+  "config": "configs/regionweight.json",
+  "experiment": "research.regionweight_fit:experiment",
+  "checkpoint": "regionweight/{stage}/{fold}/model.pt",
+  "quick": [
+    "0051b2e77c547207522f0913cb89700a4fe6b2cda7579f43f42ff42ff035f0e0"
+  ],
+  "full": [
+    "2b96667859a34dca77d51b541ca1f1b8d7c26f290a1c2d226a5066827f226ebd",
+    "269d7c36efe26d3139126678595bb60e7e2272d446fef116b3b35d8050636e55",
+    "e9d9bad5ab5df973c4bd930dae98650c44b782a2e2cfe69337a99952d05ebd59",
+    "ee5bca9b33396b1fe7dd7c172507f035989c1202a156fc9ff320fec75c70e250",
+    "66ceb66000d68858688e22067dd692ac0ba658f54320c7abd2497e53cc0dce00"
+  ]
+}
