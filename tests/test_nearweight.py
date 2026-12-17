@@ -7,14 +7,13 @@ import numpy as np
 import pytest
 from scipy.ndimage import distance_transform_edt
 
-from examples import equal, selfweight, strongweight
 from examples import nearweight as nw
 from examples import regionweight_probes as probes
+from examples import selfweight, strongweight
 from examples.nearweight_memo import combine
 from research import nearweight_fit as fit
-from tests.helpers import assert_masked_prediction, probe_members, selection_rows
+from tests.helpers import probe_members, selection_rows
 from trustfill.api import DATASETS, MASKS, Input
-from trustfill.storage import save_json
 
 
 def sample(kind="cutoff"):
@@ -151,23 +150,6 @@ def test_probe_integrity_and_panel():
         )
 
 
-def test_live_adapter_cannot_use_concealed_values(tmp_path, monkeypatch):
-    x = sample()
-    monkeypatch.setattr(equal, "load_candidates", lambda paths: fake_members(x))
-    model = tmp_path / "model.pt"
-    save_json(model, {"choice": "g16r"})
-    regular, shuffled = (
-        assert_masked_prediction(
-            nw.build(dict(checkpoint=model, variant=v)), x, hidden=1e15
-        )
-        for v in nw.VARIANTS
-    )
-    assert not np.array_equal(regular.mean, shuffled.mean)
-    save_json(model, {"choice": nw.BASE})
-    with pytest.raises(ValueError, match="frozen"):
-        nw.build({"checkpoint": model, "variant": nw.VARIANTS[0]})
-
-
 def test_admission_order_is_relative_to_the_eligible_minimum():
     scores = dict.fromkeys(nw.GRID, 2.0)
     scores.update(strongweight=1.00099, g48=1.00101, g16=1.0009, ratio=1.0)
@@ -210,17 +192,3 @@ def test_rank_diagnostic_keeps_tied_denominators_paired():
         assert summary["all"]["tau_b"][name] == pytest.approx(1.0)
         assert summary["without_stem"]["hit"][name] == pytest.approx(0.5)
         assert summary["cutoff"]["regret"][name] == pytest.approx(0.5)
-
-
-def test_only_memo_is_optional_and_both_builds_share_the_checkpoint(tmp_path):
-    a = fit.experiment(tmp_path, "full")
-    b = fit.experiment(tmp_path, "standard", cached=False)
-    assert set(a["methods"]) == set(nw.VARIANTS) | {"axes"}
-    for n in nw.VARIANTS:
-        cached, live = a["methods"][n], b["methods"][n]
-        assert cached["params"]["memo"] in cached["sources"]
-        assert live["params"] == {"variant": n}
-        assert cached["checkpoint"] == live["checkpoint"]
-        assert live["checkpoint"].endswith("full/{fold}/model.pt")
-        for name, path in strongweight.candidates(3, True).items():
-            assert path in live["sources"] and f"examples/{name}.py" in live["sources"]

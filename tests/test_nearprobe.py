@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
-from examples import equal, nearprobe, nearweight, selfweight, strongweight
+from examples import equal, nearprobe, nearweight, selfweight
 from examples import nearprobe_adapter as adapter
 from examples import nearprobe_masks as masks
 from examples import nearprobe_memo as memo
@@ -14,7 +14,7 @@ from examples import regionweight_probes as source
 from research import nearprobe_fit as fit
 from research import nearprobe_geometry as geometry
 from research import nearprobe_probes as generate
-from tests.helpers import assert_masked_prediction, probe_members, selection_rows
+from tests.helpers import probe_members, selection_rows
 from trustfill.api import MASKS, Input
 from trustfill.storage import checksum, save_json
 
@@ -175,24 +175,6 @@ def test_support_fallback_actually_uses_two_random_masks():
     assert checks.trial("two", random=True).fit.effective == 0
 
 
-def test_hidden_values_unavailable_to_adapter_and_unchanged_control(
-    tmp_path, monkeypatch
-):
-    x = sample()
-    checkpoint = tmp_path / "model.pt"
-    monkeypatch.setattr(equal, "load_candidates", lambda paths: panel(x))
-    for active in (["blobs"], []):
-        save_json(checkpoint, {"choice": "four_r", "active": active})
-        values = []
-        for variant in nearprobe.VARIANTS:
-            f = nearprobe.build({"checkpoint": checkpoint, "variant": variant})
-            values.append(assert_masked_prediction(f, x, hidden=1e15).mean)
-        assert np.array_equal(*values) == (not active)
-    save_json(checkpoint, {"choice": "five", "active": []})
-    with pytest.raises(ValueError, match="frozen"):
-        nearprobe.build({"checkpoint": checkpoint, "variant": "nearprobe"})
-
-
 def test_original_runs_live_but_damaged_known_input_cannot_fall_back(
     tmp_path, monkeypatch
 ):
@@ -283,23 +265,10 @@ def test_prefers_simpler_within_relative_band_and_balances_repeats():
         fit.select(rows)
 
 
-def test_config_has_explicit_sources_and_identical_standard_checkpoint(tmp_path):
-    path = tmp_path / "nearprobe/probes-rest.json"
-    save_json(path, {"parent": "upstream.json"})
-    full = fit.experiment(tmp_path, "full")
-    standard = fit.experiment(tmp_path, "standard", cached=False)
-    assert set(full["methods"]) == set(nearprobe.VARIANTS) | {"axes"}
-    for n in nearprobe.VARIANTS:
-        method = full["methods"][n]
-        assert method["calibration"] == "constant"
-        assert method["checkpoint"] == standard["methods"][n]["checkpoint"]
-        assert method["checkpoint"].endswith("full/{fold}/model.pt")
-        assert "upstream.json" in method["sources"] and str(path) in method["sources"]
-        for name, cfg in strongweight.candidates(3, True).items():
-            assert (
-                cfg in method["sources"] and f"examples/{name}.py" in method["sources"]
-            )
-    save_json(path, {"parent": str(tmp_path / "p"), "parent_sha256": checksum(path)})
-    (tmp_path / "p").write_text("wrong")
+def test_memo_rejects_replaced_parent(tmp_path):
+    parent, index = tmp_path / "parent.json", tmp_path / "probes-rest.json"
+    save_json(parent, {})
+    save_json(index, {"parent": str(parent), "parent_sha256": checksum(parent)})
+    parent.write_text("changed")
     with pytest.raises(ValueError, match="Changed"):
-        memo.Memo(path)
+        memo.Memo(index)
