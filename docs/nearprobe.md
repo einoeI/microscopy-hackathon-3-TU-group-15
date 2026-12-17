@@ -1,4 +1,4 @@
-# Lochnähe 2 · Vier Zufallsmasken helfen, Ringkopien kosten Genauigkeit
+# Lochnähe 2 · Vier Zufallsmasken helfen, der Ring mit Rasterergänzung nicht
 
 **Vier statt zwei zufällige Prüfmasken senken die NRMSE.** Das zeigt sich ohne Tiefengewichtung auf allen fünf überlappenden Trainingsmengen. In den beiden Außenfolds mit diesem direkten Vergleich sinkt die NRMSE um 0,000160 (Fold 1) und 0,000259 (Fold 2). In den übrigen drei Folds ändert sich gegenüber strongweight auch die Tiefengewichtung r. Der Full-Gewinn lässt sich daher nur zum Teil der Maskenzahl allein zuordnen.
 
@@ -38,7 +38,7 @@ Gepaarte Full-Differenzen in Millionsteln. Negative Werte sprechen für die zuer
 
 - **Maskenzahl.** In Fold 1 und 2 ist die einzige Änderung gegenüber strongweight die Zahl der Zufallsmasken. Die NRMSE-Differenz bleibt bei allen zulässigen Gruppenauslassungen negativ. Die Spannweiten betragen 0,000106 bzw. 0,000157. Für die weniger vorbelasteten Folds 0 und 1 zusammen, ohne STEM, liegt die Kontrolle um 0,000108 vorn. Hier ist r in Fold 0 aktiv.
 - **Maskenart.** Cutoff erklärt 65,5 % des Full-Vorteils der Kontrolle gegen strongweight, davon entfallen 34,7 Prozentpunkte auf STEM-Cutoff. Der Beitrag einer Maskenart ist ihre Differenz geteilt durch sechs, der einer Zelle ihre Differenz geteilt durch 30. Ohne Cutoff bleiben −0,000060 NRMSE für Zufall. Beim Ring bleiben +0,000003 mit Spannweite 0,000028, also **kein belastbarer Unterschied** zu strongweight. Die Zufallskontrolle verschlechtert Einzelpixel leicht (+0,000004). Bei zufälligen Linien gibt es für sie keinen belastbaren Unterschied zu strongweight.
-- **Platzierung.** Bei gleicher Zahl und Gewichtung erhöht der Ring die NRMSE auf Lakes um 0,000165, bei Blobs um 0,000137 und bei zufälligen Linien um 0,000015. In 714 der 1.830 Fälle mit aktiver Suche fällt jede Prüfmaske auf Zufall zurück, in 1.101 Fällen kommen Kopien und Zufall zum Einsatz. Nur 15 Fälle nutzen ausschließlich Kopien. Für die drei übrigen Maskenarten sind die NRMSE-Werte identisch. Der CRPS kann auch dort leicht abweichen, weil die Streuung je Verfahren über mehrere Maskenarten geschätzt wird.
+- **Platzierung.** Bei gleicher Zahl und Gewichtung erhöht der Ring die NRMSE auf Lakes um 0,000165, bei Blobs um 0,000137 und bei zufälligen Linien um 0,000015. In 714 der 1.830 Fälle mit aktiver Suche fällt jede Prüfmaske auf Zufall zurück, in 1.101 Fällen kommen Kopien und Zufall zum Einsatz. Nur 15 Fälle nutzen ausschließlich Kopien. Der Vergleich gilt daher für Kopien samt Rasterergänzung, [nicht für reine Formkopien](#grenzen). Für die drei übrigen Maskenarten sind die NRMSE-Werte identisch. Der CRPS kann auch dort leicht abweichen, weil die Streuung je Verfahren über mehrere Maskenarten geschätzt wird.
 - **Einfachere Kontrollen.** Bei gleicher konstanter Kalibrierung erreichen harmonic 0,060021, Glättung allein 0,062635, gleiche Gewichte 0,058987 und harte Kandidatenwahl 0,057093 NRMSE. Die Messung spricht für die Mischung mit mehr Prüfstellen. Die direkte Berechnung kostet bei vier Masken auf der Pilotstichprobe fast doppelt so viel Zeit wie strongweight.
 
 ## Kalibrierung und Rückfälle
@@ -94,6 +94,8 @@ NRMSE / CRPS mit constant. Der Runner summiert die gespeicherten Inferenzzeiten 
 - Höchstens vier Prozesse mit je einem Rechenthread. Die alle zwei Sekunden erfasste Summe des residenten Speichers erreichte 2,08 GiB, die Summe der vier Einzelspitzen höchstens 2,47 GiB. Keine GPU. Die lokalen Dateien belegen einschließlich Testumgebung und Vorschau rund 14,5 GiB.
 
 ## Grenzen
+
+**Ring heißt hier Kopie mit Rasterergänzung.** Passende Kopien decken bei Lakes 55 %, bei Blobs 67 % und bei zufälligen Linien 5 % der Prüffläche ab. Den Rest füllt ein zeilenweise abgeschnittenes Stück des Zufallsvorschlags. Ob der Nachteil von den Kopien oder von dieser Ergänzung kommt, lässt sich nicht trennen. Reine Formkopien hatten in fast allen Bildern zu wenig Platz.
 
 **Explorativ.** Zu Beginn waren acht vollständige Ensemblevergleiche auf denselben Fällen bekannt, je einer aus [#35](selector.md), [#37](lookup.md), [#39](fixedweight.md), [#40](pixel.md), [#61](strongweight.md), [#62](cascade.md), [#69](finalmix.md) und [#77](nearweight.md). #76 lief parallel. [#34](selfweight.md) und [#38](equal.md) nutzten überlappende Teilmengen. Die vielen Varianten erhöhen das Risiko eines Zufallsgewinns.
 
