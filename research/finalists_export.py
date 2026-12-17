@@ -114,6 +114,11 @@ def rehearse(run, name, choice):
         name = catalog.variant(name, kind)
         if read(run / name / "0/calibration.json") != fold["states"][kind]:
             raise ValueError("Standard calibration differs from the prespecified model")
+    return export_verified(run, name)
+
+
+def export_verified(run, name):
+    """Time the stock offline export separately from package verification."""
     start = time.perf_counter()
     folder = export(run, name, 0)
     elapsed = time.perf_counter() - start
@@ -134,6 +139,7 @@ def rehearse(run, name, choice):
     receipt = run / "exports" / f"checked-{name}-{folder.name}.json"
     save_json(receipt, result)
     print(receipt)
+    return receipt
 
 
 if __name__ == "__main__":

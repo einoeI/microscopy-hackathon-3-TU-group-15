@@ -119,7 +119,6 @@ def verify_files(folder):
 
 
 def preview(receipt, name, choice):
-    spec = catalog.settings()
     selection = catalog.read_choices(choice)[name]
     run = receipt.parent.parent
     info = read(run / "run.json")
@@ -138,25 +137,43 @@ def preview(receipt, name, choice):
         or verify(base, run, label) != trial["channels"]
     ):
         raise ValueError("Invalid source package")
+    return pack_verified(run, base, label, name, selection, choice)
+
+
+def pack_verified(run, base, label, name, selection, choice, *, pooled=True):
+    """Reuse a checked export, applying pooled or fold-specific sigma in isolation."""
+    spec = catalog.settings()
+    info = read(run / "run.json")
+    cfg = info["config"]
     records = read(base / "export.json")["images"]
     source = Path(info["source"])
     manifest, cases = data.load(source, run.parent / "dataset")
     images = list(data._images(source))
-    state = selection["pooled_calibration"][selection["proposed_kind"]]
+    if pooled:
+        if name == "finalmix":
+            raise ValueError("A single finalmix fold cannot represent a final mixture")
+        kind = selection["proposed_kind"]
+        state = selection["pooled_calibration"][kind]
+        expected = cases
+    else:
+        fold = selection["folds"]["0"]
+        kind = fold["selected"]
+        state = fold["states"][kind]
+        expected = data.select(cases, "full", 0, "calibration")
     if (
         manifest != spec["manifest"]
-        or state["kind"] != selection["proposed_kind"]
-        or state["cases"] != len(cases)
-        or state["images"] != len(images)
+        or state["kind"] != kind
+        or state["cases"] != len(expected)
+        or state["images"] != len({c.image_id for c in expected})
     ):
-        raise ValueError("Incomplete pooled calibration")
-    parent = run.parent / "previews" / name
+        raise ValueError("Incomplete calibration")
+    parent = run.parent / ("previews" if pooled else "fold0-packages") / name
     parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=parent) as tmp:
         folder = Path(tmp) / "package"
         folder.mkdir()
         predict = None
-        if name == "fixedweight":
+        if name == "fixedweight" and pooled:
             predict = build_mixture(folder, cfg["methods"][label], cases, spec)
         summaries = {}
         for d in DATASETS:
@@ -176,6 +193,7 @@ def preview(receipt, name, choice):
             "channels": summaries,
             "mean": "average-of-five" if predict else "unchanged",
             "calibration": state,
+            "calibration_scope": "all-five" if pooled else "fold-0",
             "choice_sha256": checksum(choice),
             "source_export": base.name,
             "source_run_sha256": checksum(run / "run.json"),

@@ -125,7 +125,7 @@ def paired(rows, baseline, cases, name, candidates):
         key = c.case_id
         for v in [*old.values(), *new.values()]:
             row = v[key]
-            if any(
+            if row["n_holdout"] != old["axes"][key]["n_holdout"] or any(
                 row[k] != getattr(c, k)
                 for k in (
                     "dataset",
@@ -144,7 +144,11 @@ def paired(rows, baseline, cases, name, candidates):
     for other in candidates:
         a, b = new[name + "_selected"], old[other + "_selected"]
         values = [
-            (c, 1, [a[c.case_id][k] - b[c.case_id][k] for k in ("nrmse", "crps")])
+            (
+                c,
+                a[c.case_id]["n_holdout"],
+                [a[c.case_id][k] - b[c.case_id][k] for k in ("nrmse", "crps")],
+            )
             for c in cases
         ]
         comparison = {}
@@ -201,6 +205,18 @@ def combine(root, name, source):
     current = oof.read(folder / "summary.json")
     rows = oof.read(folder / "cases.json")
     cases = oof.dataset(source, root)
+    inventory = {
+        k: current[k]
+        for k in (
+            "manifest",
+            "case_ids",
+            "case_ids_sha256",
+            "ranking",
+            "ranking_sha256",
+        )
+    }
+    inventory["models"] = {name: current["models"][name]}
+    inventory["sources"] = {folder.name: checksum(folder / "summary.json")}
     baseline = []
     others = []
     sources = [("comparison", ["harmonic", "wavelet", "fixedweight"])]
@@ -217,6 +233,14 @@ def combine(root, name, source):
             != current["models"]["axes"]["means_sha256"]
         ):
             raise ValueError(f"{label}: different cases, ranking or axes predictions")
+        inventory["sources"][label] = checksum(root / label / "summary.json")
+        inventory["models"].update(
+            {
+                k: v
+                for k, v in prev["models"].items()
+                if k != "axes" or label == "comparison"
+            }
+        )
         others.extend(names)
         wanted = {n + "_selected" for n in names}
         if label == "comparison":
@@ -230,6 +254,7 @@ def combine(root, name, source):
     combined = audit.summaries(
         baseline + [r for r in rows if r["method"] == name + "_selected"]
     )
+    save_json(folder / "inventory.json", inventory)
     save_json(folder / "paired.json", {"comparisons": differences, "study": combined})
     for key, stats in differences.items():
         print(key, stats["all/all"], stats["folds/01/without_stem"], flush=True)
