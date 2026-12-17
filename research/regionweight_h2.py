@@ -119,6 +119,9 @@ def summarize(root, cases):
         ):
             if subset:
                 result[key] = stats.paired(subset)
+                other = [(c, v) for c, v in subset if c.dataset != "stem"]
+                if other:
+                    result[key + "_without_stem"] = stats.paired(other)
         return result
 
     for fold in range(5):

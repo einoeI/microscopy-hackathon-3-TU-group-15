@@ -186,6 +186,34 @@ def paths(case, arrays, rows, meta, base_meta, pi_h, policy):
         yield f"dominant/{i}/{labels[i]}", n, scores
 
 
+def controls(case, rows, meta):
+    """Report each control's own error against axes on its supported cases."""
+    count = int(case.holdout.sum())
+    l1 = meta[IMAGE]
+    yield (
+        "l1/" + l1["routes"][0],
+        count,
+        lookup_report.scores(rows, (IMAGE, "axes")),
+    )
+    learned = meta[LEARNED]
+    pair = lookup_report.scores(rows, (LEARNED, "axes"))
+    yield "control/" + learned["anchor"], count, pair
+    for j, (route, mass) in enumerate(
+        zip(learned["anchor_regions"], learned["mass"], strict=True)
+    ):
+        if mass > 0:
+            yield f"control/{j}/{route}", count, pair
+
+
+def aligned_weights(info, panel):
+    """Keep weight variances comparable if a member fails in only one image."""
+    result = {k: v for k, v in info.items() if k != "candidates"}
+    padded = np.zeros((len(info["weights"]), len(panel)))
+    padded[:, [panel.index(n) for n in info["names"]]] = info["weights"]
+    result.update(names=panel, weights=padded.tolist())
+    return result
+
+
 def region_errors(case, arrays, pi_h):
     """Nearest centre defines disjoint diagnostics only. Prediction always stays soft."""
     winner = pi_h.argmax(axis=0)
@@ -217,7 +245,9 @@ def reduce_diagnostics(cases, values):
             regions[c.mask_kind + "/" + region].append((c, n, scores))
         for route, n, scores in report["paths"]:
             routes[route].append((c, n, scores))
-            if route.startswith(("has_region/", "case/", "dominant/", "reason/")):
+            if route.startswith(
+                ("has_region/", "case/", "dominant/", "reason/", "control/", "l1/")
+            ):
                 routes[c.mask_kind + "/" + route].append((c, n, scores))
     return {
         "weights": group_by_mask(metadata, spread),

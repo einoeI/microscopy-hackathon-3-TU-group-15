@@ -73,6 +73,7 @@ def rows():
 
 
 def test_solver_screen_excludes_held_partition():
+    pytest.importorskip("sklearn")
     pairs = rows()
     train, held = list(selector_fit.inner_splits(pairs, 0))[2]
     panel, _ = regionweight_data.choose_members(train)
@@ -93,6 +94,7 @@ def test_solver_screen_excludes_held_partition():
 
 
 def test_leakage_and_missing_partitions_rejected():
+    pytest.importorskip("sklearn")
     pairs = rows()
     with pytest.raises(ValueError, match="three Train"):
         list(selector_fit.inner_splits(pairs, 1))

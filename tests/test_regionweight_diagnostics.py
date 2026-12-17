@@ -117,3 +117,47 @@ def test_routes_count_only_contributing_members_and_separate_overlap():
     assert "member/wavelet" not in labels
     assert "reason/deep_only" not in labels
     assert "case/partial_anchor" in labels
+
+
+def test_member_failure_does_not_shift_columns_between_images():
+    result = diag.aligned_weights(
+        {"names": ["a", "c"], "weights": [[0.25, 0.75]], "candidates": {}},
+        ["a", "b", "c"],
+    )
+    assert result == {"names": ["a", "b", "c"], "weights": [[0.25, 0, 0.75]]}
+
+
+def test_control_routes_score_the_corresponding_control():
+    _, image, learned = rw.VARIANTS
+    c = item(0, 0, 0)
+    c.holdout = np.ones((1, 2), dtype=bool)
+    rows = {
+        n: {"nrmse": k, "crps": 0.1} for k, n in enumerate((image, learned, "axes"))
+    }
+    meta = {
+        image: {"routes": ["fit"]},
+        learned: {
+            "anchor": "cell",
+            "anchor_regions": ["region", "fallback_cell", "fallback_cell"],
+            "mass": [1.5, 0.5, 0],
+        },
+    }
+    pairs = {label: pair for label, _, pair in diag.controls(c, rows, meta)}
+    assert pairs["l1/fit"] == [0, 0.1, 2, 0.1]
+    assert pairs["control/1/fallback_cell"] == [1, 0.1, 2, 0.1]
+    assert "control/2/fallback_cell" not in pairs
+
+
+def test_deployment_width_tie_or_single_group_flip_is_not_a_win():
+    group = {
+        "groups": 4,
+        "omissions": 4,
+        "delta": [-0.125, -0.02],
+        "high": [-0.01, 0],
+        "width": [0.125, 0],
+    }
+    assert not stats.wins(group)
+    assert stats.stable_without_stem(group)
+    assert stats.wins(dict(group, width=[0.1, 0]))
+    assert not stats.stable_without_stem(dict(group, high=[0, 0]))
+    assert not stats.stable_without_stem(dict(group, omissions=3))

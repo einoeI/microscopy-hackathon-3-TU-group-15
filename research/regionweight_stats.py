@@ -51,6 +51,30 @@ def subsets(rows):
         for key, selected in {
             "all": rows,
             "without_stem": [(c, v) for c, v in rows if c.dataset != "stem"],
+            "without_cutoff": [(c, v) for c, v in rows if c.mask_kind != "cutoff"],
+            "stem_cutoff": [
+                (c, v)
+                for c, v in rows
+                if c.mask_kind == "cutoff" and c.dataset == "stem"
+            ],
         }.items()
         if selected
     }
+
+
+def wins(comparison):
+    """#32 prioritizes NRMSE. A tie with the deletion width favours simplicity."""
+    return (
+        comparison["omissions"] > 0
+        and comparison["delta"][0] < -comparison["width"][0]
+        and comparison["high"][0] < 0
+    )
+
+
+def stable_without_stem(comparison):
+    """The extra #76 condition is a strict advantage in *every* omission."""
+    return (
+        comparison["groups"] == comparison["omissions"] > 0
+        and comparison["delta"][0] < 0
+        and comparison["high"][0] < 0
+    )

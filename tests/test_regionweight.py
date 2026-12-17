@@ -211,6 +211,7 @@ def test_inner_memo_rejects_modified_file_wrong_seed_and_wrong_mask(tmp_path):
 
 
 def test_live_factory_can_process_a_new_image_without_a_probe_bank(tmp_path):
+    pytest.importorskip("pywt")
     from research import regionweight_fit as fit
 
     config = fit.experiment(tmp_path, "full", cached=False)["methods"]["regionweight"]

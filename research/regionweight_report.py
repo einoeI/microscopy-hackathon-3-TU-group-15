@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -70,6 +71,17 @@ def choices(full, strong, strong_choice):
         path = (strong if name == STRONG else full) / "run.json"
         if table["run_sha256"] != checksum(path):
             raise ValueError("Different calibration source")
+        for fold in range(5):
+            item = table["folds"][str(fold)]
+            if (
+                item["calibration_fold"] != (fold + 1) % 5
+                or item["selected"] not in item["states"]
+                or item["selected"]
+                != finalists_calibration.choose(
+                    item["inner_crps"], finalists.settings()
+                )
+            ):
+                raise ValueError(f"{name}/{fold}: different calibration rule")
     return tables
 
 
@@ -184,14 +196,18 @@ def check_fold(
             arrays[name], meta[name] = (mu, sd), info
             if name in rw.VARIANTS:
                 policy = rw.policy_for(model["choice"], name)
-                p, field = rw.predict_from(x, names, cell, policy, outer, raw)
+                failures = info["failed"]
+                if not failures.keys() <= set(names):
+                    raise ValueError(f"{name}: unknown member failure")
+                available = {n: v for n, v in outer.items() if n not in failures}
+                p, field = rw.predict_from(x, names, cell, policy, available, raw)
                 expected = {
                     n: fixedweight.path_metadata(source_meta[n])
                     for n in p.metadata["names"]
                 }
                 if (
                     not np.array_equal(p.mean.astype(np.float32), mu)
-                    or info != dict(p.metadata, candidates=expected, failed={})
+                    or info != dict(p.metadata, candidates=expected, failed=failures)
                     or np.min(field) < 0
                     or np.max(np.abs(field.sum(axis=0) - 1)) > 1e-12
                 ):
@@ -206,7 +222,7 @@ def check_fold(
                             raise ValueError("Different Standard metadata")
             if name == "axes" and oof.mean_hash(mu) != members["axes"]["sha256"]:
                 raise ValueError("Different reference")
-            for label, kind, _, _, result in audit.score_variants(
+            for label, kind, state, calibrated, result in audit.score_variants(
                 c,
                 x,
                 name,
@@ -220,6 +236,8 @@ def check_fold(
                 metrics[label] = {m: result[m] for m in FIELDS}
                 if kind == selected[name] and name != "axes":
                     metrics[name + "_chosen"] = metrics[label]
+                    if name == MAIN:
+                        chosen = (state, (mu, calibrated), result)
         pi = rw.membership(x.mask_kind, 3, rw.depth(x, x.mask))
         if (
             fold == 0
@@ -233,6 +251,21 @@ def check_fold(
         paths = list(
             diag.paths(c, arrays, rows, meta, source_meta, pi_h, model["choice"])
         )
+        paths.extend(diag.controls(c, rows, meta))
+        state, candidate, result = chosen
+        sigma = defaultdict(list)
+        audit.paired_paths(
+            sigma,
+            c,
+            x,
+            state,
+            "chosen",
+            candidate,
+            arrays["axes"],
+            [r[m] for r in (result, rows["axes"]) for m in ("nrmse", "crps")],
+            (),
+        )
+        paths.extend((k, n, s) for k, entries in sigma.items() for _, n, s in entries)
         values[key] = {
             "paths": paths,
             "regions": list(diag.region_errors(c, arrays, pi_h)),
@@ -245,7 +278,7 @@ def check_fold(
                 [outer[n] for n in meta[MAIN]["names"]],
             ),
             "probe_s": sum(sum(t["seconds"][n] for n in names) for t in raw[1]),
-            "weights": {k: v for k, v in meta[MAIN].items() if k != "candidates"},
+            "weights": diag.aligned_weights(meta[MAIN], names),
             "scores": metrics,
         }
         if len(values) % 100 == 0:
@@ -339,17 +372,36 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
         ]
         comparison = {"all": stats.subsets(entries)}
         if b in (IMAGE, STRONG, LEARNED, STRONG + "_chosen", IMAGE + "_chosen"):
+            comparison["folds01"] = stats.subsets(
+                [(c, v) for c, v in entries if c.fold < 2]
+            )
             for fold in range(5):
                 comparison[str(fold)] = stats.subsets(
                     [(c, v) for c, v in entries if c.fold == fold]
                 )
         comparisons[a + "-" + b] = comparison
+    # No decisions about deployment can change the evaluated cases or means.
+    simple = ("harmonic", "wavelet", "fixedweight", STRONG)
+    rules = {n: stats.wins(comparisons[MAIN + "-" + n]["all"]["all"]) for n in simple}
+    no_stem = comparisons[MAIN + "-" + STRONG]["all"]["without_stem"]
+    free = [
+        oof.read(fit.folder(root, "full", k) / "training.json")["unrestricted"]
+        for k in range(5)
+    ]
+    decision = {
+        "versus_simpler": rules,
+        "stable_without_stem": stats.stable_without_stem(no_stem),
+        "free_prefers_image_regions": all(
+            p["rule"] in ("self", "both") and p["level"] > 1 for p in free
+        ),
+    }
     probe_time = {
         str(fold): sum(values[c.case_id]["probe_s"] for c in cases if c.fold == fold)
         for fold in range(5)
     }
     probe_time["all"] = sum(probe_time.values())
     result = {
+        "decision": decision,
         "runs": runs,
         "references": references,
         "summary": summary,
