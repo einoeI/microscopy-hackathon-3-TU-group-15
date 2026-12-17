@@ -470,6 +470,8 @@ def main(argv=None):
     if manifest != info["manifest"]:
         raise ValueError("Changed dataset")
     folds = [k for k in info["folds"] if available(args.run, info, cases, k, mode)]
+    if not folds:
+        raise SystemExit("No rotation with complete raw predictions yet")
     choices, rows, records = {}, [], []
     for fold in folds:
         choice = calibration_fold(args.run, info, cases, fold, mode)
