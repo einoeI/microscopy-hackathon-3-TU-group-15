@@ -18,6 +18,7 @@ from research import regionweight_data as rd
 from research import regionweight_diagnostics as diag
 from research import regionweight_fit as fit
 from research import regionweight_stats as stats
+from research.ensemble_report import FIELDS
 from research.lookup_fit import id_hash
 from trustfill.api import DATASETS
 from trustfill.calibration import Calibrator
@@ -26,7 +27,6 @@ from trustfill.storage import checksum, digest, save_json
 
 MAIN, IMAGE, LEARNED = rw.VARIANTS
 STRONG = "strongweight"
-FIELDS = ("nrmse", "crps", "ssim", "coverage_90")
 
 
 def verify_freeze(root, full, cases):
@@ -299,7 +299,7 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
     ):
         raise ValueError("Incompatible single-member reference set")
     values = ensemble.checked_records(folder, cases)
-    paired, table = {}, []
+    paired = {}
     for c in cases:
         key = c.case_id
         row = pairs[key]
@@ -319,22 +319,8 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
         if c.dataset == "stem":
             row["fourier"] = base[key]["fourier"]
         row.update(values[key]["scores"])
-        paired[key] = {n: {k: v[k] for k in FIELDS} for n, v in row.items()}
-        for name, fields in paired[key].items():
-            table.append(
-                dict(
-                    method=name,
-                    fold=c.fold,
-                    dataset=c.dataset,
-                    mask_kind=c.mask_kind,
-                    image_id=c.image_id,
-                    **fields,
-                )
-            )
-    summary = audit.summaries(table)
-    for scope, methods in summary.items():
-        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
-            methods.pop("fourier", None)
+        paired[key] = ensemble.report_scores(row)
+    summary = ensemble.summaries(cases, paired)
     comparisons = {}
     for a, b in (
         (MAIN, IMAGE),
@@ -347,10 +333,7 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
         (MAIN, "fixedweight"),
         (MAIN, "finalmix"),
     ):
-        entries = [
-            (c, [paired[c.case_id][n][m] for n in (a, b) for m in ("nrmse", "crps")])
-            for c in cases
-        ]
+        entries = ensemble.paired_rows(cases, paired, a, b)
         comparison = {"all": stats.subsets(entries)}
         if b in (IMAGE, STRONG, LEARNED, STRONG + "_chosen", IMAGE + "_chosen"):
             comparison["folds01"] = stats.subsets(

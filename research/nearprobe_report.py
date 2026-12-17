@@ -337,7 +337,7 @@ def combine(
     )
     refs = references(cases, pairs, strong, stage1, strong_choice, finalmix)
     records = ensemble.checked_records(folder, cases)
-    scores, table = {}, []
+    scores = {}
     for c in cases:
         key = c.case_id
         checked = records[key]["scores"]
@@ -345,22 +345,8 @@ def combine(
             if any(pairs[key][n][m] != checked[n][m] for m in previous.FIELDS):
                 raise ValueError("Different native scores")
         row = pairs[key] | checked
-        scores[key] = {n: {m: r[m] for m in previous.FIELDS} for n, r in row.items()}
-        for name, metrics in scores[key].items():
-            table.append(
-                dict(
-                    method=name,
-                    fold=c.fold,
-                    image_id=c.image_id,
-                    dataset=c.dataset,
-                    mask_kind=c.mask_kind,
-                    **metrics,
-                )
-            )
-    summary = audit.summaries(table)
-    for scope, methods in summary.items():
-        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
-            methods.pop("fourier", None)
+        scores[key] = ensemble.report_scores(row)
+    summary = ensemble.summaries(cases, scores)
     contrasts = {}
     for a, b in (
         (MAIN, CONTROL),

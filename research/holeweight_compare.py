@@ -14,7 +14,6 @@ from research import lookup_oof as oof
 from research import regionweight_report as previous
 from research import regionweight_stats as stats
 from research.lookup_fit import id_hash
-from research.lookup_report import scores as pair_scores
 from trustfill.api import MASKS
 from trustfill.metrics import METRICS
 from trustfill.storage import checksum, save_json
@@ -224,16 +223,11 @@ def compare(cases, scores, records, name):
                     "multiple",
                 ):
                     continue
-                rows = [
-                    (c, pair_scores(scores[c.case_id], (left, right))) for c in selected
-                ]
+                rows = ensemble.paired_rows(selected, scores, left, right)
                 result[right][scope] = stats.paired(rows)
-    stem = [
-        (c, pair_scores(scores[c.case_id], (MAIN, "fourier")))
-        for c in cases
-        if c.dataset == "stem"
-    ]
-    result["fourier"] = {"stem": stats.paired(stem)}
+    stem = [c for c in cases if c.dataset == "stem"]
+    rows = ensemble.paired_rows(stem, scores, MAIN, "fourier")
+    result["fourier"] = {"stem": stats.paired(rows)}
     return result
 
 
@@ -283,7 +277,7 @@ def combine(
                 raise ValueError(f"{key}: changed one-group control")
         for suffix in ("", "_distance"):
             row["single" + suffix] = row[control + suffix]
-        scores[key] = {n: {m: v[m] for m in previous.FIELDS} for n, v in row.items()}
+        scores[key] = ensemble.report_scores(row)
     paired = compare(cases, scores, records, name)
     free = [
         oof.read(fit.folder(root, "full", k) / "training.json")["free"]

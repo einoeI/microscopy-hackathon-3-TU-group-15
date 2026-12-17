@@ -6,8 +6,11 @@ from research import finalists, finalists_calibration
 from research import finalists_report as audit
 from research import lookup_oof as oof
 from research.lookup_fit import id_hash
+from research.lookup_report import scores as pair_scores
 from trustfill import data
 from trustfill.storage import checksum
+
+FIELDS = ("nrmse", "crps", "ssim", "coverage_90")
 
 
 def native_run(run, config, cases):
@@ -74,3 +77,34 @@ def calibration_choices(full, folder, methods):
                 raise ValueError(f"{name}/{fold}: different Calibration-only choice")
         choices[name] = record
     return choices
+
+
+def report_scores(row):
+    """Retain the four fields shared by the compact case tables."""
+    return {name: {key: values[key] for key in FIELDS} for name, values in row.items()}
+
+
+def summaries(cases, scores):
+    """Pool repetitions, images and cells. Fourier covers STEM only."""
+    rows = [
+        dict(
+            method=name,
+            fold=c.fold,
+            image_id=c.image_id,
+            dataset=c.dataset,
+            mask_kind=c.mask_kind,
+            **metrics,
+        )
+        for c in cases
+        for name, metrics in scores[c.case_id].items()
+    ]
+    summary = audit.summaries(rows)
+    for scope, methods in summary.items():
+        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
+            methods.pop("fourier", None)
+    return summary
+
+
+def paired_rows(cases, scores, left, right):
+    """Keep the original case with its two metric pairs for group omissions."""
+    return [(c, pair_scores(scores[c.case_id], (left, right))) for c in cases]

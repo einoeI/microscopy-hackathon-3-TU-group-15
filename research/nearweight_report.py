@@ -23,6 +23,7 @@ from research import nearweight_fit as fit
 from research import nearweight_spatial as spatial
 from research import regionweight_stats as stats
 from research import strongweight_oof as bank
+from research.ensemble_report import FIELDS
 from research.lookup_fit import id_hash
 from research.patch_report import _summary
 from trustfill.adapters import checked_array, checked_prediction, make_input
@@ -34,7 +35,6 @@ from trustfill.storage import atomic, checksum, digest, encode, fingerprint, sav
 MAIN, CONTROL = nw.VARIANTS
 BASE = nw.BASE
 SEED = regionweight_data.SEED
-FIELDS = ("nrmse", "crps", "ssim", "coverage_90")
 
 
 def verified(root, full, cases):
@@ -316,10 +316,7 @@ def subsets(rows):
 
 
 def compare(cases, scores, left, right, *, detail=True):
-    rows = [
-        (c, [scores[c.case_id][n][m] for n in (left, right) for m in ("nrmse", "crps")])
-        for c in cases
-    ]
+    rows = ensemble.paired_rows(cases, scores, left, right)
     if not detail:
         return {"all": stats.subsets(rows)}
     checks = {
@@ -423,7 +420,7 @@ def combine(root, cases, quick, standard, full, strong, finalmix):
     references = regionweight_report.external(strong, BASE, cases, pairs)
     controls(cases, pairs, strong, finalmix)
     values = ensemble.checked_records(folder, cases)
-    scores, table = {}, []
+    scores = {}
     for c in cases:
         key = c.case_id
         extra = values[key]["scores"]
@@ -431,22 +428,8 @@ def combine(root, cases, quick, standard, full, strong, finalmix):
             if any(extra[name][m] != pairs[key][name][m] for m in FIELDS):
                 raise ValueError("Inconsistent calibrated metrics")
         row = pairs[key] | extra
-        scores[key] = {n: {k: vals[k] for k in FIELDS} for n, vals in row.items()}
-        for name, metrics in scores[key].items():
-            table.append(
-                dict(
-                    method=name,
-                    fold=c.fold,
-                    image_id=c.image_id,
-                    dataset=c.dataset,
-                    mask_kind=c.mask_kind,
-                    **metrics,
-                )
-            )
-    summary = audit.summaries(table)
-    for scope, methods in summary.items():
-        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
-            methods.pop("fourier", None)
+        scores[key] = ensemble.report_scores(row)
+    summary = ensemble.summaries(cases, scores)
     contrasts = {}
     for main, permuted in (nw.VARIANTS, spatial.NAMES):
         for suffix in ("", "_distance", "_chosen"):

@@ -303,28 +303,14 @@ def combine(root, cases, quick, standard, full, region):
     _, base = reference(region, cases, pairs)
     selection = choices(full)
     records = ensemble.checked_records(path, cases)
-    scores, table = {}, []
+    scores = {}
     for c in cases:
         key = c.case_id
         new = records[key]["scores"]
         if any(new[n][m] != r[m] for n, r in pairs[key].items() for m in METRICS):
             raise ValueError("Changed native result")
         scores[key] = base[key] | new
-        for name, row in scores[key].items():
-            table.append(
-                dict(
-                    method=name,
-                    fold=c.fold,
-                    image_id=c.image_id,
-                    dataset=c.dataset,
-                    mask_kind=c.mask_kind,
-                    **row,
-                )
-            )
-    summary = audit.summaries(table)
-    for scope, methods in summary.items():
-        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
-            methods.pop("fourier", None)
+    summary = ensemble.summaries(cases, scores)
     paired = {}
     for other in SIMPLE:
         detail = other in (OLD, IMAGE, "strongweight")
