@@ -1,6 +1,6 @@
 # Ergebnisse vom Bewertungsserver
 
-Stand 17.12.2026. Für 16 Varianten liegen Ergebnisse auf allen 122 Originalbildern vor. Jeder der fünf Datensätze trägt gleich viel zum Mittelwert bei. Für zwei weitere Versuche liegen ausschließlich STEM-Werte vor.
+Stand 17.12.2026. Für 16 Varianten liegen Ergebnisse auf allen 122 Originalbildern vor. Jeder der fünf Datensätze trägt gleich viel zum Mittelwert bei. Zwei zusätzliche Protokolle enthalten ausschließlich STEM-Werte. Eines davon ist auch in Fusion v3 enthalten.
 
 **Regionweight hat die niedrigste NRMSE, Jans Fusion v3.1 den niedrigsten CRPS.** Die Fusion v3 erreicht den niedrigsten Kalibrierfehler. Bei der Korrelation zwischen Unsicherheit und Fehler liegt Jans U-Net e08 vorne. Diese Übersicht dokumentiert frühere Messungen. Für die Entwicklung und Vorauswahl gelten die [lokalen Vergleiche](ensembles.md).
 
@@ -35,7 +35,7 @@ Stand 17.12.2026. Für 16 Varianten liegen Ergebnisse auf allen 122 Originalbild
 
 ## Nur auf STEM gemessen
 
-Diese zwei Versuche umfassen je 19 Bilder. Ihre Kennzahlen lassen sich mit der STEM-Spalte vergleichen. Sie gehen in kein Fünf-Datensatz-Mittel ein.
+Diese zwei Protokolle umfassen je 19 Bilder. Ihre Kennzahlen lassen sich mit der STEM-Spalte vergleichen. Nur e32 ist zugleich der STEM-Anteil einer vollständigen Variante, nämlich Fusion v3.
 
 | Verfahren | Von | NRMSE ↓ | CRPS ↓ | SSIM ↑ | Kalibrierfehler ↓ | Abdeckung 90 % | Korrelation σ/Fehler ↑ |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -44,11 +44,12 @@ Diese zwei Versuche umfassen je 19 Bilder. Ihre Kennzahlen lassen sich mit der S
 
 ## Quellen und Zählweise
 
-Die [CSV mit neun Kennzahlen und Bildanzahl](server_results.csv) enthält die gespeicherten Werte je Datensatz und, soweit vorhanden, je Maskenart. Die Zeile `alle` enthält den Datensatzwert. Sie wird beim Mitteln der Maskenarten kein zweites Mal gezählt. Die CSV enthält ausschließlich aggregierte Kennzahlen und Bezeichnungen.
+Die [CSV mit neun Kennzahlen und Bildanzahl](server_results.csv) enthält die gespeicherten Werte je Datensatz und, soweit vorhanden, je Maskenart. Die Zeile `alle` übernimmt den Datensatzwert direkt vom Server. Dort zählen die sechs Maskenarten gleich, unabhängig von ihrer Bildanzahl. Die CSV enthält ausschließlich aggregierte Kennzahlen und Bezeichnungen.
 
 - Für Harmonic, Strongweight, Regionweight und Regionprobe belegen die lokalen Protokolle je fünf abgeschlossene Bewertungen am 17.12. zwischen 02:46 und 05:39 Uhr. Diese Bewertungen fanden [vor dem vollständigen Kandidatenfeld](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/102#issuecomment-7802475258) statt. Beim Entwurf von Regionprobe waren frühere Werte bereits bekannt.
 - Jans Ergebnisse stammen aus den gespeicherten Antworten und Versuchsprotokollen auf `notrain/gp_kalman_fusion` (Stand `f2d342b`). Frühere Serverwerte beeinflussten die Wahl einzelner Einstellungen. Die Zahlen sind deshalb nur eingeschränkt mit einer unabhängigen Schlussbewertung vergleichbar.
-- **e25 entspricht Fusion v2.** Die CSV führt die gesonderten STEM-Protokolle zu v2 und v3.1 sowie die Batch-Ausführung von v3.1 zusätzlich auf. Diese Protokolle zählen in der Übersicht nicht als weitere Varianten. e36 ist ein vollständiger Versuch, e32 und e32 mit e36 liegen nur für STEM vor.
+- **e25 entspricht Fusion v2.** Die CSV führt die gesonderten STEM-Protokolle zu v2 und v3.1 sowie die Batch-Ausführung von v3.1 zusätzlich auf. Diese Protokolle zählen in der Übersicht nicht als weitere Varianten. Für e36 liegen alle fünf Datensätze vor.
+- **Fusion v3 kombiniert vorhandene Ergebnisse.** Für AFM, PFM, Topografie und KPFM sind alle Kennzahlen von e36, Fusion v3 und v3.1 identisch. Für STEM übernimmt v3 die Ergebnisse von e32. Der Unterschied zwischen v3 und v3.1 stammt allein aus STEM. Die Zahl der Varianten lässt daher keinen Rückschluss auf die Zahl unabhängiger Messungen zu.
 - Für DLBlend, Philipps LaMa, Residual-U-Net und Diffusion sowie Regionprobe mit Bildfaktor oder mit AR und RTS liegt uns bisher kein Serverbeleg vor. Jans U-Net e08 ist ein anderes Modell. Weitere lokale Ergebnisse stehen in [Finalisten](finalists.md).
 
 Über die Schlussbewertung entscheidet das Team in [#36](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/36). Die Übersicht löst keine neue Bewertung aus.
