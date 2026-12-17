@@ -13,7 +13,7 @@ dlblend averages four reconstructions pixel by pixel. The measured pixels are ke
 - **Conditional diffusion model:** a small network trained from scratch. It draws eight samples per image, and we use their mean.
 - **strongweight:** a training-free mix of harmonic and biharmonic interpolation and non-local means, plus Fourier on STEM. It picks its weights per image by hiding extra measured pixels.
 
-We pretrained all three networks on external microscopy data only: MoS2 and BaSnO3 data from Zenodo, simulated graphene, and Warwick STEM images. Then we fine-tuned them on the challenge training images.
+We then pretrained all three networks on external data without any challenge images: MoS2 and BaSnO3 scans from Zenodo, simulated graphene, and Warwick STEM images. Finally, we fine-tuned them on the challenge training images.
 
 The blend has one set of weights per mask type. Each weight set is fitted on calibration images only, separately for every rotation. The table shows the mean weights over five rotations (LaMa / U-Net / diffusion / strongweight):
 
@@ -30,7 +30,7 @@ Overall, the local NRMSE is 0.0537 and the CRPS 0.0322. The axis-interpolation r
 
 ## Why it may be physically reasonable
 
-Thin gaps such as lines and single pixels have measured values close by. It seems reasonable that these neighbours carry most of the information, and the fitted weights give strongweight about half of the weight there. Large gaps such as lakes and cutoff are far from any measurement. There, the blend relies mostly on LaMa, which was pretrained on microscopy images. The networks compute normalization and prefill only from visible pixels. Locally, the blend is more accurate than its best single member (LaMa, NRMSE 0.0560). This suggests that the members fail in different places. These are plausible reasons, not proofs.
+Thin gaps such as lines and single pixels have measured values close by. It seems reasonable that these neighbours carry most of the information, and the fitted weights give strongweight half or more of the weight there. Large gaps such as lakes and cutoff are far from any measurement. There, the blend relies mostly on LaMa, whose Fourier convolutions combine information from the whole image. The networks compute normalization and prefill only from visible pixels. Locally, the blend is more accurate than its best single member (LaMa, NRMSE 0.0560). This suggests that the members fail in different places. These are plausible reasons, not proofs.
 
 ## Where it fails
 
@@ -38,7 +38,7 @@ Cutoff is clearly the hardest mask (local NRMSE 0.1112), followed by lakes (0.06
 
 ## Uncertainty check
 
-The standard deviation comes from a calibration that depends on the distance to the nearest measured pixel. We fitted it on calibration images. Locally, the 90 % intervals cover 88.5 % of the true values, slightly below the target. Coverage is not even across images. For `pfm_amplitude_0001` with lakes, the 90 % interval covers only 41 %.
+The standard deviation comes from a calibration that depends on the channel, the mask type and the distance to the nearest measured pixel. We fitted it on calibration images. Locally, the 90 % intervals cover 88.5 % of the true values, slightly below the target. Coverage is not even across images. For `pfm_amplitude_0001` with lakes, the 90 % interval covers only 41 %.
 
 ## Limitations
 
