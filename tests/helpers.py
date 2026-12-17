@@ -181,13 +181,13 @@ def probe_members(parent, names, values):
     }
 
 
-def mixture_policy(names, tv=False, **active):
+def mixture_policy(names, include_tv=False, **active):
     """Populate every cell, keeping the eligible zero-weight columns."""
     cells = {}
     for d in DATASETS:
-        weights = dict.fromkeys(names(d, tv), 0.0) | active
+        weights = dict.fromkeys(names(d, include_tv), 0.0) | active
         cells[d] = {m: {"route": "channel", "weights": weights.copy()} for m in MASKS}
-    return {"tv": tv, "cells": cells}
+    return {"tv": include_tv, "cells": cells}
 
 
 def fixed_model(tv=False):

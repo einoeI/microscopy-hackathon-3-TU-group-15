@@ -7,17 +7,16 @@ import pytest
 
 from examples import fixedweight
 from research import finalists_preview as preview
+from tests.helpers import mixture_policy
 from trustfill.api import DATASETS, MASKS, Input, Prediction
 from trustfill.calibration import Calibrator
 
 
 def model(tv):
-    cells = {}
-    for d in DATASETS:
-        weights = dict.fromkeys(reversed(fixedweight.names(d, tv)), 0.0)
-        weights["tv" if tv else "harmonic"] = 1.0
-        cells[d] = {m: {"route": "cell", "weights": weights} for m in MASKS}
-    return {"tv": tv, "cells": cells}
+    name = "tv" if tv else "harmonic"
+    return mixture_policy(
+        lambda d, tv: reversed(fixedweight.names(d, tv)), tv, **{name: 1.0}
+    )
 
 
 def test_named_average_preserves_simplex_with_one_optional_member():
@@ -33,7 +32,7 @@ def test_named_average_preserves_simplex_with_one_optional_member():
     assert not parts[0]["tv"]
     with pytest.raises(ValueError, match="five"):
         preview.average(parts[:-1])
-    parts[0]["cells"]["stem"]["cutoff"]["route"] = "channel"
+    parts[0]["cells"]["stem"]["cutoff"]["route"] = "cell"
     with pytest.raises(ValueError, match="common route"):
         preview.average(parts)
 

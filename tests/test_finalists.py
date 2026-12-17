@@ -161,17 +161,18 @@ def test_all_variants_get_the_same_mean_but_new_sigma():
     row = evaluate(c.truth, c.holdout, p.mean, std)
     models = {("test", k): v for k, v in calibrators.items()}
     states = {k: v.state() for k, v in calibrators.items()}
-    scores = list(
-        audit.score_variants(c, x, "test", row, (p.mean, std, {}), models, states, None)
-    )
+
+    def variants(mean):
+        arrays = (mean, std, {})
+        return list(
+            audit.score_variants(c, x, "test", row, arrays, models, states, None)
+        )
+
+    scores = variants(p.mean)
     assert len({score[-1]["nrmse"] for score in scores}) == 1
     assert len({score[-1]["crps"] for score in scores}) == 2
     with pytest.raises(ValueError, match="different mean"):
-        list(
-            audit.score_variants(
-                c, x, "test", row, (p.mean + 1, std, {}), models, states, None
-            )
-        )
+        variants(p.mean + 1)
 
 
 def test_depth_comparison_holds_the_case_set_fixed():
