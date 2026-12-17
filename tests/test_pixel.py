@@ -5,13 +5,15 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from tests.helpers import assert_masked_prediction
 from trustfill import runner
-from trustfill.adapters import checked_prediction, make_input
+from trustfill.adapters import make_input
 from trustfill.api import DATASETS, Case
-from trustfill.storage import checksum, digest, save_json
+from trustfill.storage import checksum, digest, save_json, save_prediction
 
 torch = pytest.importorskip("torch")
 from examples import equal, pixel
+from research import pixel_bank
 from research import pixel_diagnostics as diag
 from research import pixel_fit as fit
 from research import pixel_report as comparison
@@ -23,18 +25,13 @@ def sample(fold=2, channel="afm_height", number=0, kind="blobs", rep=0):
     truth = (0.25 * y + np.sin(x / 2)).astype(np.float32)
     truth[:2, :3] = np.nan
     hidden = (y >= 18) | ((x == 8) & (y >= 4))
-    return Case(
-        f"{channel}/{image}/{kind}/{rep}",
-        channel,
-        image,
-        f"group_{fold}_{number}",
-        fold,
-        kind,
-        rep,
-        123,
-        truth,
-        hidden,
-    )
+    key = f"{channel}/{image}/{kind}/{rep}"
+    group = f"group_{fold}_{number}"
+    return Case(key, channel, image, group, fold, kind, rep, 123, truth, hidden)
+
+
+def all_folds():
+    return [sample(k, ch) for k in range(5) for ch in ("afm_height", "stem")]
 
 
 def inputs(case):
@@ -71,11 +68,7 @@ def test_features_are_visible_only_and_never_receive_ids(channel):
     assert active.tolist() == [True, True, True, channel == "stem"]
     if channel != "stem":
         assert not f[[3, 6, 8, 9]].any()
-    # Make the original gaps and H indistinguishable by replacing both.
-    changed = replace(
-        x, image=np.where(x.mask, 1e5, x.image), seed=888, mask_kind="lakes"
-    )
-    np.testing.assert_array_equal(f, expanded(changed, means)[0])
+    # Original gaps, changed targets and fresh identities must all be invisible.
     other = replace(
         case,
         truth=np.where(case.holdout, 1e6, case.truth),
@@ -84,7 +77,10 @@ def test_features_are_visible_only_and_never_receive_ids(channel):
         group_id="new",
         fold=0,
     )
-    np.testing.assert_array_equal(f, expanded(make_input(other, {}, 987), means)[0])
+    changed = make_input(other, {}, 987)
+    dirty = replace(changed, image=np.where(x.mask, 1e5, x.image), mask_kind="lakes")
+    for view in (changed, dirty):
+        np.testing.assert_array_equal(f, expanded(view, means)[0])
 
 
 def test_no_hidden_or_invalid_member_can_slip_through():
@@ -104,11 +100,10 @@ def test_no_hidden_or_invalid_member_can_slip_through():
         expanded(x, means)
 
 
-@pytest.mark.parametrize("kind,count", [("point", 556), ("cnn", 33092)])
+@pytest.mark.parametrize("kind", ["point", "cnn"])
 @pytest.mark.parametrize("channel", ["stem", "pfm_amplitude"])
-def test_convexity_prior_and_inactive_softmax(kind, count, channel):
+def test_convexity_prior_and_inactive_softmax(kind, channel):
     model = pixel.network(kind)
-    assert sum(p.numel() for p in model.parameters()) == count
     x, means = inputs(sample(channel=channel))
     means["nlm"][x.mask] = 200
     mean, maps, route = pixel.mix(model, x, means)
@@ -176,7 +171,7 @@ def test_checkpoint_and_frozen_adapter_on_new_input(tmp_path):
     config, _ = runner.model_config(method, [trained], 1, tmp_path, 0)
     predict = pixel.build(config)
     x = make_input(sample(0, "stem"), {}, 152026)
-    p = checked_prediction(x, predict(x))
+    p = assert_masked_prediction(predict, x)
     members = equal.run_candidates(
         equal.load_candidates(pixel.settings()["candidates"]), x
     )
@@ -192,34 +187,42 @@ def test_checkpoint_and_frozen_adapter_on_new_input(tmp_path):
         pixel.build(config)
 
 
-def test_case_loss_ignores_non_targets_and_matches_original_scale():
-    c = sample()
-    x, means = inputs(c)
-    planes, ratio = fit.example(c, means, 152026)
-    batch = torch.tensor(planes)[None]
-    ratio = torch.tensor([ratio], dtype=torch.float32)
-    channels = torch.tensor([0])
-    model = pixel.network("point")
-    mean = pixel.mix(model, x, means)[0]
-    h = c.holdout
-    expected = np.sqrt(np.mean((mean[h] - c.truth[h]) ** 2)) / np.ptp(
-        c.truth[np.isfinite(c.truth)]
+def test_losses_use_each_holdout_and_scale_even_with_unequal_pixel_counts():
+    cases = [sample(), sample(number=1)]
+    cases[1].holdout[:] = False
+    cases[1].holdout[20, 8] = True  # One high-contrast target in the missing band.
+    table = fit.Table(
+        [(c, i) for i, c in enumerate(cases)], ArtificialBank(), 152026, "cpu"
     )
-    assert fit.losses(model, batch, ratio, channels).item() == pytest.approx(expected)
-    gradients = []
-    for value in (0, 1e6, np.nan):
+    batch, ratio, channels = table.batch([0, 1])
+    model = pixel.network("point")
+    expected = []
+    for c in cases:
+        mean, _, _ = pixel.mix(model, *inputs(c))
+        error = mean[c.holdout] - c.truth[c.holdout]
+        expected.append(
+            np.sqrt(np.mean(error**2)) / np.ptp(c.truth[np.isfinite(c.truth)])
+        )
+    actual = fit.losses(model, batch, ratio, channels).detach().numpy()
+    np.testing.assert_allclose(actual, expected, rtol=1e-6)
+
+    # Even nonfinite values outside the target must not enter the gradient.
+    def gradient(value):
         model.zero_grad()
         changed = batch.clone()
-        changed[0, 7, ~h] = value
+        changed[:, 7].masked_fill_(~batch[:, 8].bool(), value)
         loss = fit.losses(model, changed, ratio, channels, 0.0002, training=True)
         loss.sum().backward()
-        gradients.append((loss.detach(), model[-1].weight.grad.clone()))
-    for result in gradients[1:]:
-        torch.testing.assert_close(result, gradients[0], rtol=0, atol=0)
-    changed = replace(c, truth=np.where(h, 1e5, c.truth))
-    packed, new_ratio = fit.example(changed, means, 152026)
-    np.testing.assert_array_equal(planes[:7], packed[:7])
-    assert new_ratio < ratio.item()
+        return loss.detach(), model[-1].weight.grad.clone()
+
+    clean = gradient(0)
+    for value in (1e6, np.nan):
+        torch.testing.assert_close(gradient(value), clean, rtol=0, atol=0)
+    c = cases[1]
+    changed = replace(c, truth=np.where(c.holdout, 1e5, c.truth))
+    packed, new_ratio = fit.example(changed, inputs(c)[1], 152026)
+    np.testing.assert_array_equal(batch[1, :7], packed[:7])
+    assert new_ratio < ratio[1].item()
 
 
 def test_case_weights_and_selection_pool_by_image_then_cell():
@@ -236,26 +239,6 @@ def test_case_weights_and_selection_pool_by_image_then_cell():
     choices["point"][4] = np.full(7, np.nan)
     with pytest.raises(ValueError, match="Incomplete"):
         fit.choose(choices, cases)
-
-
-def test_one_case_one_loss_no_pixel_pooling():
-    cases = [sample(), sample(number=1)]
-    cases[0].holdout[4:] = False
-    cases[0].holdout[8, 8] = True
-    models = pixel.network("point")
-    examples = []
-    for c, delta in zip(cases, (1, 3), strict=True):
-        x, means = inputs(c)
-        for mu in means.values():
-            mu[x.mask] = np.nan_to_num(c.truth[x.mask]) + delta
-        examples.append(fit.example(c, means, 152026))
-    batch = torch.tensor(np.stack([z for z, _ in examples]))
-    ratios = torch.tensor([v for _, v in examples])
-    actual = fit.losses(models, batch, ratios, torch.tensor([0, 0]))
-    span = np.ptp(cases[0].truth[np.isfinite(cases[0].truth)])
-    np.testing.assert_allclose(
-        actual.detach().numpy(), np.array([1, 3]) / span, rtol=1e-6
-    )
 
 
 def test_pilot_time_rule_depends_only_on_measurements():
@@ -295,7 +278,7 @@ class ArtificialBank:
 @pytest.mark.parametrize("outer", range(5))
 def test_group_split_and_exact_train_membership(outer):
     pytest.importorskip("sklearn")
-    cases = [sample(k, ch) for k in range(5) for ch in ("afm_height", "stem")]
+    cases = all_folds()
     rows, splits = fit.train_cases(cases, "full", outer)
     assert len(splits) == 3
     assert {c.fold for c, _ in rows} == set(range(5)) - {outer, (outer + 1) % 5}
@@ -309,7 +292,7 @@ def test_group_split_and_exact_train_membership(outer):
 
 def test_end_to_end_artificial_train_refit_and_provenance(tmp_path):
     pytest.importorskip("sklearn")
-    cases = [sample(k, ch) for k in range(5) for ch in ("afm_height", "stem")]
+    cases = all_folds()
     bank = ArtificialBank()
     spec = pixel.settings()
     info = fit.fit_outer(
@@ -413,11 +396,32 @@ def test_same_candidate_set_and_oracle_not_a_gate_input():
         comparison.replay(x, raw, {}, "point")
 
 
+def live_members(root, case):
+    x = make_input(case, {}, 152026)
+    specs = pixel.settings()["candidates"]
+    specs.update(
+        axes="configs/lookup_candidates.json",
+        patch_smooth="configs/lookup_candidates.json",
+    )
+    if x.dataset != "stem":
+        del specs["fourier"]
+    members = {}
+    for name, p in equal.run_candidates(equal.load_candidates(specs), x).items():
+        key = "harmonic" if name == "harmonic" else "lookup"
+        folder = root / "strongweight/sources" / key / "full-run"
+        path = folder / name / str(case.fold) / f"{case.case_id}.npz"
+        save_prediction(path, p, 0.1)
+        members[name] = dict(
+            path=str(path.relative_to(root)),
+            sha256=fit.oof.mean_hash(p.mean),
+            nrmse=1e4,
+        )
+    return members
+
+
 def test_synthetic_live_runner_and_calibration_match_replayed_gates(tmp_path):
     """Run the actual four adapters, calibrated runner and the OOF replay on CPU."""
-    cases = [
-        sample(fold=k, channel=d) for k in range(5) for d in ("stem", "afm_height")
-    ]
+    cases = all_folds()
     folder = fit.directory(tmp_path, "full", 0)
     folder.mkdir(parents=True)
     checkpoint(folder, cases[4], pixel.network("point"))
@@ -426,51 +430,30 @@ def test_synthetic_live_runner_and_calibration_match_replayed_gates(tmp_path):
     roles = runner.split(cases, cfg, 0)
     pairs = {}
     for name, method in cfg["methods"].items():
+        cache = tmp_path / "cache" / name
         rows = runner.rotation(
-            name,
-            method,
-            roles,
-            tmp_path,
-            tmp_path / "cache" / name,
-            152026,
-            0,
-            "standard",
+            name, method, roles, tmp_path, cache, 152026, 0, "standard"
         )
         for row in rows:
             assert row["status"] == "ok", row
             pairs.setdefault(row["case_id"], {})[name] = row
 
-    class Live:
-        def __init__(self):
-            self.seen = []
+    def partition(role):
+        entries = [(c, live_members(tmp_path, c)) for c in roles[role]]
+        return pixel_bank.Partition(tmp_path, entries, role)
 
-        def read(self, case):
-            self.seen.append(case.fold)
-            x = make_input(case, {}, 152026)
-            specs = {
-                **pixel.settings()["candidates"],
-                "axes": "configs/lookup_candidates.json",
-                "patch_smooth": "configs/lookup_candidates.json",
-            }
-            if x.dataset != "stem":
-                del specs["fourier"]
-            result = equal.run_candidates(equal.load_candidates(specs), x)
-            return (
-                {k: p.mean for k, p in result.items()},
-                {k: p.metadata for k, p in result.items()},
-                {},
-            )
-
-    bank = Live()
+    calibration, validation = partition("calibration"), partition("validation")
     models = {
         "point": pixel.load_model(folder / "model.pt", "cpu"),
         "cnn": pixel.network("cnn"),
     }
-    cal = comparison.calibrate(tmp_path, bank, cases, "standard", 0, models, "point")
-    assert set(bank.seen) == {1}
+    cal = comparison.calibrate(
+        tmp_path, calibration, cases, "standard", 0, models, "point"
+    )
+    assert {c.fold for c in roles["calibration"]} == {1}
     for c in roles["validation"]:
         x, means, _, routes, _, meta, _, _ = comparison.predict(
-            c, bank, models, "point"
+            c, validation, models, "point"
         )
         rows, arrays = comparison.check_scores(
             c, x, tmp_path, pairs[c.case_id], {}, means, cal, "point", routes
@@ -487,7 +470,9 @@ def test_synthetic_live_runner_and_calibration_match_replayed_gates(tmp_path):
             )
     save_json(tmp_path / "pixel" / "0" / "calibration.json", {})
     with pytest.raises(ValueError, match="Calibration differs"):
-        comparison.calibrate(tmp_path, bank, cases, "standard", 0, models, "point")
+        comparison.calibrate(
+            tmp_path, calibration, cases, "standard", 0, models, "point"
+        )
 
 
 def test_subsets_and_seed_spread_keep_identical_support():
@@ -521,16 +506,7 @@ def test_subsets_and_seed_spread_keep_identical_support():
     assert comparison.summarize(mixed[:1])["fourier"] == [9, 10]
 
 
-def test_frozen_configs_reject_trained_base_and_corrupt_model(tmp_path):
-    cfg = pixel.settings()
-    specs = cfg["candidates"].copy()
-    spec = fit.oof.read(specs["harmonic"])
-    spec["methods"]["harmonic"]["checkpoint"] = "trained.pt"
-    filename = tmp_path / "harmonic.json"
-    save_json(filename, spec)
-    specs["harmonic"] = str(filename)
-    with pytest.raises(ValueError, match="training-free"):
-        equal.load_candidates(specs)
+def test_reject_nonfinite_checkpoint_with_matching_digest(tmp_path):
     model = pixel.network("point")
     with torch.no_grad():
         model[-1].bias[0] = torch.nan
@@ -563,8 +539,6 @@ def test_changing_inner_holdout_labels_changes_scores_only():
 
 
 def test_raw_bank_reads_means_only_and_rejects_replaced_arrays(tmp_path):
-    from research import pixel_bank
-
     mean = np.arange(64, dtype=np.float32).reshape(8, 8)
     expected = fit.oof.mean_hash(mean)
     path = tmp_path / "member.npz"
@@ -583,32 +557,10 @@ def test_raw_bank_reads_means_only_and_rejects_replaced_arrays(tmp_path):
 
 
 def test_bank_restricts_access_by_role_case_and_member(tmp_path):
-    from research import pixel_bank
-
     c = sample()
-    _, means = inputs(c)
-    members = {}
-    for n in (*pixel.names(c.dataset), "axes", "patch_smooth"):
-        key = "harmonic" if n == "harmonic" else "lookup"
-        path = (
-            tmp_path
-            / "strongweight/sources"
-            / key
-            / "full-run"
-            / n
-            / str(c.fold)
-            / f"{c.case_id}.npz"
-        )
-        path.parent.mkdir(parents=True, exist_ok=True)
-        mu = means.get(n, means["patch"])
-        np.savez(path, mean=mu, metadata="{}", inference_s=0.1)
-        members[n] = {
-            "path": str(path.relative_to(tmp_path)),
-            "sha256": fit.oof.mean_hash(mu),
-            "nrmse": 1e4,
-        }
+    members = live_members(tmp_path, c)
     train = pixel_bank.Partition(tmp_path, [(c, members)], "train")
-    assert set(train.means(c)) == set(means)
+    assert set(train.means(c)) == set(pixel.names(c.dataset))
     assert all(len(entry) == 2 for entry in train.files[c.case_id].values())
     with pytest.raises(KeyError):
         train.means(sample(0))

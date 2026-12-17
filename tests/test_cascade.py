@@ -11,6 +11,7 @@ from examples import cascade, harmonic, nlm, patch
 from research.cascade_train import EXPERIMENTS, select
 from research.nlm_paths import _routes
 from research.patch_report import fallback_map
+from tests.helpers import assert_masked_prediction
 from trustfill.adapters import checked_prediction, resolve
 from trustfill.api import MASKS, Case, Input, Prediction
 from trustfill.reference import axes
@@ -59,26 +60,37 @@ def test_pairs_share_params_sources_and_seeds_with_controls(experiment):
                 )
         x = _input()
         f = resolve(method["factory"])(method["params"])
-        y = f(x)
-        assert np.isfinite(y.mean).all() and y.samples is y.std_raw is None
-        np.testing.assert_array_equal(y.mean[~x.mask], x.image[~x.mask])
-        json.dumps(y.metadata, allow_nan=False)
+        y = assert_masked_prediction(f, x, metadata_keys=("kind",))
+        assert y.samples is y.std_raw is None
         for stage in y.metadata["stages"]:
             assert stage["seconds"] >= 0
             assert stage["fraction"] == stage["pixels"] / x.mask.sum()
-        bad = replace(x, image=np.where(x.mask, 1e30, x.image))
-        np.testing.assert_array_equal(f(bad).mean, y.mean)
-        checked_prediction(x, y)
 
 
 @pytest.mark.parametrize("name", ["nlm", "patch"])
-def test_support_matches_independent_bitmaps_on_both_sides_of_cutoff(name):
+def test_support_keeps_measurements_and_applies_fallback_bitmap(monkeypatch, name):
     x = _input()
-    p = (nlm if name == "nlm" else patch).predict(x)
-    y = _build(name)(x)
-    case = Case(
-        "c", "stem", "i", "g", 0, "cutoff", 0, 62, np.where(x.mask, 0, x.image), x.mask
-    )
+    outputs = []
+
+    def spy(predict):
+        def observe(child):
+            assert child.seed == x.seed and child.mask_kind == x.mask_kind
+            assert child.dataset == x.dataset
+            assert not child.image.flags.writeable and not child.mask.flags.writeable
+            np.testing.assert_array_equal(child.mask, x.mask)
+            np.testing.assert_array_equal(child.image, x.image)
+            outputs.append(predict(child))
+            return outputs[-1]
+
+        return observe
+
+    module = nlm if name == "nlm" else patch
+    for stage in (module, harmonic):
+        monkeypatch.setattr(stage, "predict", spy(stage.predict))
+    y = _build(name)(replace(x, image=np.nan_to_num(x.image, nan=99)))
+    p, backup = outputs
+    truth = np.nan_to_num(x.image)
+    case = Case("c", "stem", "i", "g", 0, "cutoff", 0, 62, truth, x.mask)
     rest = (
         dict(_routes(case, p.metadata))["fallback"]
         if name == "nlm"
@@ -87,33 +99,9 @@ def test_support_matches_independent_bitmaps_on_both_sides_of_cutoff(name):
     take = x.mask & ~rest
     assert take.any() and rest.any()
     np.testing.assert_array_equal(y.mean[take], p.mean[take])
-    np.testing.assert_array_equal(y.mean[rest], harmonic.predict(x).mean[rest])
+    np.testing.assert_array_equal(y.mean[rest], backup.mean[rest])
     assert [s["pixels"] for s in y.metadata["stages"]] == [take.sum(), rest.sum()]
     assert y.metadata["stages"][0]["fallback"] == "unsupported"
-
-
-@pytest.mark.parametrize("name", ["nlm", "patch"])
-def test_support_never_promotes_estimates_to_measurements(monkeypatch, name):
-    x = _input()
-    seen = []
-
-    def spy(fn):
-        def observe(child):
-            assert child.seed == x.seed and child.mask_kind == x.mask_kind
-            assert child.dataset == x.dataset
-            assert not child.image.flags.writeable and not child.mask.flags.writeable
-            np.testing.assert_array_equal(child.mask, x.mask)
-            np.testing.assert_array_equal(child.image, x.image)
-            seen.append(fn)
-            return fn(child)
-
-        return observe
-
-    module = nlm if name == "nlm" else patch
-    monkeypatch.setattr(module, "predict", spy(module.predict))
-    monkeypatch.setattr(harmonic, "predict", spy(harmonic.predict))
-    _build(name)(replace(x, image=np.nan_to_num(x.image, nan=99)))
-    assert len(seen) == 2
 
 
 @pytest.mark.parametrize("name", ["nlm", "patch"])

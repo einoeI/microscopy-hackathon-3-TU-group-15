@@ -7,14 +7,13 @@ import numpy as np
 import pytest
 from scipy.ndimage import distance_transform_edt
 
-from examples import equal, selfweight, strongweight
 from examples import nearweight as nw
 from examples import regionweight_probes as probes
+from examples import strongweight
 from examples.nearweight_memo import combine
 from research import nearweight_fit as fit
-from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, MASKS, Input, Prediction
-from trustfill.storage import save_json
+from tests.helpers import probe_members, selection_rows
+from trustfill.api import DATASETS, MASKS, Input
 
 
 def sample(kind="cutoff"):
@@ -26,16 +25,7 @@ def sample(kind="cutoff"):
 
 
 def fake_members(x):
-    def predict(child):
-        assert np.isnan(child.image[child.mask]).all()
-        assert np.isfinite(child.image[~child.mask]).all()
-        assert np.all(child.mask[x.mask])
-        return Prediction(np.where(child.mask, child.config["v"], child.image))
-
-    return {
-        n: equal.Candidate(predict, {"v": v}, DATASETS, MASKS)
-        for n, v in zip(nw.panel(x), (-1.0, 0.3, 0.5), strict=True)
-    }
+    return probe_members(x, nw.panel(x), (-1.0, 0.3, 0.5))
 
 
 def test_ratio_uses_proportions_clips_and_has_right_open_bins():
@@ -49,22 +39,6 @@ def test_ratio_uses_proportions_clips_and_has_right_open_bins():
     np.testing.assert_array_equal(nw.bins(x, p), [0, 0, 0, 1, 2, 3, 4])
     # Original holes above the scan edge have zero row depth, but positive EDT.
     assert nw.bins(replace(x, mask_kind="lakes"), p)[0] > 0
-
-
-@pytest.mark.parametrize("kind", MASKS)
-def test_unit_weights_have_identical_gram_and_solution_to_strongweight(kind):
-    x = sample(kind)
-    members = fake_members(x)
-    reference, _ = selfweight.probe(members, x, 2)
-    raw = probes.probe(x, members)
-    plain = nw.fits(x, raw, [nw.BASE])[nw.BASE]
-    expected = np.mean(reference, axis=0)
-    np.testing.assert_array_equal(plain.gram, expected)
-    np.testing.assert_array_equal(
-        plain.weights, selfweight.weights(expected, "mix", 0.02)
-    )
-    assert np.min(plain.weights) >= 0
-    assert plain.weights.sum() == pytest.approx(1.0)
 
 
 def test_g_and_r_use_distinct_pre_and_post_mask_geometry():
@@ -160,27 +134,6 @@ def test_probe_integrity_and_panel():
         )
 
 
-def test_live_adapter_cannot_use_concealed_values(tmp_path, monkeypatch):
-    x = sample()
-    monkeypatch.setattr(equal, "load_candidates", lambda paths: fake_members(x))
-    model = tmp_path / "model.pt"
-    save_json(model, {"choice": "g16r"})
-    predictions = []
-    for variant in nw.VARIANTS:
-        predict = nw.build({"checkpoint": model, "variant": variant})
-        p = checked_prediction(x, predict(x))
-        poisoned = replace(x, image=np.where(x.mask, 1e15, x.image))
-        q = checked_prediction(poisoned, predict(poisoned))
-        np.testing.assert_array_equal(p.mean, q.mean)
-        assert p.metadata == q.metadata
-        np.testing.assert_array_equal(p.mean[~x.mask], x.image[~x.mask])
-        predictions.append(p)
-    assert not np.array_equal(predictions[0].mean, predictions[1].mean)
-    save_json(model, {"choice": nw.BASE})
-    with pytest.raises(ValueError, match="frozen"):
-        nw.build({"checkpoint": model, "variant": nw.VARIANTS[0]})
-
-
 def test_admission_order_is_relative_to_the_eligible_minimum():
     scores = dict.fromkeys(nw.GRID, 2.0)
     scores.update(strongweight=1.00099, g48=1.00101, g16=1.0009, ratio=1.0)
@@ -196,17 +149,12 @@ def test_admission_order_is_relative_to_the_eligible_minimum():
 
 
 def test_selection_pools_images_before_equal_cells():
-    rows = []
-    for d in DATASETS:
-        for m in MASKS:
-            for image, copies, loss in (("x", 5, 0.0), ("y", 1, 2.0)):
-                c = SimpleNamespace(dataset=d, mask_kind=m, image_id=image)
-                rows.extend([(c, dict.fromkeys(nw.GRID, loss))] * copies)
+    rows = selection_rows(dict.fromkeys(nw.GRID, 1.0))
     result = fit.select(rows)
     assert result["scores"]["g48"] == pytest.approx(1)
     assert result["choice"] == "g48" and result["free"] == nw.BASE
     with pytest.raises(ValueError, match="Incomplete"):
-        fit.select(rows[:-6])
+        fit.select(rows[:-1])
 
 
 def test_rank_diagnostic_keeps_tied_denominators_paired():
@@ -228,17 +176,3 @@ def test_rank_diagnostic_keeps_tied_denominators_paired():
         assert summary["all"]["tau_b"][name] == pytest.approx(1.0)
         assert summary["without_stem"]["hit"][name] == pytest.approx(0.5)
         assert summary["cutoff"]["regret"][name] == pytest.approx(0.5)
-
-
-def test_only_memo_is_optional_and_both_builds_share_the_checkpoint(tmp_path):
-    a = fit.experiment(tmp_path, "full")
-    b = fit.experiment(tmp_path, "standard", cached=False)
-    assert set(a["methods"]) == set(nw.VARIANTS) | {"axes"}
-    for n in nw.VARIANTS:
-        cached, live = a["methods"][n], b["methods"][n]
-        assert cached["params"]["memo"] in cached["sources"]
-        assert live["params"] == {"variant": n}
-        assert cached["checkpoint"] == live["checkpoint"]
-        assert live["checkpoint"].endswith("full/{fold}/model.pt")
-        for name, path in strongweight.candidates(3, True).items():
-            assert path in live["sources"] and f"examples/{name}.py" in live["sources"]

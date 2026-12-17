@@ -10,6 +10,7 @@ import pytest
 
 from examples import harmonic, wavelet
 from research import wavelet_train as train
+from tests.helpers import assert_masked_prediction
 from trustfill.adapters import checked_prediction
 from trustfill.api import Input
 from trustfill.reference import axes
@@ -62,16 +63,10 @@ def test_projection_and_schedule_on_odd_images(monkeypatch, params):
 def test_only_visible_data_enter_start_and_shrinkage(start):
     pytest.importorskip("pywt")
     x = _input(start=start, level=2)
-    original = x.image.copy()
-    p = wavelet.predict(x)
+    p = assert_masked_prediction(wavelet.predict, x, repeat_seed=12)
     baseline = axes(x) if start == "axes" else harmonic.predict(x)
     np.testing.assert_array_equal(wavelet.initial(x, start).mean, baseline.mean)
     assert not np.array_equal(p.mean[x.mask], baseline.mean[x.mask])
-    poison = replace(x, image=np.where(x.mask, 1e30, x.image), seed=12)
-    repeat = wavelet.predict(poison)
-    np.testing.assert_array_equal(p.mean, repeat.mean)
-    assert p.metadata == repeat.metadata
-    np.testing.assert_array_equal(x.image, original)
     scaled = wavelet.predict(replace(x, image=3 * x.image + 7))
     np.testing.assert_allclose(scaled.mean, 3 * p.mean + 7, atol=1e-12)
 

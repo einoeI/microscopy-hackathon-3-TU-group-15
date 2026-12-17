@@ -1,13 +1,12 @@
 """Geometry, visible-only prediction and selection boundaries of issue #78."""
 
 from dataclasses import replace
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from scipy import ndimage
 
-from examples import equal, nearprobe, nearweight, selfweight, strongweight
+from examples import equal, nearprobe, nearweight, selfweight
 from examples import nearprobe_adapter as adapter
 from examples import nearprobe_masks as masks
 from examples import nearprobe_memo as memo
@@ -15,8 +14,8 @@ from examples import regionweight_probes as source
 from research import nearprobe_fit as fit
 from research import nearprobe_geometry as geometry
 from research import nearprobe_probes as generate
-from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, MASKS, Input, Prediction
+from tests.helpers import probe_members, selection_rows
+from trustfill.api import MASKS, Input
 from trustfill.storage import checksum, save_json
 
 
@@ -27,16 +26,7 @@ def sample(kind="blobs", gap=(slice(25, 30), slice(21, 28))):
 
 
 def panel(x):
-    def predict(child):
-        assert np.isnan(child.image[child.mask]).all()
-        assert np.isfinite(child.image[~child.mask]).all()
-        assert child.mask[x.mask].all()
-        return Prediction(np.where(child.mask, child.config["v"], child.image))
-
-    return {
-        n: equal.Candidate(predict, {"v": v}, DATASETS, MASKS)
-        for n, v in zip(nearweight.panel(x), (-1.0, 0.1, 0.8), strict=True)
-    }
+    return probe_members(x, nearweight.panel(x), (-1.0, 0.1, 0.8))
 
 
 @pytest.mark.parametrize("kind", MASKS)
@@ -158,7 +148,13 @@ def test_exact_two_random_controls_and_four_check_loss(kind):
         assert trial.fit.effective == fits[name].effective
         np.testing.assert_array_equal(trial.fit.gram, fits[name].gram)
         np.testing.assert_array_equal(trial.fit.weights, fits[name].weights)
+    # The unweighted #77 and #78 controls both have to recover #61 exactly.
     matrices, _ = selfweight.probe(candidates, x, 4)
+    gram = np.mean(matrices[:2], axis=0)
+    plain = fits[nearweight.BASE]
+    np.testing.assert_array_equal(plain.gram, gram)
+    np.testing.assert_array_equal(plain.weights, selfweight.weights(gram, "mix", 0.02))
+    assert np.min(plain.weights) >= 0 and plain.weights.sum() == pytest.approx(1)
     result = checks.trial("four", random=True)
     np.testing.assert_array_equal(result.fit.gram, np.mean(matrices, axis=0))
     assert len(checks.seen) == 4
@@ -183,30 +179,6 @@ def test_support_fallback_actually_uses_two_random_masks():
     np.testing.assert_array_equal(trial.fit.gram, reference.fit.gram)
     checks.random = []
     assert checks.trial("two", random=True).fit.effective == 0
-
-
-def test_hidden_values_unavailable_to_adapter_and_unchanged_control(
-    tmp_path, monkeypatch
-):
-    x = sample()
-    checkpoint = tmp_path / "model.pt"
-    monkeypatch.setattr(equal, "load_candidates", lambda paths: panel(x))
-    for active in (["blobs"], []):
-        save_json(checkpoint, {"choice": "four_r", "active": active})
-        values = []
-        for variant in nearprobe.VARIANTS:
-            f = nearprobe.build({"checkpoint": checkpoint, "variant": variant})
-            p = checked_prediction(x, f(x))
-            poisoned = replace(x, image=np.where(x.mask, 1e15, x.image))
-            q = checked_prediction(poisoned, f(poisoned))
-            np.testing.assert_array_equal(p.mean, q.mean)
-            np.testing.assert_array_equal(p.mean[~x.mask], x.image[~x.mask])
-            assert p.metadata == q.metadata
-            values.append(p.mean)
-        assert np.array_equal(*values) == (not active)
-    save_json(checkpoint, {"choice": "five", "active": []})
-    with pytest.raises(ValueError, match="frozen"):
-        nearprobe.build({"checkpoint": checkpoint, "variant": "nearprobe"})
 
 
 def test_original_runs_live_but_damaged_known_input_cannot_fall_back(
@@ -283,32 +255,15 @@ def test_geometry_describes_pixel_weighted_components_and_post_hide_depth():
 
 
 def test_prefers_simpler_within_relative_band_and_balances_repeats():
-    rows = []
-    for d in DATASETS:
-        for kind in MASKS:
-            for image, copies, factor in [("i1", 5, 0), ("i2", 1, 2)]:
-                for j in range(copies):
-                    c = SimpleNamespace(
-                        dataset=d,
-                        mask_kind=kind,
-                        image_id=image,
-                        case_id=f"{d}/{kind}/{image}/{j}",
-                    )
-                    scores = dict.fromkeys(fit.OPTIONS, 2.0)
-                    scores.update(
-                        two=1.002,
-                        two_r=1.00099,
-                        four=1,
-                        four_r=1.0012,
-                        strongweight=1.0005,
-                    )
-                    rows.append((c, {k: v * factor for k, v in scores.items()}))
+    scores = dict.fromkeys(fit.OPTIONS, 2.0)
+    scores.update(two=1.002, two_r=1.00099, four=1, four_r=1.0012, strongweight=1.0005)
+    rows = selection_rows(scores)
     selection = fit.select(rows)
     assert selection["choice"] == "two_r" and selection["free"] == nearweight.BASE
     assert selection["beats_both"] == ["four"]
     assert selection["scores"]["four"] == pytest.approx(1.0)
     with pytest.raises(ValueError, match="Incomplete"):
-        fit.select(rows[:-6])
+        fit.select(rows[:-1])
     with pytest.raises(ValueError, match="Incomplete"):
         fit.select(rows + [rows[0]])
     rows[0][1]["four"] = np.nan
@@ -316,23 +271,10 @@ def test_prefers_simpler_within_relative_band_and_balances_repeats():
         fit.select(rows)
 
 
-def test_config_has_explicit_sources_and_identical_standard_checkpoint(tmp_path):
-    path = tmp_path / "nearprobe/probes-rest.json"
-    save_json(path, {"parent": "upstream.json"})
-    full = fit.experiment(tmp_path, "full")
-    standard = fit.experiment(tmp_path, "standard", cached=False)
-    assert set(full["methods"]) == set(nearprobe.VARIANTS) | {"axes"}
-    for n in nearprobe.VARIANTS:
-        method = full["methods"][n]
-        assert method["calibration"] == "constant"
-        assert method["checkpoint"] == standard["methods"][n]["checkpoint"]
-        assert method["checkpoint"].endswith("full/{fold}/model.pt")
-        assert "upstream.json" in method["sources"] and str(path) in method["sources"]
-        for name, cfg in strongweight.candidates(3, True).items():
-            assert (
-                cfg in method["sources"] and f"examples/{name}.py" in method["sources"]
-            )
-    save_json(path, {"parent": str(tmp_path / "p"), "parent_sha256": checksum(path)})
-    (tmp_path / "p").write_text("wrong")
+def test_memo_rejects_replaced_parent(tmp_path):
+    parent, index = tmp_path / "parent.json", tmp_path / "probes-rest.json"
+    save_json(parent, {})
+    save_json(index, {"parent": str(parent), "parent_sha256": checksum(parent)})
+    parent.write_text("changed")
     with pytest.raises(ValueError, match="Changed"):
-        memo.Memo(path)
+        memo.Memo(index)

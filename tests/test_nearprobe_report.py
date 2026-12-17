@@ -1,27 +1,17 @@
 """Checks on the geometry gate, paired estimates, paths and deployment rule."""
 
-from types import SimpleNamespace
-
 import pytest
 
 from examples import nearprobe
 from research import nearprobe_fit as fit
 from research import nearprobe_geometry as geometry
 from research import nearprobe_report as report
+from tests.helpers import grouped_cells
 from trustfill.api import MASKS
 
 
 def cases():
-    for mask in MASKS:
-        for i in range(3):
-            yield SimpleNamespace(
-                case_id=f"{mask}-{i}",
-                dataset="kpfm",
-                mask_kind=mask,
-                group_id=f"g{i}",
-                image_id=f"im{i}",
-                fold=2,
-            )
+    return [c for _, c in grouped_cells([1, 1, 1], ["kpfm"])]
 
 
 def test_distance_alone_cannot_activate_a_mask_and_one_group_cannot_decide():
@@ -32,7 +22,7 @@ def test_distance_alone_cannot_activate_a_mask_and_one_group_cannot_decide():
         ring = dict(metrics, g90=3.0)
         if c.mask_kind == "lakes":
             ring["w_depth"] = 0.9
-        if c.mask_kind == "random_lines" and c.image_id == "im0":
+        if c.mask_kind == "random_lines" and c.group_id == "g0":
             ring["w_fill"] = 0.5
         if c.mask_kind == "blobs":
             ring["w_aspect"] = 1.1
@@ -74,12 +64,12 @@ def test_fallback_partitions_are_disjoint_and_against_paired_axes():
     )
     with pytest.raises(ValueError, match="Unexpected"):
         report.placement({"placement": [{"path": "unknown"}]})
-    subset = list(cases())
+    subset = cases()
     records = {}
     for c in subset:
         info, paths = {}, []
         for n in nearprobe.VARIANTS:
-            fallback = c.image_id == "im0"
+            fallback = c.group_id == "g0"
             route = "few" if fallback else "fit"
             path = (
                 "control"
@@ -102,28 +92,6 @@ def test_fallback_partitions_are_disjoint_and_against_paired_axes():
     records[subset[0].case_id]["info"][report.MAIN]["effective"] = 64
     with pytest.raises(ValueError, match="support"):
         report.diagnostics(subset, records)
-
-
-def test_decision_needs_full_margin_train_consent_and_no_stem_stability():
-    win = {"delta": [-2.0], "width": [1.0], "high": [-0.1], "omissions": 3, "groups": 3}
-    pairs = {
-        name + "-" + n: {"all": {"all": win.copy(), "without_stem": win.copy()}}
-        for name in nearprobe.VARIANTS
-        for n in ("wavelet", "fixedweight", "harmonic", fit.BASE, report.CONTROL)
-        if name != n
-    }
-    free = {report.MAIN: ["four"] * 5, report.CONTROL: ["random_four"] * 5}
-    assert report.decision(pairs, free)["proposal"] == report.MAIN
-    assert report.decision(pairs, {n: [fit.BASE] for n in free})["proposal"] is None
-    # A tie in the ring comparison leaves the simpler control in front.
-    pairs[report.MAIN + "-" + report.CONTROL]["all"]["all"]["width"] = [2.0]
-    assert report.decision(pairs, free)["proposal"] == report.CONTROL
-    pair = pairs[report.CONTROL + "-" + fit.BASE]["all"]
-    pair["without_stem"]["high"] = [0.0]
-    assert report.decision(pairs, free)["proposal"] is None
-    pair["without_stem"] = win
-    pair["all"]["width"] = [2.0]
-    assert report.decision(pairs, free)["proposal"] is None
 
 
 def test_control_must_beat_baseline_itself_and_cannot_switch_to_better_r():

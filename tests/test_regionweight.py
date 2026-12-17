@@ -5,18 +5,12 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from examples import (
-    equal,
-    selfweight,
-)
-from examples import (
-    regionweight as rw,
-)
-from examples import (
-    regionweight_probes as checks,
-)
+from examples import equal, selfweight
+from examples import regionweight as rw
+from examples import regionweight_probes as checks
+from tests.helpers import assert_masked_prediction, probe_members, region_model
 from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, MASKS, Input, Prediction
+from trustfill.api import MASKS, Input
 from trustfill.storage import checksum, digest, encode, save_json
 
 
@@ -29,15 +23,8 @@ def sample(kind="cutoff"):
     return Input(np.where(mask, np.nan, image), mask, "kpfm", kind, {}, 17)
 
 
-def fake_members():
-    def predict(x):
-        assert np.isnan(x.image[x.mask]).all()
-        return Prediction(np.where(x.mask, x.config["value"], x.image))
-
-    return {
-        n: equal.Candidate(predict, {"value": v}, DATASETS, MASKS)
-        for n, v in zip(("first", "last"), (-1.0, 0.75), strict=True)
-    }
+def fake_members(x):
+    return probe_members(x, ("first", "last"), (-1.0, 0.75))
 
 
 def prior():
@@ -100,7 +87,7 @@ def test_cutoff_tracks_last_measured_row_and_inner_masks_are_fresh():
 @pytest.mark.parametrize("kind", ("cutoff", "dropped_pixels", "scan_lines", "blobs"))
 def test_l1_matches_strongweight_rule_on_fresh_masks(kind):
     x = sample(kind)
-    members = fake_members()
+    members = fake_members(x)
     matrices, _ = selfweight.probe(members, x, 2)
     expected = selfweight.weights(np.mean(matrices, axis=0), "mix", 0.02)
     p = checked_prediction(x, rw.baseline(x, members))
@@ -113,7 +100,7 @@ def test_l1_matches_strongweight_rule_on_fresh_masks(kind):
 def test_hidden_values_do_not_affect_outputs_or_cache(rule):
     x = sample("lakes")
     altered = replace(x, image=np.where(x.mask, 1e6, x.image))
-    members = fake_members()
+    members = fake_members(x)
     policy = {"rule": rule, "level": 3, "ridge": rw.RIDGE}
 
     def invoke(z):
@@ -167,7 +154,7 @@ def test_failure_drops_only_that_member_and_keeps_other_inputs():
         raise RuntimeError("no estimate")
 
     x = sample()
-    members = fake_members()
+    members = fake_members(x)
     members["first"] = replace(members["first"], predict=broken)
     pp, failed, _ = checks.run_members(x, members)
     assert failed == {"first": "RuntimeError"}
@@ -179,12 +166,12 @@ def test_failure_drops_only_that_member_and_keeps_other_inputs():
         )
         assert p.metadata["names"] == ["last"]
         assert np.all(w == 1) and np.all(p.mean[x.mask] == 0.75)
-    assert len(checks.run_members(x, fake_members())[0]) == 2
+    assert len(checks.run_members(x, fake_members(x))[0]) == 2
 
 
 def test_inner_memo_rejects_modified_file_wrong_seed_and_wrong_mask(tmp_path):
     x = sample()
-    members = fake_members()
+    members = fake_members(x)
     arrays, meta = checks.probe(x, members)
     identity = checks.identity(x)
     path = tmp_path / f"{identity}.npz"
@@ -216,27 +203,12 @@ def test_live_factory_can_process_a_new_image_without_a_probe_bank(tmp_path):
 
     config = fit.experiment(tmp_path, "full", cached=False)["methods"]["regionweight"]
     assert "probe_index" not in config["params"]
-    panel = ["gmrf_aniso", "harmonic", "nlm", "wavelet"]
-    cell = {
-        "cell": [0.2] * 5,
-        "regions": [[0.2] * 5] * 3,
-        "route": "cell",
-        "routes": ["region"] * 3,
-    }
-    model = {
-        "panels": {
-            d: sorted([*panel, "fourier" if d == "stem" else "patch"]) for d in DATASETS
-        },
-        "cells": {d: {k: cell for k in MASKS} for d in DATASETS},
-        "choice": fit.GRID[4],
-    }
+    model = region_model(fit.GRID[4])
     path = tmp_path / "model.pt"
     save_json(path, model)
     predict = rw.build(dict(config["params"], checkpoint=path))
     x = sample()
-    p = checked_prediction(x, predict(x))
-    q = predict(replace(x, image=np.where(x.mask, -1e5, x.image)))
-    np.testing.assert_array_equal(p.mean, q.mean.astype(np.float32))
+    p = checked_prediction(x, assert_masked_prediction(predict, x, hidden=-1e5))
     assert p.mean[~x.mask].tobytes() == x.image[~x.mask].tobytes()
     assert p.metadata["checks"] == 2
     assert not p.metadata["probe_failures"] and not p.metadata["failed"]

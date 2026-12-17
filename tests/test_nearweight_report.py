@@ -8,6 +8,7 @@ from examples import nearweight as nw
 from research import nearweight_fit as fit
 from research import nearweight_report as report
 from research import nearweight_spatial as spatial
+from tests.helpers import winning_pairs
 from trustfill.api import MASKS
 from trustfill.storage import checksum, save_json
 
@@ -96,16 +97,13 @@ def test_paired_contrast_preserves_cells_and_averages_repetitions_first():
 
 
 def test_gate_requires_winning_against_simpler_methods_and_train_consent():
-    win = {"groups": 3, "omissions": 3, "delta": [-2], "width": [1], "high": [-1]}
-    contrasts = {
-        report.MAIN + "-" + n: {"all": {"all": win.copy(), "without_stem": win.copy()}}
-        for n in ("harmonic", "wavelet", "fixedweight", nw.BASE)
-    }
+    controls = ("harmonic", "wavelet", "fixedweight", nw.BASE)
+    contrasts = winning_pairs(report.MAIN + "-" + n for n in controls)
     assert report.decision(contrasts, ["ratio"] * 5)["eligible"]
     assert not report.decision(contrasts, [nw.BASE, *(["ratio"] * 4)])["eligible"]
     ref = contrasts[report.MAIN + "-" + nw.BASE]["all"]
     ref["without_stem"]["high"] = [0.01]
     assert not report.decision(contrasts, ["ratio"] * 5)["eligible"]
-    ref["without_stem"] = win.copy()
-    ref["all"]["width"] = [2.0]
+    ref["without_stem"]["high"] = [-0.001]
+    ref["all"]["width"] = [0.002]
     assert not report.decision(contrasts, ["ratio"] * 5)["eligible"]

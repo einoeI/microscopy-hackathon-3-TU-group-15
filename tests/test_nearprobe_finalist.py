@@ -4,6 +4,33 @@ import pytest
 
 from research import nearprobe_finalist as export
 from research import nearprobe_report as report
+from tests.helpers import winning_pairs
+
+
+def contrasts():
+    controls = ("harmonic", "wavelet", "fixedweight", report.BASE, report.CONTROL)
+    return winning_pairs(
+        f"{left}-{right}"
+        for left in (report.MAIN, report.CONTROL)
+        for right in controls
+        if left != right
+    )
+
+
+def test_decision_needs_full_margin_train_consent_and_no_stem_stability():
+    pairs = contrasts()
+    free = {report.MAIN: ["four"] * 5, report.CONTROL: ["random_four"] * 5}
+    assert report.decision(pairs, free)["proposal"] == report.MAIN
+    assert report.decision(pairs, {n: [report.BASE] for n in free})["proposal"] is None
+    # A tie in the ring comparison leaves the simpler control in front.
+    pairs[report.MAIN + "-" + report.CONTROL]["all"]["all"]["width"] = [0.002]
+    assert report.decision(pairs, free)["proposal"] == report.CONTROL
+    pair = pairs[report.CONTROL + "-" + report.BASE]["all"]
+    pair["without_stem"]["high"] = [0.0]
+    assert report.decision(pairs, free)["proposal"] is None
+    pair["without_stem"]["high"] = [-0.001]
+    pair["all"]["width"] = [0.002]
+    assert report.decision(pairs, free)["proposal"] is None
 
 
 def test_rehearsal_checks_gate_and_rejects_missing_or_altered_decision():
@@ -15,22 +42,7 @@ def test_rehearsal_checks_gate_and_rejects_missing_or_altered_decision():
         }
         for _ in range(5)
     ]
-    win = {
-        "cases": 3660,
-        "delta": [-2.0],
-        "width": [1.0],
-        "high": [-0.1],
-        "omissions": 3,
-        "groups": 3,
-    }
-    pairs = {
-        left + "-" + right: {
-            "all": {"all": win.copy(), "without_stem": dict(win, cases=3090)}
-        }
-        for left in (report.MAIN, report.CONTROL)
-        for right in ("harmonic", "wavelet", "fixedweight", report.BASE, report.CONTROL)
-        if left != right
-    }
+    pairs = contrasts()
     evidence = {
         "paired": pairs,
         "decision": report.decision(pairs, report.train_decisions(logs)),

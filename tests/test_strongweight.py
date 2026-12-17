@@ -1,13 +1,12 @@
 """Frozen Train grid, visible-only execution and out-of-sample controls."""
 
-from dataclasses import replace
-
 import numpy as np
 import pytest
 
 from examples import equal, selfweight, strongweight
 from research import lookup_oof as oof
 from research import strongweight_train as train
+from tests.helpers import assert_masked_prediction
 from trustfill.adapters import checked_prediction, make_input
 from trustfill.api import Case
 
@@ -56,14 +55,13 @@ def test_tolerance_is_global_and_prefers_smaller_then_fewer():
 def test_hidden_values_cannot_change_multimember_fit_or_output(dataset):
     c = sample(dataset)
     x = make_input(c, {}, train.SEED)
-    polluted = replace(x, image=np.where(x.mask, -1.0e12, x.image))
-    cfg = {"panel": 4, "checks": 2, "ridge": 0.02, "rule": "mix"}
-    predict = strongweight.build(cfg)
-    clean, other = predict(x), predict(polluted)
-    np.testing.assert_array_equal(clean.mean, other.mean)
-    np.testing.assert_array_equal(clean.mean[~x.mask], x.image[~x.mask])
-    for field in ("weights", "gram", "checks"):
-        assert clean.metadata[field] == other.metadata[field]
+    config = {"panel": 4, "checks": 2, "ridge": 0.02, "rule": "mix"}
+    clean = assert_masked_prediction(
+        strongweight.build(config),
+        x,
+        hidden=-1e12,
+        metadata_keys=("weights", "gram", "checks"),
+    )
     w = clean.metadata["weights"]
     assert ("fourier" in w) == (dataset == "stem")
     assert set(clean.metadata["candidates"]) == {n for n in w if w[n] > 0}
@@ -99,6 +97,12 @@ def test_precomputed_subsets_match_direct_probes_and_controls(monkeypatch):
             np.testing.assert_array_equal(
                 checked_prediction(x, direct).mean, expected.astype(np.float32)
             )
+
+
+def test_single_active_weight_reproduces_its_member_exactly():
+    errors = [1.0, 2.0, 3.0]
+    weights = selfweight.weights(np.outer(errors, errors), "mix", 0.02)
+    np.testing.assert_array_equal(weights, [1.0, 0.0, 0.0])
 
 
 def test_rank_diagnostic_handles_inversions_and_ties():
