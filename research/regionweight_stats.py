@@ -128,7 +128,11 @@ def stable_without_stem(comparison):
     )
 
 
-def _store(values, case_id, method, metrics, source):
+def _store(values, case_id, method, metrics, source, keep):
+    if keep is not None and method not in keep:
+        return
+    if metrics.get("status", "ok") != "ok":
+        raise ValueError(f"{source}: {case_id} {method} has status {metrics['status']}")
     point = tuple(float(metrics[m]) for m in METRICS)
     key = (str(case_id), str(method))
     if key in values and values[key] != point:
@@ -136,55 +140,64 @@ def _store(values, case_id, method, metrics, source):
     values[key] = point
 
 
-def _row(meta, values, row, source):
-    if row.get("status", "ok") != "ok":
-        raise ValueError(f"{source}: case {row['case_id']} has status {row['status']}")
+def _row(meta, values, row, source, keep):
     info = tuple(str(row[k]) for k in META)
     if meta.setdefault(str(row["case_id"]), info) != info:
         raise ValueError(f"{source}: conflicting metadata for {row['case_id']}")
-    _store(values, row["case_id"], row["method"], row, source)
+    _store(values, row["case_id"], row["method"], row, source, keep)
 
 
-def _nested(values, case_id, scores, source):
+def _nested(values, case_id, scores, source, keep):
     """case_scores.json {method: metrics} or jsonl {method: {calibration: metrics}}."""
     for method, entry in scores.items():
         if all(m in entry for m in METRICS):
-            _store(values, case_id, method, entry, source)
+            _store(values, case_id, method, entry, source, keep)
             continue
         for kind, metrics in entry.items():
             if isinstance(metrics, dict) and all(m in metrics for m in METRICS):
-                _store(values, case_id, f"{method}_{kind}", metrics, source)
+                _store(values, case_id, f"{method}_{kind}", metrics, source, keep)
 
 
-def load(paths):
+def _source(spec, keep):
+    """``file#a,b`` reads only methods a and b from that file."""
+    path, _, only = str(spec).partition("#")
+    if only:
+        chosen = set(only.split(","))
+        keep = chosen if keep is None else keep & chosen
+    return Path(path), keep
+
+
+def load(paths, keep=None):
     """Read cases.csv, cases.json, case_scores.json or scores/*.jsonl.gz.
 
     Returns case metadata {case_id: (dataset, mask_kind, image_id, group_id)}
-    and scores {(case_id, method): (nrmse, crps)}. Only row tables carry the
-    metadata, so give at least one cases.csv or cases.json.
+    and scores {(case_id, method): (nrmse, crps)} for the methods in ``keep``
+    (all if None). Only row tables carry the metadata, so give at least one
+    cases.csv or cases.json. The same score from two files must agree exactly.
     """
     meta, values = {}, {}
-    for path in map(Path, paths):
+    for spec in paths:
+        path, only = _source(spec, keep)
         name = path.name
         if name.endswith(".csv"):
             with path.open(newline="", encoding="utf-8") as file:
                 for row in csv.DictReader(file):
-                    _row(meta, values, row, path)
+                    _row(meta, values, row, path, only)
         elif name.endswith((".jsonl", ".jsonl.gz")):
             opener = gzip.open if name.endswith(".gz") else open
             with opener(path, "rt", encoding="utf-8") as file:
                 for line in file:
                     if line.strip():
                         row = json.loads(line)
-                        _nested(values, row["case_id"], row["scores"], path)
+                        _nested(values, row["case_id"], row["scores"], path, only)
         else:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, list):
                 for row in data:
-                    _row(meta, values, row, path)
+                    _row(meta, values, row, path, only)
             else:
                 for case_id, scores in data.items():
-                    _nested(values, case_id, scores, path)
+                    _nested(values, case_id, scores, path, only)
     return meta, values
 
 
@@ -241,7 +254,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Full gap, leave-one-group-out range and jackknife SE (#103)."
     )
-    parser.add_argument("--scores", nargs="+", required=True, type=Path)
+    parser.add_argument(
+        "--scores",
+        nargs="+",
+        required=True,
+        help="cases.csv, cases.json, case_scores.json or *.jsonl.gz; "
+        "FILE#a,b reads only methods a and b from FILE",
+    )
     parser.add_argument(
         "--pair", nargs=2, action="append", required=True, metavar=("LEFT", "RIGHT")
     )
@@ -249,7 +268,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.json and args.json.exists():
         raise SystemExit(f"{args.json} exists")
-    meta, values = load(args.scores)
+    meta, values = load(args.scores, {m for pair in args.pair for m in pair})
     results = {
         (left, right): subsets(pair_rows(meta, values, left, right), jackknife_se=True)
         for left, right in args.pair

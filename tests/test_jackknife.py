@@ -143,3 +143,18 @@ def test_unpaired_and_conflicting_inputs(tmp_path):
     (tmp_path / "other.json").write_text(json.dumps(rows))
     with pytest.raises(ValueError, match="conflicting"):
         stats.load([tmp_path / "cases.json", tmp_path / "other.json"])
+
+
+def test_file_filter_avoids_conflicts_of_unused_methods(tmp_path):
+    rows, _, _ = write_inputs(tmp_path)
+    clash = [dict(r, nrmse=0.99) for r in rows]
+    (tmp_path / "other.json").write_text(json.dumps(clash))
+    first, second = tmp_path / "cases.json", tmp_path / "other.json"
+    meta, values = stats.load([first, f"{second}#none"])
+    assert {n for _, n in values} == {"a_distance"} and len(meta) == 5
+    _, values = stats.load([first, second, tmp_path / "case_scores.json"], {"b_distance"})
+    assert {n for _, n in values} == {"b_distance"}
+    rows[1]["status"] = "failed"
+    (tmp_path / "failed.json").write_text(json.dumps(rows))
+    with pytest.raises(ValueError, match="status"):
+        stats.load([tmp_path / "failed.json"])
