@@ -1,0 +1,2 @@
+# In addition to requirements-eval.txt, only for research.official send.
+gradio_client==2.7.2
