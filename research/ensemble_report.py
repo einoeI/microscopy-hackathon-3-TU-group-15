@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from research import finalists, finalists_calibration
 from research import finalists_report as audit
 from research import lookup_oof as oof
 from research.lookup_fit import id_hash
@@ -54,3 +55,22 @@ def checked_records(folder, cases):
             raise ValueError(f"{folder.name}: inconsistent case IDs in fold {fold}")
         records.update(part)
     return records
+
+
+def calibration_choices(full, folder, methods):
+    """Bind the saved choice to this run and the next fold's inner scores."""
+    choices = {}
+    spec = finalists.settings()
+    for name in methods:
+        record = oof.read(full / folder / f"calibration-{name}.json")
+        if record["run_sha256"] != checksum(full / "run.json"):
+            raise ValueError(f"{name}: different calibration source")
+        for fold in range(data.FOLDS):
+            item = record["folds"][str(fold)]
+            if item["calibration_fold"] != (fold + 1) % data.FOLDS:
+                raise ValueError(f"{name}/{fold}: wrong Calibration fold")
+            expected = finalists_calibration.choose(item["inner_crps"], spec)
+            if item["selected"] != expected:
+                raise ValueError(f"{name}/{fold}: different Calibration-only choice")
+        choices[name] = record
+    return choices

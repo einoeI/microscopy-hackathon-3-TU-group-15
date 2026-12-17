@@ -71,19 +71,7 @@ def calibrate(full, cases, method):
 
 
 def choices(full):
-    selection = {}
-    for name in (MAIN, IMAGE):
-        record = oof.read(full / FOLDER / f"calibration-{name}.json")
-        if record["run_sha256"] != checksum(full / "run.json"):
-            raise ValueError("Different calibration source")
-        for k in range(data.FOLDS):
-            item = record["folds"][str(k)]
-            if item["calibration_fold"] != (k + 1) % data.FOLDS or item[
-                "selected"
-            ] != finalists_calibration.choose(item["inner_crps"], finalists.settings()):
-                raise ValueError("Different Calibration-only choice")
-        selection[name] = record
-    return selection
+    return ensemble.calibration_choices(full, FOLDER, (MAIN, IMAGE))
 
 
 def reference(region, cases, pairs):

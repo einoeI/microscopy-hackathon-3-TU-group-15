@@ -9,6 +9,7 @@ import numpy as np
 
 from examples import holeweight as hw
 from examples.holeweight_inputs import Memo
+from research import ensemble_report as ensemble
 from research import finalists, finalists_calibration, holeweight_check
 from research import finalists_report as audit
 from research import holeweight_diagnostics as diag
@@ -59,19 +60,7 @@ def calibrate(root, full, cases, name):
 
 
 def decisions(full):
-    selection = {}
-    for name in METHODS:
-        table = oof.read(full / FOLDER / f"calibration-{name}.json")
-        if table["run_sha256"] != checksum(full / "run.json"):
-            raise ValueError("Different calibration source")
-        for k in range(5):
-            item = table["folds"][str(k)]
-            if item["calibration_fold"] != (k + 1) % 5 or item[
-                "selected"
-            ] != finalists_calibration.choose(item["inner_crps"], finalists.settings()):
-                raise ValueError("Different #32 calibration decision")
-        selection[name] = table
-    return selection
+    return ensemble.calibration_choices(full, FOLDER, METHODS)
 
 
 def replay(c, members, memo, model, pairs, config, models, full, standard):
