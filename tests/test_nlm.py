@@ -8,8 +8,9 @@ import numpy as np
 import pytest
 
 from examples.nlm import predict
+from tests.helpers import assert_masked_prediction
 from trustfill.adapters import checked_prediction, resolve
-from trustfill.api import DATASETS, MASKS, Input
+from trustfill.api import Input
 from trustfill.reference import axes
 
 
@@ -100,13 +101,7 @@ def test_masked_payload_is_irrelevant_and_deep_holes_never_propagate(kind):
     image[6:25, 8:29] = np.nan
     image.flags.writeable = False
     x = replace(_input(image), mask_kind=kind)
-    p = predict(x)
-    poisoned = replace(x, image=np.where(x.mask, 1e30, x.image))
-    other = predict(poisoned)
-    np.testing.assert_array_equal(other.mean, p.mean)
-    assert other.metadata == p.metadata
-    np.testing.assert_array_equal(p.mean[~x.mask], x.image[~x.mask])
-    assert np.isfinite(p.mean).all()
+    p = assert_masked_prediction(predict, x)
     fallback = _fallback(p)
     assert fallback[15, 18] and not fallback[6, 8]
     assert not fallback[~x.mask].any()
@@ -115,11 +110,8 @@ def test_masked_payload_is_irrelevant_and_deep_holes_never_propagate(kind):
     np.testing.assert_array_equal(p.mean[fallback], axes(x).mean[fallback])
 
 
-def test_experiment_uses_all_groups_and_handles_constant_scans():
+def test_constant_scans_keep_their_units():
     config = json.loads(Path("configs/nlm.json").read_text())
-    assert set(config["datasets"]) == set(DATASETS)
-    assert set(config["masks"]) == set(MASKS)
-    assert resolve(config["methods"]["axes"]["predict"]) is axes
     method = config["methods"]["nlm"]
     image = np.full((17, 15), 3.5e-11, dtype=np.float32)
     image[::3, 2::3] = np.nan

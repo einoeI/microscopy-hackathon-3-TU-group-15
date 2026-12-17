@@ -196,3 +196,42 @@ def test_all_missing_is_an_error():
     truth = np.ones((8, 8))
     with pytest.raises(ValueError):
         harmonic.predict(make_input(truth, np.ones_like(truth, bool)))
+
+
+def test_overshoot_is_detected_and_measured(monkeypatch):
+    truth = textured()
+    mask = np.zeros(truth.shape, bool)
+    mask[10:20, 10:20] = True
+    visible = truth[~mask]
+    low, high = visible.min(), visible.max()
+    span = high - low
+    centre, spread = visible.mean(), visible.std()
+    up, down = (12, 12), (15, 17)
+
+    def fill_with_overshoot(f, m, max_residual):
+        u = f.copy()
+        u[m] = 0.0  # visible mean: inside the range
+        u[up] = (high + 0.25 * span - centre) / spread
+        u[down] = (low - 0.5 * span - centre) / spread
+        return u, {"solver_ok": True, "fallback_reason": None, "residual": 0.0, "n_unknowns": int(m.sum())}
+
+    monkeypatch.setattr(harmonic, "harmonic_fill", fill_with_overshoot)
+    p = harmonic.predict(make_input(truth, mask))
+    assert p.metadata["overshoot_pixels"] == 2
+    assert p.metadata["overshoot_max"] == pytest.approx(0.5, rel=1e-9)
+    assert p.mean[up] == pytest.approx(high + 0.25 * span)
+
+
+def test_nonfinite_solution_falls_back_to_axes(monkeypatch):
+    def nan_solve(a, b):
+        return np.full(b.shape, np.nan)
+
+    monkeypatch.setattr(harmonic, "spsolve", nan_solve)
+    truth = textured()
+    mask = np.zeros(truth.shape, bool)
+    mask[10:20, 10:20] = True
+    x = make_input(truth, mask)
+    p = harmonic.predict(x)
+    assert p.metadata["solver_ok"] is False
+    assert p.metadata["fallback_reason"] == "nonfinite"
+    np.testing.assert_allclose(p.mean, axes(x).mean, rtol=0, atol=1e-12)
