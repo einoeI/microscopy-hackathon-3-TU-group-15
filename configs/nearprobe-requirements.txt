@@ -1,3 +1,7 @@
 # The adapter, runs and #78 tests use requirements-eval.txt alone.
-# Include the predecessor's optional grouped-fit and wavelet test dependencies.
+# Optional dependencies for the grouped-fit and wavelet integration tests.
 -r nearweight-requirements.txt
+
+# Only for the synthetic #40 tests in the isolated Linux CPU test environment.
+--find-links https://download.pytorch.org/whl/cpu/torch/
+torch==2.14.1+cpu

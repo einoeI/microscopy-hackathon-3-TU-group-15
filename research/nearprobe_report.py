@@ -395,7 +395,13 @@ def combine(
         if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
             methods.pop("fourier", None)
     contrasts = {}
-    for a, b in ((MAIN, CONTROL), (MAIN, BASE), (CONTROL, BASE), (MAIN, STAGE1)):
+    for a, b in (
+        (MAIN, CONTROL),
+        (MAIN, BASE),
+        (CONTROL, BASE),
+        (MAIN, STAGE1),
+        (CONTROL, STAGE1),
+    ):
         for suffix in ("", "_distance", "_chosen"):
             left, right = a + suffix, b + suffix
             contrasts[left + "-" + right] = previous.compare(
@@ -430,6 +436,9 @@ def combine(
         "calibration": {
             n: [d["folds"][str(k)]["selected"] for k in range(5)]
             for n, d in selection.items()
+        },
+        "calibration_sha256": {
+            name: checksum(folder / f"calibration-{name}.json") for name in selection
         },
         "outer_s": sum(v["outer_s"] for v in records.values()),
         "probes_s": {
