@@ -1,0 +1,12 @@
+{
+  "seed": 152026,
+  "manifest": "a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615",
+  "masks": ["lakes", "cutoff"],
+  "params": {"device": "cuda", "samples": 4, "sampling_steps": 10, "start_time": 0.5},
+  "starts": ["fourier", "harmonic", "axes", "noise"],
+  "calibration": "distance",
+  "sources": {
+    "diffusion.py": "9fa454fd44af52cc703d1acb753a43f84dce751692fdd06baf7e7e51661c7467",
+    "pretrain_common.py": "93c79396f7d2caf98d22028410ffe51085843eea0b89fea1bd28c9f39a8ad67d"
+  }
+}
