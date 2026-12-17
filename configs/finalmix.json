@@ -1,0 +1,29 @@
+{
+  "base": "configs/fixedweight.json",
+  "additions": {
+    "wavelet": "configs/wavelet.json",
+    "gmrf_aniso": "configs/gmrf.json",
+    "cs": "configs/cs.json"
+  },
+  "method": {
+    "factory": "examples.finalmix:build",
+    "calibration": "constant",
+    "provenance": "Issue #69. Outer Train only. Frozen #39 selection with extra candidates, four-member refit and paired wavelet refinement. See training.json beside model.pt.",
+    "sources": [
+      "configs/finalmix.json",
+      "configs/finalmix-requirements.txt",
+      "configs/wavelet-requirements.txt",
+      "configs/wavelet.json",
+      "configs/gmrf.json",
+      "configs/cs.json",
+      "examples/finalmix_gmrf.py",
+      "examples/gmrf.py",
+      "examples/wavelet.py",
+      "examples/cs.py",
+      "research/finalmix_fit.py",
+      "research/finalmix_generate.py",
+      "research/finalmix_oof.py",
+      "research/fixedweight_check.py"
+    ]
+  }
+}

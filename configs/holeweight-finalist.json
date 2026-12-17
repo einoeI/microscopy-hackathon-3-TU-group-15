@@ -1,0 +1,20 @@
+{
+  "entry": "holeweight",
+  "commit": "ee006a7f80bc4c3587f50f68566b77b164677569",
+  "config": "configs/holeweight.json",
+  "experiment": "research.holeweight_fit:experiment",
+  "checkpoint": "holeweight/{stage}/{fold}/model.pt",
+  "full": [
+    "7afc1666e4bd4d73a3db1307d44afe15e8c8a9b5e2e4b73a8a6ac15496ef6b6d",
+    "7afc1666e4bd4d73a3db1307d44afe15e8c8a9b5e2e4b73a8a6ac15496ef6b6d",
+    "7afc1666e4bd4d73a3db1307d44afe15e8c8a9b5e2e4b73a8a6ac15496ef6b6d",
+    "7afc1666e4bd4d73a3db1307d44afe15e8c8a9b5e2e4b73a8a6ac15496ef6b6d",
+    "7afc1666e4bd4d73a3db1307d44afe15e8c8a9b5e2e4b73a8a6ac15496ef6b6d"
+  ],
+  "quick": [
+    "7afc1666e4bd4d73a3db1307d44afe15e8c8a9b5e2e4b73a8a6ac15496ef6b6d"
+  ],
+  "usage": "technical-preview-only",
+  "case_scores_sha256": "6b1ea4718ed219d392e96e36124650cbc6bc2765e1e2800f4377b54eda28282f",
+  "pooled_sha256": "00f950eb497cd2fa702e8d0a6ddd4d1714b9c3b2f01ce814eca0c05be8623e48"
+}

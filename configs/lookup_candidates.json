@@ -1,0 +1,30 @@
+{
+  "seed": 152026,
+  "mode": "full",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "patch_smooth": {
+      "predict": "examples.patch_control:smooth",
+      "params": {"blend_steps": 96},
+      "calibration": "constant"
+    },
+    "nlm": {
+      "predict": "examples.nlm:predict",
+      "params": {
+        "patch_size": 13,
+        "min_overlap": 8,
+        "local_radius": 4,
+        "search_radius": 48,
+        "extra_shifts": 36
+      },
+      "calibration": "constant"
+    },
+    "patch": {
+      "predict": "examples.patch:predict",
+      "params": {"radius": 10, "stride": 4, "iterations": 3, "blend_steps": 96},
+      "calibration": "constant"
+    }
+  }
+}
