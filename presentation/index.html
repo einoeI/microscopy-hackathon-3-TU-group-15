@@ -241,6 +241,23 @@
   .anim .active .bar { animation: grow 1s both; animation-delay: calc(3s + var(--i) * .4s); }
   .anim .active .val { animation: fade .4s both; animation-delay: calc(3.9s + var(--i) * .4s); }
   .anim .active .stats.duo .stat { animation: rise .6s both; animation-delay: calc(4.8s + var(--i) * .4s); }
+  .diagram.tall { height: 600px; }
+  .cmix { display: grid; grid-template-columns: 450px 1fr 590px 1fr 450px; align-items: start; margin-top: 10px; }
+  .cmix .arrow { padding-top: 240px; }
+  .cstep > .figure { width: 450px; height: 450px; }
+  .cstep > .figure.final { outline: 6px solid var(--tu-blue); }
+  .cstep p { font-size: 30px; line-height: 1.35; margin-top: 20px; }
+  .hid { color: #b85c00; }
+  .ctiles { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 40px; }
+  .ctile { text-align: center; }
+  .ctile .figure { width: 200px; height: 200px; margin: 0 auto; }
+  .cname { font-size: 28px; margin-top: 8px; }
+  .cw { font-size: 40px; font-weight: 800; color: var(--tu-blue); line-height: 1.1; }
+  .cw.zero { color: #6b7680; font-weight: 400; }
+  .anim .active .cmix > * { animation: fade .7s both; animation-delay: calc(.3s + var(--i) * .6s); }
+  .anim .active .ctile { animation: rise .5s both; animation-delay: calc(1.6s + var(--i) * .3s); }
+  .anim .active .cw { animation: pop .6s 3.2s both; }
+  .anim .active .cmix > :nth-child(n+4) { animation-delay: 4s; }
 
   /* ---------- Presenter overlay ---------- */
   #notes-panel {
@@ -384,7 +401,7 @@
         <div><h3>Also tried</h3><p>wavelets · PatchMatch · total variation · compressed sensing · GMRF · Gaussian process · Kalman filter</p></div>
       </div>
     </div>
-    <div class="notes">(~25 s) This is our ensemble. The image with gaps goes into four models. Each one fills the gaps in its own way. Then we blend the four results, with weights learned for each type of gap. At the end, we calibrate the uncertainty: the further away from a measurement, the larger it usually gets. The classical mix is a small ensemble of its own. We also tried many other methods.</div>
+    <div class="notes">(~25 s) This is our ensemble. The image with gaps goes into four models. Each one fills the gaps in its own way. Then we blend the four results, with weights learned for each type of gap. At the end, we calibrate the uncertainty: the further away from a measurement, the larger it usually gets. We also tried many other methods.</div>
   </section>
 
   <!-- 4 · Models -->
@@ -398,7 +415,75 @@
     <div class="notes">(~40 s) Here is one STEM image where the scan stopped early. LaMa is a large inpainting network. It learned from photos first, then from microscopy images. Diffusion starts from noise and turns it step by step into a plausible fill. The residual U-Net corrects a simple interpolation. And our classical mix needs no training: it hides known pixels in the same image, tests several classical methods there, and weights them. For cut-off scans, LaMa gets about three quarters of the weight.</div>
   </section>
 
-  <!-- 5 · Results -->
+  <!-- 5 · Classical mix, architecture -->
+  <section class="slide" data-title="Classical mix architecture">
+    <div class="kicker">The classical mix</div>
+    <h1>A small ensemble of its own</h1>
+    <div class="body">
+      <svg class="diagram tall" viewBox="0 0 1728 600" role="img" aria-label="Classical mix: four methods, weights from a self-test on each image">
+        <g data-node="input">
+          <rect class="box" x="2" y="131" width="288" height="180" rx="14"/>
+          <text class="t-main" x="145" y="212" text-anchor="middle">Masked image</text>
+          <text class="t-sub" x="145" y="252" text-anchor="middle">known pixels + gaps</text>
+        </g>
+        <g data-node="members">
+          <rect class="member" x="400" y="40" width="450" height="80" rx="10"/>
+          <text class="t-main" x="424" y="75">Harmonic</text>
+          <text class="t-sub" x="424" y="107">smooth fill from the edges</text>
+          <rect class="member" x="400" y="134" width="450" height="80" rx="10"/>
+          <text class="t-main" x="424" y="169">Biharmonic</text>
+          <text class="t-sub" x="424" y="201">smooth fill, keeps the slope</text>
+          <rect class="member" x="400" y="228" width="450" height="80" rx="10"/>
+          <text class="t-main" x="424" y="263">Non-local means</text>
+          <text class="t-sub" x="424" y="295">averages similar patches</text>
+          <rect class="member" x="400" y="322" width="450" height="80" rx="10"/>
+          <text class="t-main" x="424" y="357">Fourier</text>
+          <text class="t-sub" x="424" y="389">repeating patterns, STEM only</text>
+        </g>
+        <path class="wire" d="M290,221 H345"/><path class="wire" d="M345,80 V362"/><path class="wire" d="M345,80 H398" marker-end="url(#ah)"/><path class="wire" d="M850,80 H905"/><path class="wire" d="M345,174 H398" marker-end="url(#ah)"/><path class="wire" d="M850,174 H905"/><path class="wire" d="M345,268 H398" marker-end="url(#ah)"/><path class="wire" d="M850,268 H905"/><path class="wire" d="M345,362 H398" marker-end="url(#ah)"/><path class="wire" d="M850,362 H905"/><path class="wire" d="M905,80 V362"/><path class="wire" d="M905,221 H958" marker-end="url(#ah)"/><path class="wire" d="M1260,221 H1368" marker-end="url(#ah)"/><path class="wire loop" d="M145,311 V520 H398" marker-end="url(#ahb)"/><path class="wire loop" d="M1110,450 V303" marker-end="url(#ahb)"/>
+        <g data-node="blend">
+          <rect class="box" x="960" y="141" width="300" height="160" rx="14"/>
+          <text class="t-main" x="1110" y="212" text-anchor="middle">Weighted blend</text>
+          <text class="t-sub" x="1110" y="252" text-anchor="middle">per image</text>
+        </g>
+        <g data-node="output">
+          <rect class="box strong" x="1370" y="141" width="356" height="160" rx="14"/>
+          <text class="t-main t-white" x="1548" y="212" text-anchor="middle">Classical mix</text>
+          <text class="t-sub t-white" x="1548" y="252" text-anchor="middle">one of our four models</text>
+        </g>
+        <g data-node="calib">
+          <rect class="box soft" x="400" y="450" width="860" height="140" rx="14"/>
+          <text class="t-head" x="428" y="500">Self-test on the same image</text>
+          <text class="t-sub" x="428" y="546">hide known pixels → fill with all four → compare → weights</text>
+        </g>
+        <circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M290,221 H345 V80 H398"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M290,221 H345 V174 H398"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M290,221 H345 V268 H398"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M290,221 H345 V362 H398"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M850,80 H905 V221 H958"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M850,174 H905 V221 H958"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M850,268 H905 V221 H958"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M850,362 H905 V221 H958"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M1260,221 H1368"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M145,311 V520 H398"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M1110,450 V303"/></circle>
+      </svg>
+    </div>
+    <div class="notes">(~20 s) The classical mix is a small ensemble of its own. Four classical methods fill the gap: two smooth ones, one that averages similar patches, and Fourier for repeating patterns. The weights come from a self-test: we hide known pixels in the same image, fill them, and compare with the real values. So every image gets its own weights, without any training.</div>
+  </section>
+
+  <!-- 6 · Classical mix example -->
+  <section class="slide" data-title="Classical mix">
+    <div class="kicker">The classical mix · example</div>
+    <h1>It tests itself on each image</h1>
+    <div class="body">
+      <div class="cmix">
+        <div class="cstep"><div class="col-label">1 · Hide known pixels</div><div class="figure" data-local="figures/second/classical/test.png"></div><p><b class="hid">Orange</b>: we know the answer here</p></div>
+        <div class="arrow">→</div>
+        <div class="cstep"><div class="col-label">2 · Test four methods, set weights</div><div class="ctiles">
+          <div class="ctile"><div class="figure" data-local="figures/second/classical/fourier.png"></div><div class="cname">Fourier</div><div class="cw">85 %</div></div>
+          <div class="ctile"><div class="figure" data-local="figures/second/classical/harmonic.png"></div><div class="cname">Harmonic</div><div class="cw">15 %</div></div>
+          <div class="ctile"><div class="figure" data-local="figures/second/classical/biharmonic.png"></div><div class="cname">Biharmonic</div><div class="cw zero">0 %</div></div>
+          <div class="ctile"><div class="figure" data-local="figures/second/classical/nlm.png"></div><div class="cname">Non-local means</div><div class="cw zero">0 %</div></div>
+        </div></div>
+        <div class="arrow">→</div>
+        <div class="cstep"><div class="col-label final-label">3 · Blend</div><div class="figure final" data-local="figures/second/classical/mix.png"></div><p>New weights for every image, no training</p></div>
+      </div>
+    </div>
+    <div class="notes">(~15 s) Here is the self-test on our STEM image. In orange are the known pixels we hide. The Fourier method gets 85 percent, because the atoms form a regular pattern. The harmonic fill gets the other 15, and two methods get nothing.</div>
+  </section>
+
+  <!-- 7 · Results -->
   <section class="slide" data-title="Results">
     <div class="kicker">Results</div>
     <h1>20 % less error than simple interpolation</h1>
@@ -492,6 +577,10 @@
     figure(el, src, label);
   });
 
+  document.querySelectorAll("[data-local]").forEach(function (el) {
+    figure(el, F ? el.getAttribute("data-local") : null, "Classical mix", true);
+  });
+
   // ---- Footer on every content slide ----
   var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
   slides.forEach(function (s, i) {
@@ -502,7 +591,7 @@
 
   // ---- Animations ----
   if (!/[?&](static|check)\b/.test(location.search)) document.documentElement.classList.add("anim");
-  document.querySelectorAll(".strip-labels, .why, .combo, .needs, .lists, .cards, .duo, [data-node=members], .bars").forEach(function (g) {
+  document.querySelectorAll(".strip-labels, .why, .combo, .needs, .lists, .cards, .cmix, .ctiles, .duo, [data-node=members], .bars").forEach(function (g) {
     Array.prototype.forEach.call(g.children, function (c, i) { c.style.setProperty("--i", i); });
   });
   // The masked input covers each fill and is wiped away from top to bottom.
