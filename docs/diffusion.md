@@ -20,7 +20,7 @@ python -m trustfill run --source challenge/data --root runs/diffusion --config c
 
 Eine kleine U-Net mit GroupNorm (3,03 Mio. Parameter je Netz, je eines für SPM und STEM) sagt in v-Parametrisierung mit Kosinus-Plan vorher. Bedingungen sind das sichtbare Bild mit Nullen in der Lücke und die Lückenmaske. Sichtbare Pixel gehen unverrauscht ein. Die Inferenz zieht acht Stichproben in einem Batch mit 50 DDIM-Schritten. Der Seed kommt aus dem Fall. Der Mittelwert ist die Vorhersage, die Stichprobenstreuung geht in `scale` ein. Normierung und Vorfüllung nutzen nur sichtbare Pixel. Ursprüngliche Lücken M erhalten im Training die verrauschte Achsenfüllung und tragen nicht zum Verlust bei.
 
-Das Vortraining startet ohne Fotogewichte und verwendet ausschließlich externe Daten (MoS2, BaSnO3, simuliertes Graphen, Warwick-STEM) ohne Challenge-Bilder. Die Feinabstimmung pro Rotation nutzt nur Train-Bilder und verlustbehaftet nur die Prüfmaske H. Calibration schätzt die Streuung. Beide Varianten verwenden float32, Batch 16, 5.000 Schritte und Lernrate 10⁻⁴. Sie unterscheiden sich nur in der Kalibrierung.
+Das Vortraining startet ohne Fotogewichte und verwendet ausschließlich externe Daten (MoS2, BaSnO3, simuliertes Graphen, Warwick-STEM) ohne Challenge-Bilder. Es läuft von Grund auf 20.000 Schritte mit Batch 32 und Lernrate 2·10⁻⁴ (Tesla V100 oder T4, float32). Die Feinabstimmung pro Rotation nutzt nur Train-Bilder und verlustbehaftet nur die Prüfmaske H. Calibration schätzt die Streuung. Beide Varianten verwenden float32, Batch 16, 5.000 Schritte und Lernrate 10⁻⁴. Sie unterscheiden sich nur in der Kalibrierung.
 
 ## Vergleich auf v3
 
@@ -34,10 +34,13 @@ Code-Stand `52f57f1`, Seed 152026, Manifest-SHA-256 `a0640ec1005c69fac91b12fd008
 | diffusion_s5000_distance | distance | **0,05937** | 0,03566 | **0,6894** | 0,8853 |
 | axes_distance | distance | 0,06681 | 0,04040 | 0,6552 | 0,8859 |
 
+Im Full-Lauf brauchte `diffusion_s5000` im Mittel je Rotation 28,7 min Feinabstimmung und 1,551 s Vorhersage pro Fall für acht Stichproben mit 50 DDIM-Schritten. Der Checkpoint ist 24 MB groß.
+
 ## Grenzen
 
 - Nur eine Schrittzahl wurde gerechnet. Die Wahl der Kalibrierung beruht auf denselben Validierungsfällen wie die Tabelle.
 - Die Skalenkalibrierung ist mit 94,1 % Abdeckung zu breit. Der CRPS-Vorteil gegenüber `distance` ist daher kein Beleg für räumlich korrekte Unsicherheit.
 - Nur lokale Zahlen, keine Serverergebnisse. Auf den ursprünglichen Lücken liegen keine lokalen Zielwerte vor.
-- Laufzeiten und GPU-Speicher von Vortraining, Feinabstimmung und Inferenz sind noch offen. Acht Stichproben mit 50 Schritten machen die Inferenz deutlich teurer als bei den anderen Netzen. Die gemessene Zeit pro Fall fehlt hier. Die tatsächlich verwendeten Vortrainingsparameter sind hier noch nicht belegt.
+- Die Vorhersage ist mit 1,551 s pro Fall rund 100-mal so teuer wie bei der Residual U-Net (0,015 s) und rund 40-mal so teuer wie bei LaMa (0,037 s).
+- Der GPU-Speicher ist offen. Die Laufzeit des Vortrainings wurde nicht einzeln erfasst.
 - Die 19 STEM-Kacheln stammen aus zwei Frames mit unbekannter Einzelzuordnung. STEM-Ergebnisse sind deshalb nur explorativ. Weitere AFM/PFM-Abhängigkeiten sind möglich.
