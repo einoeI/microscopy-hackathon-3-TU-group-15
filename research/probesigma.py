@@ -27,7 +27,7 @@ import numpy as np
 
 from research.finalists_calibration import raw_folder
 from research.fixedweight_fit import case_weights
-from research.lookup_oof import mean_hash
+from research.lookup_oof import mean_hash, read
 from trustfill import data
 from trustfill.adapters import checked_array, make_input
 from trustfill.calibration import Calibrator
@@ -229,6 +229,16 @@ def summary(rows, key):
     return out
 
 
+def available(run, info, cases, fold, mode):
+    """All raw predictions of both roles exist. The run folder is optional."""
+    cache = raw_folder(run, info, METHOD, fold)
+    return all(
+        (cache / f"{c.case_id}.npz").exists()
+        for role in ("calibration", "validation")
+        for c in data.select(cases, mode, fold, role)
+    )
+
+
 def load_raw(cache, case):
     p, _ = load_prediction(cache / f"{case.case_id}.npz")
     return p
@@ -253,9 +263,9 @@ def calibration_fold(run, info, cases, fold, mode):
         for cal in (channels[c.dataset], full):
             cal.update(x, p, c.truth, c.holdout, c.image_id, c.group_id)
         reference.update(c.dataset, c.mask_kind, c.image_id, c.group_id, r)
-    stored = json.loads((run / METHOD / str(fold) / "calibration.json").read_text())
-    state = dict(full.state(), failed_channels={})
-    if state != stored:
+    stored = run / METHOD / str(fold) / "calibration.json"
+    verified = stored.exists()
+    if verified and dict(full.state(), failed_channels={}) != read(stored):
         raise ValueError(f"fold {fold}: raw cache does not reproduce the calibration")
 
     groups = defaultdict(set)
@@ -296,6 +306,7 @@ def calibration_fold(run, info, cases, fold, mode):
     values = [r for r in probes.values() if r is not None]
     return {
         "calibration_fold": (fold + 1) % data.FOLDS,
+        "calibration_verified": verified,
         "cases": len(selected),
         "probe_missing": sum(r is None for r in probes.values()),
         "inner_cases": len(rows),
@@ -343,33 +354,34 @@ def validation_fold(run, info, cases, fold, mode, choice):
     cal, ref = choice["calibrator"], choice["reference_fit"]
     state = ref.state()
     folder = run / METHOD / str(fold)
-    probes = {}
-    for c in selected:
-        with np.load(folder / f"{c.case_id}.npz", allow_pickle=False) as z:
-            probes[c.case_id] = probe_error(json.loads(str(z["metadata"])))
+    probes = {c.case_id: probe_error(load_raw(cache, c).metadata) for c in selected}
     shuffled = permutation(selected, probes)
     gamma = choice["gamma"]["clip"]
     rows, records = [], []
     for c in selected:
-        path = folder / f"{c.case_id}.npz"
-        with np.load(path, allow_pickle=False) as z:
-            mean, std = z["mean"], z["std"]
-            metadata = json.loads(str(z["metadata"]))
-            saved = json.loads(str(z["row"]))
         raw = load_raw(cache, c)
-        if not np.array_equal(mean, raw.mean) or metadata != raw.metadata:
-            raise ValueError(f"{c.case_id}: run and raw cache differ")
+        mean, metadata = raw.mean, raw.metadata
         x = make_input(c, {}, seed)
-        refit = checked_array(cal.predict(x, raw), x, "std", sigma=True)
-        if not np.array_equal(std, refit):
-            raise ValueError(f"{c.case_id}: stored sigma differs from the refit")
+        # Exactly the runner's sigma: the same Calibrator on the same raw mean.
+        std = checked_array(cal.predict(x, raw), x, "std", sigma=True)
+        path = folder / f"{c.case_id}.npz"
+        saved = None
+        if path.exists():
+            with np.load(path, allow_pickle=False) as z:
+                if not (
+                    np.array_equal(z["mean"], mean)
+                    and np.array_equal(z["std"], std)
+                    and json.loads(str(z["metadata"])) == metadata
+                ):
+                    raise ValueError(f"{c.case_id}: run, raw cache and refit differ")
+                saved = json.loads(str(z["row"]))
         r, h = probe_error(metadata), c.holdout
         r_bar = ref.value(c.dataset, c.mask_kind, state)
         rowcase = compact(c)
         metrics, ks = grid(rowcase, mean[h], std[h], r, r_bar)
         k = factor(shuffled[c.case_id], r_bar)
         metrics["perm_clip"] = row_metrics(rowcase, mean[h], scaled(std[h], k, gamma))
-        for field in FIELDS:
+        for field in FIELDS if saved else ():
             if metrics["clip", 0.0][field] != saved[field]:
                 raise ValueError(f"{c.case_id}: γ = 0 does not reproduce {field}")
         rows.append((c, metrics))
@@ -383,6 +395,7 @@ def validation_fold(run, info, cases, fold, mode, choice):
                 "k": ks["clip"],
                 "misfit": misfit(c, mean, std) if known else None,
                 "mean_sha256": mean_hash(mean),
+                "checked_against_run": saved is not None,
             }
         )
     return rows, records
@@ -449,11 +462,6 @@ def main(argv=None):
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument(
-        "--finished",
-        action="store_true",
-        help="Only folds whose rotation has finished, for interim checks",
-    )
     args = parser.parse_args(argv)
     start = time.perf_counter()
     info = json.loads((args.run / "run.json").read_text())
@@ -461,11 +469,7 @@ def main(argv=None):
     manifest, cases = data.load(args.source, args.run.parent / "dataset")
     if manifest != info["manifest"]:
         raise ValueError("Changed dataset")
-    folds = [
-        k
-        for k in info["folds"]
-        if not args.finished or (args.run / METHOD / str(k) / "stats.json").exists()
-    ]
+    folds = [k for k in info["folds"] if available(args.run, info, cases, k, mode)]
     choices, rows, records = {}, [], []
     for fold in folds:
         choice = calibration_fold(args.run, info, cases, fold, mode)
@@ -504,6 +508,7 @@ def main(argv=None):
         ),
         "k_clipped_share": float(np.mean([r["k"] != r["k_raw"] for r in records])),
         "probe_missing": sum(r["r"] is None for r in records),
+        "checked_against_run": sum(r["checked_against_run"] for r in records),
         "means": digest({r["case_id"]: r["mean_sha256"] for r in records}),
         "seconds": time.perf_counter() - start,
     }
