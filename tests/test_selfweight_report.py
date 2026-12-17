@@ -8,6 +8,7 @@ import pytest
 
 from examples.selfweight import build
 from research.selfweight_report import report
+from tests.helpers import assert_rejects_bad_pairs, write_cutoff_source
 from trustfill import data
 from trustfill.adapters import checked_prediction, make_input
 from trustfill.runner import run_experiment, split
@@ -15,19 +16,7 @@ from trustfill.runner import run_experiment, split
 
 def test_paired_folds_and_separate_rule_calibration(tmp_path):
     source = tmp_path / "source"
-    source.mkdir()
-    rng = np.random.default_rng(34)
-    for channel in data.DATASETS:
-        meta, arrays = [], {}
-        for i in range(5):
-            name = f"{channel}_{i:04d}"
-            truth = rng.normal(size=(24, 25)).astype(np.float32)
-            truth[-3:] = np.nan
-            arrays[name + "__masked"] = truth
-            arrays[name + "__mask"] = np.isnan(truth)
-            meta.append({"id": name, "mask_kind": "cutoff"})
-        np.savez(source / f"{channel}.npz", **arrays)
-        (source / f"{channel}_manifest.json").write_text(json.dumps(meta))
+    write_cutoff_source(source, noise_seed=34)
     config = json.loads(Path("configs/selfweight.json").read_text())
     config.update(mode="full", masks=["cutoff"])
     data.prepare(source, tmp_path / "dataset", config["seed"])
@@ -66,14 +55,4 @@ def test_paired_folds_and_separate_rule_calibration(tmp_path):
             np.sqrt(np.mean(squares))
         )
 
-    file = run / "results.json"
-    rows = json.loads(file.read_text())
-    for bad in (
-        rows[1:],
-        rows + rows[:1],
-        [{**rows[0], "fold": 1}, *rows[1:]],
-        [{**rows[0], "calibration_id": "wrong"}, *rows[1:]],
-    ):
-        file.write_text(json.dumps(bad))
-        with pytest.raises(ValueError, match="Missing validation|Invalid pair"):
-            report(run)
+    assert_rejects_bad_pairs(run, report)
