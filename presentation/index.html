@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust the Fill · TU Wien Group 15</title>
+<style>
+  :root {
+    --tu-blue: #006699;
+    --tu-blue-dark: #004c73;
+    --tu-blue-light: #cce0eb;
+    --tu-blue-mid: #7fb2cc;
+    --ink: #1f2933;
+    --ink-soft: #4a5562;
+    --line: #d5dbe1;
+    --paper: #ffffff;
+    --backdrop: #e9edf0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--backdrop); overflow: hidden; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); }
+
+  /* Fixed 1920 x 1080 stage, scaled to the window */
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1920px; height: 1080px;
+    transform-origin: center center;
+    background: var(--paper);
+    box-shadow: 0 4px 30px rgba(0,0,0,.12);
+  }
+  .slide {
+    position: absolute; inset: 0;
+    padding: 72px 96px 0 96px;
+    display: none; flex-direction: column;
+  }
+  .slide.active { display: flex; }
+
+  .kicker { font-size: 28px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tu-blue); }
+  h1 { font-size: 58px; line-height: 1.15; font-weight: 700; margin-top: 10px; max-width: 1728px; }
+  .lead { font-size: 34px; line-height: 1.35; color: var(--ink-soft); margin-top: 18px; }
+  .body { flex: 1; display: flex; flex-direction: column; margin-top: 40px; min-height: 0; }
+  .footer {
+    position: absolute; left: 96px; right: 96px; bottom: 44px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 26px; color: var(--ink-soft);
+    border-top: 2px solid var(--line); padding-top: 14px;
+  }
+  .footer b { color: var(--tu-blue); font-weight: 700; }
+  .notes { display: none; }
+
+  /* ---------- Slide 1: title ---------- */
+  .title-slide { justify-content: center; padding-left: 160px; }
+  .title-slide::before {
+    content: ""; position: absolute; left: 96px; top: 300px; width: 16px; height: 420px; background: var(--tu-blue);
+  }
+  .title-slide .big { font-size: 120px; font-weight: 800; color: var(--tu-blue); line-height: 1.05; }
+  .title-slide .sub { font-size: 46px; line-height: 1.3; margin-top: 28px; max-width: 1500px; }
+  .title-slide .meta { font-size: 32px; color: var(--ink-soft); margin-top: 56px; line-height: 1.5; }
+
+  /* ---------- Slide 2: problem ---------- */
+  .strip { width: 1728px; height: 241px; overflow: hidden; position: relative; }
+  .strip img { position: absolute; left: 0; top: -64px; width: 1728px; }
+  .strip-labels { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 12px; }
+  .strip-labels span { font-size: 28px; text-align: center; color: var(--ink); }
+  .strip-labels span:first-child { color: var(--ink-soft); }
+  .strip-note { font-size: 26px; color: var(--ink-soft); margin-top: 8px; }
+  .strip-note i { display: inline-block; width: 22px; height: 22px; background: #d62728; vertical-align: -3px; margin-right: 8px; border-radius: 3px; }
+  .why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; margin-top: 44px; }
+  .why h3 { font-size: 36px; color: var(--tu-blue); margin-bottom: 10px; }
+  .why p { font-size: 30px; line-height: 1.38; color: var(--ink); }
+  .task {
+    margin-top: 40px; font-size: 32px; padding: 20px 28px;
+    border-left: 8px solid var(--tu-blue); background: #f2f7fa;
+  }
+
+  /* ---------- Slide 3: approaches ---------- */
+  .legend { display: flex; gap: 40px; font-size: 28px; color: var(--ink-soft); align-items: center; }
+  .legend .chip { font-size: 26px; padding: 4px 16px; }
+  .families { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 40px; margin-top: 30px; }
+  .family h3 { font-size: 30px; margin-bottom: 12px; color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; }
+  .chip {
+    display: inline-block; font-size: 28px; line-height: 1.2; padding: 7px 18px; border-radius: 30px;
+    border: 3px solid var(--tu-blue); color: var(--tu-blue-dark); background: var(--paper); white-space: nowrap;
+  }
+  .chip.final { background: var(--tu-blue); color: #fff; }
+  .chip.open { border-style: dashed; border-color: #8a96a3; color: var(--ink-soft); }
+  .chip.star { background: var(--tu-blue-dark); border-color: var(--tu-blue-dark); color: #fff; font-weight: 700; }
+  .combine { margin-top: 30px; padding-top: 24px; border-top: 2px solid var(--line); }
+  .combine h3 { font-size: 30px; margin-bottom: 12px; }
+
+  /* ---------- Slide 4: architecture ---------- */
+  .diagram { width: 1728px; height: 640px; margin-top: -16px; }
+  .diagram .box { fill: #fff; stroke: var(--tu-blue); stroke-width: 3; }
+  .diagram .box.soft { fill: #f2f7fa; }
+  .diagram .box.strong { fill: var(--tu-blue); }
+  .diagram .member { fill: var(--tu-blue-light); stroke: var(--tu-blue); stroke-width: 2; }
+  .diagram text { font-family: inherit; fill: var(--ink); }
+  .diagram .t-main { font-size: 30px; font-weight: 700; }
+  .diagram .t-sub { font-size: 26px; fill: var(--ink-soft); }
+  .diagram .t-member { font-size: 27px; }
+  .diagram .t-head { font-size: 28px; font-weight: 700; fill: var(--tu-blue); }
+  .diagram .t-white { fill: #fff; }
+  .diagram .wire { stroke: var(--ink-soft); stroke-width: 3; fill: none; }
+  .diagram .wire.loop { stroke: var(--tu-blue); stroke-dasharray: 10 8; }
+  .claim { font-size: 32px; margin-top: 34px; color: var(--ink); }
+  .claim b { color: var(--tu-blue); }
+
+  /* ---------- Slide 5: results ---------- */
+  .results { display: grid; grid-template-columns: 440px 56px 1fr 56px 440px; align-items: start; margin-top: 4px; }
+  .col-label { font-size: 30px; font-weight: 700; margin-bottom: 14px; height: 40px; }
+  .col-label small { font-weight: 400; color: var(--ink-soft); font-size: 26px; }
+  .big-img { width: 440px; height: 440px; }
+  .arrow { font-size: 48px; color: var(--tu-blue); text-align: center; padding-top: 250px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 20px; }
+  .tile { display: flex; flex-direction: column; align-items: center; }
+  .tile .img { width: 196px; height: 196px; }
+  .tile .name { font-size: 26px; margin-top: 8px; text-align: center; white-space: nowrap; }
+  .tile .wbar { width: 196px; height: 10px; background: var(--line); border-radius: 5px; margin-top: 6px; overflow: hidden; }
+  .tile .wbar i { display: block; height: 100%; background: var(--tu-blue); border-radius: 5px; }
+  .tile.mix .img { outline: 5px solid var(--tu-blue); outline-offset: 2px; }
+  .tile.mix .name { font-weight: 700; color: var(--tu-blue); }
+  .figure { position: relative; background: #f0f3f5; overflow: hidden; }
+  .figure img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+  .figure.placeholder {
+    background: repeating-linear-gradient(45deg, #eef2f5 0 14px, #e1e7ec 14px 28px);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: var(--ink-soft); font-size: 26px; line-height: 1.25; padding: 10px;
+  }
+  .caption { font-size: 28px; color: var(--ink-soft); margin-top: 26px; }
+
+  /* ---------- Slide 6: uncertainty ---------- */
+  .unc { display: grid; grid-template-columns: 920px 1fr; gap: 48px; margin-top: 4px; }
+  .steps { list-style: none; counter-reset: s; }
+  .steps li { counter-increment: s; position: relative; padding-left: 74px; font-size: 32px; line-height: 1.36; margin-bottom: 28px; }
+  .steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 0; width: 52px; height: 52px; border-radius: 50%;
+    background: var(--tu-blue); color: #fff; font-weight: 700; font-size: 30px; display: flex; align-items: center; justify-content: center;
+  }
+  .steps b { color: var(--tu-blue-dark); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .pair .col-label { font-size: 28px; }
+  .pair .figure { width: 100%; aspect-ratio: 1 / 1; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 30px; }
+  .stat { border-top: 6px solid var(--tu-blue); padding-top: 14px; }
+  .stat .num { font-size: 56px; font-weight: 800; color: var(--tu-blue); line-height: 1.1; }
+  .stat .txt { font-size: 28px; line-height: 1.3; color: var(--ink); margin-top: 6px; }
+  .stat.warn { border-top-color: #8a96a3; }
+  .stat.warn .num { color: var(--ink); }
+
+  /* ---------- Slide 7: numbers ---------- */
+  .numbers { display: grid; grid-template-columns: 1040px 1fr; gap: 64px; margin-top: 4px; }
+  .chart-title { font-size: 30px; font-weight: 700; }
+  .chart-title small { font-weight: 400; color: var(--ink-soft); font-size: 26px; }
+  .bars { margin-top: 20px; }
+  .bar-row { display: grid; grid-template-columns: 330px 1fr; align-items: center; height: 62px; }
+  .bar-row .lab { font-size: 28px; text-align: right; padding-right: 20px; white-space: nowrap; }
+  .bar-row .track { position: relative; height: 40px; border-left: 2px solid var(--ink-soft); }
+  .bar-row .bar { position: absolute; left: 0; top: 0; height: 40px; border-radius: 0 4px 4px 0; background: var(--tu-blue-mid); }
+  .bar-row.ens .bar { background: var(--tu-blue); }
+  .bar-row.ours .bar { background: var(--tu-blue-dark); }
+  .bar-row.ours .lab { font-weight: 700; color: var(--tu-blue-dark); }
+  .bar-row .val { position: absolute; top: 2px; font-size: 28px; color: var(--ink); white-space: nowrap; }
+  .bar-legend { display: flex; gap: 32px; font-size: 26px; color: var(--ink-soft); margin: 18px 0 0 330px; }
+  .bar-legend i { display: inline-block; width: 24px; height: 24px; border-radius: 3px; vertical-align: -4px; margin-right: 8px; }
+  .take h3 { font-size: 34px; color: var(--tu-blue); margin-bottom: 18px; }
+  .take ul { list-style: none; }
+  .take li { font-size: 31px; line-height: 1.36; margin-bottom: 22px; padding-left: 30px; position: relative; }
+  .take li::before { content: ""; position: absolute; left: 0; top: 16px; width: 12px; height: 12px; background: var(--tu-blue); border-radius: 2px; }
+  .take .limits li::before { background: #8a96a3; }
+  .take .limits { margin-top: 8px; }
+  .take .limits li { font-size: 28px; color: var(--ink-soft); margin-bottom: 12px; }
+
+  /* ---------- Presenter overlay ---------- */
+  #notes-panel {
+    position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto;
+    background: rgba(20,30,40,.94); color: #fff; font-size: 20px; line-height: 1.45; padding: 16px 28px; display: none; z-index: 5;
+  }
+  #notes-panel.on { display: block; }
+  #progress { position: fixed; left: 0; top: 0; height: 5px; background: var(--tu-blue); transition: width .2s; z-index: 4; }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="stage">
+
+  <!-- 1 · Title -->
+  <section class="slide title-slide" data-title="Title">
+    <div class="big">Trust the Fill</div>
+    <div class="sub">Filling gaps in AFM, PFM, KPFM and STEM images and saying how much to trust every filled pixel</div>
+    <div class="meta">TU Wien · Group 15 · Microscopy Hackathon 3<br>Jan · Leonie · Philipp · Tobias</div>
+    <div class="notes">(~10 s) We are group 15 from TU Wien. Our challenge: fill in missing parts of microscope images and state, for every pixel, how sure we are.</div>
+  </section>
+
+  <!-- 2 · Problem -->
+  <section class="slide" data-title="Problem">
+    <div class="kicker">The problem</div>
+    <h1>Scanning microscopes lose data all the time</h1>
+    <div class="body">
+      <div class="strip"><img src="../challenge/assets/mask_types.png" alt="One PFM image with the six types of missing data shown in red"></div>
+      <div class="strip-labels">
+        <span>complete</span><span>skipped lines</span><span>random streaks</span><span>lakes</span><span>blobs</span><span>dropped pixels</span><span>scan cut off</span>
+      </div>
+      <div class="strip-note"><i></i>red = missing pixels · the six mask types of the challenge</div>
+      <div class="why">
+        <div><h3>Faster imaging</h3><p>Skip scan lines on purpose and fill them in afterwards.</p></div>
+        <div><h3>Rescued measurements</h3><p>Stopped scans, tip changes and dirt no longer ruin an image.</p></div>
+        <div><h3>Know what to trust</h3><p>A per-pixel uncertainty shows where the fill is a guess and what to measure again.</p></div>
+      </div>
+      <div class="task">Task: for every image a <b>mean</b> and a per-pixel <b>σ</b> · 5 datasets × 6 mask types</div>
+    </div>
+    <div class="notes">(~30 s) A scanning probe microscope builds an image line by line and constantly loses data: lines are skipped to scan faster, scans stop early, tip changes and dirt leave holes. If we can fill the gaps and know how much to trust the fill, scientists can scan faster and rescue damaged measurements. The challenge has five datasets and six mask types; for each image we deliver a reconstruction and a per-pixel uncertainty.</div>
+  </section>
+
+  <!-- 3 · Approaches -->
+  <section class="slide" data-title="Approaches">
+    <div class="kicker">What we tried</div>
+    <h1>Many single methods first, then ways to combine them</h1>
+    <div class="body">
+      <div class="legend">
+        <span class="chip final">in final ensemble</span>
+        <span class="chip">tested, not used</span>
+        <span class="chip open">in progress</span>
+      </div>
+      <div class="families">
+        <div class="family"><h3>Smooth filling</h3><div class="chips">
+          <span class="chip final">Harmonic</span><span class="chip final">Anisotropic GMRF</span><span class="chip">Biharmonic</span><span class="chip">Total variation</span></div></div>
+        <div class="family"><h3>Frequency &amp; sparsity</h3><div class="chips">
+          <span class="chip final">Wavelet</span><span class="chip final">Fourier (STEM)</span><span class="chip">Compressed sensing</span></div></div>
+        <div class="family"><h3>Copying similar patches</h3><div class="chips">
+          <span class="chip final">Non-local means</span><span class="chip final">PatchMatch</span></div></div>
+        <div class="family"><h3>Probabilistic &amp; sequential</h3><div class="chips">
+          <span class="chip open">Gaussian process</span><span class="chip open">Kalman + RTS</span></div></div>
+        <div class="family"><h3>Deep learning</h3><div class="chips">
+          <span class="chip open">Residual U-Net</span><span class="chip open">LaMa</span><span class="chip open">Diffusion</span></div></div>
+        <div class="family"><h3>Simple baselines</h3><div class="chips">
+          <span class="chip">Median</span><span class="chip">Line / axis interpolation</span></div></div>
+      </div>
+      <div class="combine"><h3>Combining methods</h3><div class="chips">
+        <span class="chip">Equal weights</span><span class="chip">Lookup table</span><span class="chip">Learned selector</span><span class="chip">Fixed weights</span><span class="chip">Pixel weights</span><span class="chip">Cascades</span><span class="chip">Per-image self-check</span><span class="chip star">★ Per-region self-check</span></div></div>
+      <div class="caption">All single methods and combinations were scored on the same 3,660 local test cases from 122 images.</div>
+    </div>
+    <div class="notes">(~25 s) We compared every method on the same 3,660 local test cases. Smooth filling, frequency methods and patch copying each win somewhere, but none wins everywhere. So we tried many ways of combining them; the winner weights the methods per image and per depth into the gap. Gaussian process, Kalman and the neural networks are still being integrated and were not part of the shared comparison.</div>
+  </section>
+
+  <!-- 4 · Architecture -->
+  <section class="slide" data-title="Ensemble">
+    <div class="kicker">Our approach</div>
+    <h1>Each image decides which methods to trust</h1>
+    <div class="body">
+      <svg class="diagram" viewBox="0 0 1728 640" role="img" aria-label="Ensemble architecture">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#4a5562"/>
+          </marker>
+          <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#006699"/>
+          </marker>
+        </defs>
+
+        <!-- input -->
+        <g data-node="input">
+          <rect class="box" x="0" y="180" width="290" height="200" rx="14"/>
+          <text class="t-main" x="145" y="262" text-anchor="middle">Masked image</text>
+          <text class="t-sub" x="145" y="302" text-anchor="middle">known pixels</text>
+          <text class="t-sub" x="145" y="336" text-anchor="middle">+ gaps</text>
+        </g>
+
+        <!-- members -->
+        <text class="t-head" x="380" y="72" data-node="head1">1 · Fill in with five methods</text>
+        <g data-node="members">
+          <rect class="member" x="380" y="96"  width="440" height="60" rx="10"/><text class="t-member" x="600" y="136" text-anchor="middle">Harmonic</text>
+          <rect class="member" x="380" y="172" width="440" height="60" rx="10"/><text class="t-member" x="600" y="212" text-anchor="middle">Anisotropic GMRF</text>
+          <rect class="member" x="380" y="248" width="440" height="60" rx="10"/><text class="t-member" x="600" y="288" text-anchor="middle">Wavelet</text>
+          <rect class="member" x="380" y="324" width="440" height="60" rx="10"/><text class="t-member" x="600" y="364" text-anchor="middle">Non-local means</text>
+          <rect class="member" x="380" y="400" width="440" height="60" rx="10"/><text class="t-member" x="600" y="440" text-anchor="middle">PatchMatch (STEM: Fourier)</text>
+        </g>
+
+        <!-- wires input -> members (bus) -->
+        <path class="wire" d="M290,280 H335"/>
+        <path class="wire" d="M335,126 V430"/>
+        <path class="wire" d="M335,126 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,202 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,278 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,354 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,430 H378" marker-end="url(#ah)"/>
+
+        <!-- wires members -> mix (bus) -->
+        <path class="wire" d="M820,126 H865"/>
+        <path class="wire" d="M820,202 H865"/>
+        <path class="wire" d="M820,278 H865"/>
+        <path class="wire" d="M820,354 H865"/>
+        <path class="wire" d="M820,430 H865"/>
+        <path class="wire" d="M865,126 V430"/>
+        <path class="wire" d="M865,280 H908" marker-end="url(#ah)"/>
+
+        <!-- mix -->
+        <text class="t-head" x="910" y="168" data-node="head3">3 · Mix</text>
+        <g data-node="mix">
+          <rect class="box" x="910" y="190" width="300" height="180" rx="14"/>
+          <text class="t-main" x="1060" y="252" text-anchor="middle">Weighted mix</text>
+          <text class="t-sub" x="1060" y="294" text-anchor="middle">own weights for</text>
+          <text class="t-sub" x="1060" y="330" text-anchor="middle">near · middle · deep</text>
+        </g>
+        <path class="wire" d="M1210,280 H1298" marker-end="url(#ah)"/>
+
+        <!-- output -->
+        <g data-node="output">
+          <rect class="box strong" x="1300" y="190" width="428" height="180" rx="14"/>
+          <text class="t-main t-white" x="1514" y="266" text-anchor="middle">Mean + σ</text>
+          <text class="t-sub t-white" x="1514" y="310" text-anchor="middle">for every pixel</text>
+        </g>
+
+        <!-- self-check -->
+        <g data-node="selfcheck">
+          <rect class="box soft" x="380" y="500" width="830" height="140" rx="14"/>
+          <text class="t-head" x="412" y="546">2 · Self-check on the same image</text>
+          <text class="t-sub" x="412" y="584">Hide extra known pixels, refill them with every method:</text>
+          <text class="t-sub" x="412" y="618">methods with small errors there get large weights.</text>
+        </g>
+        <path class="wire loop" d="M145,380 V570 H378" marker-end="url(#ahb)"/>
+        <path class="wire loop" d="M1110,500 V372" marker-end="url(#ahb)"/>
+
+        <!-- calibration -->
+        <g data-node="calib">
+          <rect class="box soft" x="1300" y="500" width="428" height="140" rx="14"/>
+          <text class="t-head" x="1330" y="546">4 · Calibrate σ</text>
+          <text class="t-sub" x="1330" y="584">typical error vs. distance</text>
+          <text class="t-sub" x="1330" y="618">to the nearest measurement</text>
+        </g>
+        <path class="wire loop" d="M1514,500 V372" marker-end="url(#ahb)"/>
+      </svg>
+      <div class="claim">Weights come <b>from each image itself</b>. No network has to be trained for the final prediction.</div>
+    </div>
+    <div class="notes">(~35 s) Our final method, regionweight, is an ensemble. Five simple methods each fill the gaps. To decide how much to trust each method, the image checks itself: we hide additional known pixels, refill them with every method and compare with the true values. Methods with small errors there get large weights, separately near the edge of a gap, in the middle and deep inside. The weighted mix is the mean. A calibration step, explained in a moment, turns the expected error into a σ for every pixel.</div>
+  </section>
+
+  <!-- 5 · Results -->
+  <section class="slide" data-title="Results">
+    <div class="kicker">Results</div>
+    <h1 id="result-title">Example reconstruction</h1>
+    <div class="body">
+      <div class="results">
+        <div>
+          <div class="col-label">Masked input</div>
+          <div class="figure big-img" data-fig="input"></div>
+        </div>
+        <div class="arrow">→</div>
+        <div>
+          <div class="col-label">Methods and their weights <small>→ mix</small></div>
+          <div class="tiles" id="tiles"></div>
+        </div>
+        <div class="arrow">→</div>
+        <div>
+          <div class="col-label">True values</div>
+          <div class="figure big-img" data-fig="truth"></div>
+        </div>
+      </div>
+      <div class="caption" id="result-caption">True values: measured pixels we hid ourselves for the local evaluation.</div>
+    </div>
+    <div class="notes">(~30 s) Left the masked input, right the measured values we hid. In the middle what each method proposes and the weight it got from the self-check, and the blue-framed mix we submit. Point out where single methods fail (blurry or wrong texture) and how the mix follows the best one locally.</div>
+  </section>
+
+  <!-- 6 · Uncertainty -->
+  <section class="slide" data-title="Uncertainty">
+    <div class="kicker">Uncertainty</div>
+    <h1>How we get σ: learn how large the error typically is</h1>
+    <div class="body">
+      <div class="unc">
+        <ol class="steps">
+          <li>On separate <b>calibration images</b>, hide known pixels and fill them with the same method.</li>
+          <li>Measure the typical error per dataset and mask type, by <b>distance to the nearest measured pixel</b> (≤2, 4, 8, 16, 32, &gt;32 px).</li>
+          <li><b>σ</b> = that typical error × the image's value range. Far from any measurement, σ grows.</li>
+        </ol>
+        <div class="pair">
+          <div><div class="col-label">σ map</div><div class="figure" data-fig="sigma"></div></div>
+          <div><div class="col-label">|error| / σ</div><div class="figure" data-fig="ratio"></div></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="num">88.5 %</div><div class="txt">of true values lie inside our 90 % interval</div></div>
+        <div class="stat"><div class="num">−7.5 %</div><div class="txt">CRPS compared with one constant σ per dataset and mask type</div></div>
+        <div class="stat warn"><div class="num">Cut-off</div><div class="txt">Deep inside stopped scans σ is still too small</div></div>
+      </div>
+    </div>
+    <div class="notes">(~30 s) The mean stays exactly the same; only σ is learned. On calibration images we hide known pixels and record how large the error typically is, split by dataset, mask type and distance to the nearest measurement. That error, scaled by the image range, is our σ. 88.5 % of the true values fall inside the nominal 90 % interval. Compared with a single constant σ the CRPS drops by 7.5 %. Weak spot: far into a cut-off scan, the intervals are still too narrow.</div>
+  </section>
+
+  <!-- 7 · Numbers & takeaways -->
+  <section class="slide" data-title="Numbers">
+    <div class="kicker">Numbers</div>
+    <h1>The combination beats every single method</h1>
+    <div class="body">
+      <div class="numbers">
+        <div>
+          <div class="chart-title">Reconstruction error (NRMSE) <small>· lower is better · 3,660 local cases</small></div>
+          <div class="bars" id="bars"></div>
+          <div class="bar-legend"><span><i style="background:var(--tu-blue-mid)"></i>single method</span><span><i style="background:var(--tu-blue)"></i>ensemble</span><span><i style="background:var(--tu-blue-dark)"></i>final</span></div>
+        </div>
+        <div class="take">
+          <h3>Takeaways</h3>
+          <ul>
+            <li><b>−17 %</b> error vs. the simple axis baseline, <b>−6 %</b> vs. the best single method (wavelet)</li>
+            <li>Calibrated σ: 88.5 % coverage for a 90 % target</li>
+            <li>Simple, explainable methods, no training at prediction time</li>
+          </ul>
+          <ul class="limits">
+            <li>Local test on pixels we hid ourselves</li>
+            <li>STEM: 19 tiles from only 2 frames</li>
+            <li>Cut-off scans remain the hardest case</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="notes">(~20 s) On the same 3,660 local cases our final ensemble has 17 % less error than the axis baseline and 6 % less than the best single method, wavelet. Limits: the test uses pixels we hid ourselves, STEM has very few independent frames, and cut-off scans stay hardest. Thank you.</div>
+  </section>
+
+</div>
+<div id="notes-panel"></div>
+
+<!-- Local, gitignored figures from issue #109 (optional). Defines window.TRUSTFILL_FIGURES. -->
+<script src="figures/figures.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // ---- Data from docs/finalists.md and docs/audit_tables.md (Full, 3,660 cases, mean only) ----
+  var NRMSE = [
+    { name: "Axis baseline",          v: 0.066813, kind: "single" },
+    { name: "Total variation",        v: 0.066029, kind: "single" },
+    { name: "Non-local means",        v: 0.064021, kind: "single" },
+    { name: "Harmonic",               v: 0.060021, kind: "single" },
+    { name: "Wavelet",                v: 0.059252, kind: "single" },
+    { name: "Per-image mix",          v: 0.056302, kind: "ens" },
+    { name: "Per-region mix (ours)",  v: 0.055662, kind: "ours" }
+  ];
+  var bars = document.getElementById("bars");
+  var max = 0.075; // axis from 0 to 0.075
+  NRMSE.forEach(function (d) {
+    var row = document.createElement("div");
+    row.className = "bar-row" + (d.kind === "ens" ? " ens" : d.kind === "ours" ? " ours" : "");
+    var pct = d.v / max * 100;
+    row.innerHTML = '<div class="lab">' + d.name + '</div><div class="track"><div class="bar" style="width:' + pct.toFixed(2) +
+      '%"></div><div class="val" style="left:calc(' + pct.toFixed(2) + '% + 12px)">' + d.v.toFixed(4) + '</div></div>';
+    row.title = d.name + ": NRMSE " + d.v.toFixed(6);
+    bars.appendChild(row);
+  });
+
+  // ---- Figures (placeholders until #109 delivers figures/figures.js) ----
+  var F = window.TRUSTFILL_FIGURES || null;
+  var R = F && F.result;
+  var U = F && F.uncertainty;
+  var MEMBERS = (R && R.members) || [
+    { name: "Harmonic" }, { name: "GMRF" }, { name: "Wavelet" }, { name: "Non-local means" }, { name: "PatchMatch" }
+  ];
+  function figure(el, src, label, short) {
+    el.innerHTML = "";
+    if (src) {
+      var img = new Image(); img.src = src; img.alt = label; el.appendChild(img);
+      el.classList.remove("placeholder");
+    } else {
+      el.classList.add("placeholder");
+      el.textContent = short ? "#109" : label + " · image from #109";
+    }
+  }
+  var tiles = document.getElementById("tiles");
+  MEMBERS.forEach(function (m) {
+    var t = document.createElement("div"); t.className = "tile";
+    var w = typeof m.weight === "number" ? m.weight : null;
+    t.innerHTML = '<div class="figure img"></div><div class="name">' + m.name + (w !== null ? " · " + Math.round(w * 100) + " %" : "") +
+      '</div><div class="wbar"><i style="width:' + (w !== null ? Math.round(w * 100) : 0) + '%"></i></div>';
+    figure(t.querySelector(".figure"), m.src, m.name, true);
+    tiles.appendChild(t);
+  });
+  var mix = document.createElement("div"); mix.className = "tile mix";
+  mix.innerHTML = '<div class="figure img"></div><div class="name">Mix (submitted)</div>';
+  figure(mix.querySelector(".figure"), R && R.mix, "Mix", true);
+  tiles.appendChild(mix);
+  document.querySelectorAll("[data-fig]").forEach(function (el) {
+    var key = el.getAttribute("data-fig");
+    var src = (R && R[key]) || (U && U[key]) || null;
+    var label = { input: "Masked input", truth: "True values", sigma: "σ map", ratio: "|error| / σ" }[key];
+    figure(el, src, label);
+  });
+  if (R && R.title) document.getElementById("result-title").textContent = R.title;
+  if (R && R.caption) document.getElementById("result-caption").textContent = R.caption;
+
+  // ---- Footer on every content slide ----
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  slides.forEach(function (s, i) {
+    if (i === 0) return;
+    var f = document.createElement("div"); f.className = "footer";
+    f.innerHTML = "<span><b>TU Wien</b> · Group 15 · Trust the Fill</span><span>" + (i + 1) + " / " + slides.length + "</span>";
+    s.appendChild(f);
+  });
+
+  // ---- Scaling and navigation ----
+  var stage = document.getElementById("stage");
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+  }
+  window.addEventListener("resize", fit); fit();
+
+  var current = 0;
+  var notesPanel = document.getElementById("notes-panel");
+  function show(i) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (s, k) { s.classList.toggle("active", k === current); });
+    document.getElementById("progress").style.width = ((current + 1) / slides.length * 100) + "%";
+    var n = slides[current].querySelector(".notes");
+    notesPanel.textContent = (current + 1) + " / " + slides.length + " · " + (n ? n.textContent : "");
+    if (location.hash !== "#" + (current + 1)) history.replaceState(null, "", "#" + (current + 1));
+  }
+  document.addEventListener("keydown", function (e) {
+    var k = e.key;
+    if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Enter") { show(current + 1); e.preventDefault(); }
+    else if (k === "ArrowLeft" || k === "PageUp" || k === "Backspace") { show(current - 1); e.preventDefault(); }
+    else if (k === "Home") show(0);
+    else if (k === "End") show(slides.length - 1);
+    else if (k === "n" || k === "N") notesPanel.classList.toggle("on");
+    else if (k === "f" || k === "F") { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+  });
+  stage.addEventListener("click", function (e) {
+    var r = stage.getBoundingClientRect();
+    show(e.clientX > r.left + r.width / 2 ? current + 1 : current - 1);
+  });
+  var start = parseInt((location.hash || "#1").slice(1), 10);
+  show(isNaN(start) ? 0 : start - 1);
+  window.TRUSTFILL_DECK = { show: show, count: slides.length };
+})();
+</script>
+<script>
+  if (/[?&]check\b/.test(location.search)) document.write('<script src="check.js"><\/script>');
+</script>
+</body>
+</html>
