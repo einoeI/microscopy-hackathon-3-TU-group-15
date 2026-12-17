@@ -1,8 +1,8 @@
 # Wann lohnt sich räumliche Kalibrierung? · #29
 
-**`distance` erzielt unter 16 Pixeln Abstand in jeder Klasse für alle drei Verfahren den niedrigsten CRPS, bei den 95 STEM-Scanabbrüchen führt im Mittel `constant`.**
+**`distance` erzielt unter 16 Pixeln Abstand in jeder Abstandsklasse für alle drei Verfahren den niedrigsten CRPS, bei den 95 STEM-Scanabbrüchen führt im Mittel `constant`.**
 
-Der STEM-Befund hängt stark an Fold 4. In Fold 0 und 3 schlägt `distance` jeweils `constant`.
+Bei STEM-Scanabbrüchen gewinnt `distance` in Fold 0 und 3 und verliert in Fold 2 und 4. Ohne Fold 4 bleibt `constant` bei allen drei Verfahren knapp vorn (strongweight 0,096030 gegenüber 0,096507). Fold 4 bestimmt also vor allem die Größe des Abstands. Die Aussage über die Abstandsklassen gilt im Mittel der Zellen und nicht für jeden Kanal einzeln.
 
 Bei bitgleichen Mittelwerten in allen 3.660 Fällen gilt **ΔNRMSE = 0**. Die Maskenart allein bringt 85–91 % des Gewinns im normierten Gauß-CRPS, gemessen als (C − M) / (C − D).
 
@@ -18,7 +18,7 @@ Ohne STEM verbessert D den CRPS gegenüber C um 8,87 % (axes), 8,31 % (harmonic)
 
 ## Wo die 90-%-Intervalle versagen
 
-Ab 32 Pixeln bleiben nur Scanabbrüche. Bei strongweight verbessert D die Abdeckung von 67,61 % auf 84,51 %, verschlechtert aber den CRPS. Hier führt M bei harmonic und strongweight, C bei axes. [Globale Abdeckung](https://www.mdpi.com/1424-8220/22/15/5540) kann lokale Abweichungen verdecken. Den kleinsten Kalibrierfehler erreicht insgesamt jeweils M.
+Ab 32 Pixeln Abstand bleiben nur Scanabbrüche (488 Fälle). [Zwischenstand](midterm.md) und [Finalistenvergleich](finalists.md) grenzen stattdessen ab Zeile 33 ab (484 Fälle, 67,45 % auf 84,35 %). Bei strongweight verbessert D die Abdeckung von 67,61 % auf 84,51 %, verschlechtert aber den CRPS. Hier führt M bei harmonic und strongweight, C bei axes. [Globale Abdeckung](https://www.mdpi.com/1424-8220/22/15/5540) kann lokale Abweichungen verdecken. Den kleinsten Kalibrierfehler erreicht insgesamt jeweils M.
 
 Die [vorab festgelegten Grenzen](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/29#issuecomment-7793353327) sind ≤ 80 % Abdeckung für zu sicher und ≥ 99 % für zu unsicher. Gezählt sind je 3.660 Fälle einschließlich Wiederholungen.
 
