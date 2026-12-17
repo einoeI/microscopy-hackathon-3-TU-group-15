@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust the Fill · TU Wien Group 15</title>
+<style>
+  :root {
+    --tu-blue: #006699;
+    --tu-blue-dark: #004c73;
+    --tu-blue-light: #cce0eb;
+    --tu-blue-pale: #f2f7fa;
+    --ink: #1f2933;
+    --ink-soft: #4a5562;
+    --line: #d5dbe1;
+    --paper: #ffffff;
+    --backdrop: #e9edf0;
+    /* one colour per ensemble member, validated categorical slots 1–4 (adjacent order) */
+    --c-classical: #257de0;
+    --c-diffusion: #f47230;
+    --c-unet: #00b894;
+    --c-lama: #f2a600;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--backdrop); overflow: hidden; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); }
+  b { font-weight: 700; }
+
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1920px; height: 1080px;
+    transform-origin: center center;
+    background: var(--paper);
+    box-shadow: 0 4px 30px rgba(0,0,0,.12);
+    overflow: hidden;
+  }
+  .slide { position: absolute; inset: 0; padding: 64px 96px 0 96px; display: none; flex-direction: column; }
+  .slide.active { display: flex; }
+  .kicker { font-size: 28px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tu-blue); }
+  .kicker.backup { color: var(--ink-soft); }
+  h1 { font-size: 56px; line-height: 1.15; font-weight: 700; margin-top: 8px; max-width: 1728px; }
+  .body { flex: 1; display: flex; flex-direction: column; margin-top: 34px; min-height: 0; }
+  .footer {
+    position: absolute; left: 96px; right: 96px; bottom: 36px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 26px; color: var(--ink-soft);
+    border-top: 2px solid var(--line); padding-top: 12px;
+  }
+  .footer b { color: var(--tu-blue); }
+  .notes { display: none; }
+  .soft { color: var(--ink-soft); }
+  .note { font-size: 26px; color: var(--ink-soft); line-height: 1.35; }
+
+  /* figures and placeholders */
+  .fig { position: relative; background: #f0f3f5; overflow: hidden; }
+  .fig img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fig.placeholder {
+    background: repeating-linear-gradient(45deg, #eef2f5 0 14px, #e1e7ec 14px 28px);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: var(--ink-soft); font-size: 26px; line-height: 1.2; padding: 8px;
+  }
+
+  /* ---------- Title ---------- */
+  .title-slide { justify-content: center; padding-left: 160px; }
+  .title-slide::before { content: ""; position: absolute; left: 96px; top: 290px; width: 16px; height: 440px; background: var(--tu-blue); }
+  .title-slide .big { font-size: 128px; font-weight: 800; color: var(--tu-blue); line-height: 1.05; }
+  .title-slide .sub { font-size: 46px; line-height: 1.3; margin-top: 28px; max-width: 1480px; }
+  .title-slide .meta { font-size: 32px; color: var(--ink-soft); margin-top: 56px; line-height: 1.5; }
+
+  /* ---------- Problem ---------- */
+  .masks { display: grid; grid-template-columns: repeat(6, 250px); justify-content: space-between; }
+  .mask-tile .crop {
+    width: 250px; height: 250px; border-radius: 6px;
+    background-image: url("../../challenge/assets/mask_types.png"); background-repeat: no-repeat;
+    background-size: calc(1881px * 250 / 252) auto;
+  }
+  .mask-tile .lab { font-size: 28px; margin-top: 10px; text-align: center; }
+  .mask-tile .lab small { display: block; font-size: 26px; color: var(--ink-soft); }
+  .mask-key { font-size: 26px; color: var(--ink-soft); margin-top: 12px; }
+  .mask-key i { display: inline-block; width: 22px; height: 22px; background: #d62728; vertical-align: -3px; margin-right: 8px; border-radius: 3px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; margin-top: 40px; }
+  .card { border-top: 6px solid var(--tu-blue); padding-top: 16px; }
+  .card h3 { font-size: 36px; color: var(--tu-blue-dark); margin-bottom: 10px; }
+  .card p { font-size: 30px; line-height: 1.36; }
+
+  /* ---------- Why hard ---------- */
+  .hard { display: grid; grid-template-columns: repeat(3, 1fr); gap: 56px; margin-top: 4px; }
+  .hard .vis { height: 290px; display: flex; align-items: flex-end; }
+  .hard h3 { font-size: 36px; color: var(--tu-blue-dark); margin: 26px 0 10px; }
+  .hard p { font-size: 29px; line-height: 1.36; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: 100%; }
+  .duo .crop { width: 200px; height: 200px; border-radius: 6px; background-image: url("../../challenge/assets/mask_types.png"); background-repeat: no-repeat; background-size: calc(1881px * 200 / 252) auto; }
+  .duo .lab { font-size: 26px; margin-top: 8px; line-height: 1.25; }
+  .duo .lab b { color: var(--tu-blue-dark); }
+  .hero { display: flex; flex-direction: column; gap: 22px; }
+  .hero .row { display: flex; align-items: baseline; gap: 20px; }
+  .hero .num { font-size: 104px; font-weight: 800; color: var(--tu-blue); line-height: 1; min-width: 300px; text-align: right; }
+  .hero .num.alt { color: var(--ink-soft); }
+  .hero .txt { font-size: 28px; line-height: 1.25; }
+  .answer {
+    margin-top: auto; margin-bottom: 120px; font-size: 34px; padding: 20px 28px;
+    border-left: 8px solid var(--tu-blue); background: var(--tu-blue-pale);
+  }
+
+  /* ---------- Ensemble pipeline ---------- */
+  .tabs { position: absolute; right: 96px; top: 60px; display: flex; gap: 12px; }
+  .tab {
+    font: inherit; font-size: 26px; padding: 8px 20px; border-radius: 30px; cursor: pointer;
+    border: 3px solid var(--tu-blue); background: #fff; color: var(--tu-blue-dark);
+  }
+  .tab.on { background: var(--tu-blue); color: #fff; }
+  .pipe { position: relative; width: 1728px; height: 680px; }
+  .pipe svg.wires { position: absolute; inset: 0; width: 1728px; height: 680px; overflow: visible; }
+  .wire { fill: none; stroke: var(--ink-soft); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .6s ease; }
+  .wire-out { transition: stroke-dashoffset .6s ease, stroke-width .6s ease; }
+  .pipe.s1 .wire-in, .pipe.s3 .wire-out, .pipe.s3 .wire-res { stroke-dashoffset: 0; }
+  .wire-res { stroke: var(--tu-blue); }
+  .node { opacity: 0; transition: opacity .4s ease; }
+  .pipe.s3 .node { opacity: 1; }
+  .node circle { fill: var(--tu-blue); }
+  .node text { fill: #fff; font-size: 44px; font-weight: 700; font-family: inherit; }
+
+  .p-input { position: absolute; left: 0; top: 110px; width: 330px; }
+  .p-input .head { font-size: 30px; font-weight: 700; height: 52px; }
+  .p-input .fig { width: 330px; height: 330px; }
+  .p-input .sub { font-size: 26px; color: var(--ink-soft); margin-top: 12px; line-height: 1.3; }
+  .member { position: absolute; left: 470px; width: 540px; height: 150px; }
+  .member .fig { position: absolute; left: 0; top: 0; width: 150px; height: 150px; }
+  .member .fig img { opacity: 0; transition: opacity .5s ease; }
+  .pipe.s1 .member .fig img { opacity: 1; }
+  .member:nth-child(2) .fig img { transition-delay: .15s; }
+  .member:nth-child(3) .fig img { transition-delay: .3s; }
+  .member:nth-child(4) .fig img { transition-delay: .45s; }
+  .member .name { position: absolute; left: 175px; top: 2px; font-size: 30px; font-weight: 700; white-space: nowrap; }
+  .member .tag { position: absolute; left: 175px; top: 44px; font-size: 26px; color: var(--ink-soft); white-space: nowrap; }
+  .member .swatch { display: inline-block; width: 20px; height: 20px; border-radius: 4px; margin-right: 10px; vertical-align: 1px; }
+  .member .bar { position: absolute; left: 175px; top: 104px; width: 250px; height: 22px; border-radius: 4px; background: #e7ebee; overflow: hidden; }
+  .member .bar i { display: block; height: 100%; width: 0; border-radius: 4px; transition: width .7s ease; }
+  .pipe.s2 .member .bar i { width: var(--w); }
+  .member .pct { position: absolute; left: 440px; top: 94px; font-size: 32px; font-weight: 700; color: var(--ink); opacity: 0; transition: opacity .5s ease; }
+  .pipe.s2 .member .pct { opacity: 1; }
+  .member { transition: opacity .6s ease; }
+  .pipe.s2 .member.low .fig { opacity: .38; transition: opacity .6s ease; }
+  .out { position: absolute; left: 1262px; width: 466px; height: 280px; opacity: 0; transition: opacity .6s ease .3s; }
+  .pipe.s3 .out { opacity: 1; }
+  .out .fig { position: absolute; left: 0; top: 0; width: 280px; height: 280px; }
+  .out.mean .fig { outline: 6px solid var(--tu-blue); outline-offset: 3px; }
+  .out .lab { position: absolute; left: 304px; top: 0; width: 160px; }
+  .out .lab b { display: block; font-size: 32px; color: var(--tu-blue-dark); }
+  .out .lab span { display: block; font-size: 26px; color: var(--ink-soft); line-height: 1.25; margin-top: 6px; }
+  .pipe-cap { font-size: 30px; margin-top: 16px; min-height: 42px; color: var(--ink); }
+  .pipe-cap b { color: var(--tu-blue-dark); }
+
+  /* ---------- Results ---------- */
+  .res { display: grid; grid-template-columns: 930px 1fr; gap: 56px; }
+  .res h3, .bk h3 { font-size: 30px; font-weight: 700; margin-bottom: 14px; }
+  .res h3 small, .bk h3 small { font-weight: 400; color: var(--ink-soft); font-size: 26px; }
+  table.t { border-collapse: collapse; width: 100%; }
+  table.t th { font-size: 26px; font-weight: 600; color: var(--ink-soft); text-align: right; padding: 0 14px 10px; border-bottom: 2px solid var(--ink-soft); white-space: nowrap; }
+  table.t th:first-child, table.t td:first-child { text-align: left; padding-left: 0; }
+  table.t td { font-size: 29px; padding: 0 10px; height: 62px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.t tr.grp td { border-top: 2px solid var(--line); }
+  table.t tr.ours td { font-weight: 700; color: var(--tu-blue-dark); background: var(--tu-blue-pale); border-bottom: none; }
+  table.t .dot { display: inline-block; width: 18px; height: 18px; border-radius: 4px; margin-right: 12px; vertical-align: 0; }
+  table.t .dot.none { background: transparent; }
+  .nbar { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+  .nbar .tr { width: 140px; height: 22px; position: relative; }
+  .nbar .tr i { position: absolute; left: 0; top: 0; height: 22px; background: var(--tu-blue-light); border-radius: 0 4px 4px 0; }
+  tr.ours .nbar .tr i { background: var(--tu-blue); }
+  .stack-row { display: grid; grid-template-columns: 200px 1fr; align-items: center; height: 66px; }
+  .stack-row .lab { font-size: 28px; white-space: nowrap; }
+  .stack { display: flex; height: 44px; gap: 2px; }
+  .stack span { display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--ink); overflow: hidden; white-space: nowrap; }
+  .stack span:first-child { border-radius: 4px 0 0 4px; }
+  .stack span:last-child { border-radius: 0 4px 4px 0; }
+  .stack span.light { color: #fff; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 26px; color: var(--ink); margin-bottom: 14px; }
+  .legend i { display: inline-block; width: 20px; height: 20px; border-radius: 4px; vertical-align: -2px; margin-right: 8px; }
+  .axis-note { font-size: 26px; color: var(--ink-soft); margin-top: 10px; display: flex; justify-content: space-between; padding-left: 200px; }
+  .foot-note { font-size: 26px; color: var(--ink-soft); margin-top: 26px; }
+
+  /* ---------- Thank you ---------- */
+  .thanks { justify-content: center; align-items: flex-start; padding-left: 160px; }
+  .thanks::before { content: ""; position: absolute; left: 96px; top: 330px; width: 16px; height: 330px; background: var(--tu-blue); }
+  .thanks .big { font-size: 140px; font-weight: 800; color: var(--tu-blue); line-height: 1.05; margin-top: -120px; }
+  .thanks .sub { font-size: 50px; margin-top: 18px; }
+  .thanks .meta { font-size: 30px; color: var(--ink-soft); margin-top: 26px; }
+  .bk-index { position: absolute; left: 160px; right: 96px; bottom: 120px; }
+  .bk-index .head { font-size: 26px; color: var(--ink-soft); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 14px; }
+  .bk-index .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 20px; }
+  .bk-index a {
+    display: block; font-size: 26px; color: var(--tu-blue-dark); text-decoration: none; cursor: pointer;
+    border: 2px solid var(--tu-blue-light); border-radius: 10px; padding: 10px 16px; white-space: nowrap;
+  }
+  .bk-index a:hover { background: var(--tu-blue-pale); }
+
+  /* ---------- Backup shared ---------- */
+  .bk { display: grid; gap: 64px; }
+  .bk.two { grid-template-columns: 1fr 1fr; }
+  .bk.wide-left { grid-template-columns: 1.25fr 1fr; }
+  .bl { list-style: none; }
+  .bl li { font-size: 29px; line-height: 1.36; margin-bottom: 16px; padding-left: 30px; position: relative; }
+  .bl li::before { content: ""; position: absolute; left: 0; top: 15px; width: 12px; height: 12px; background: var(--tu-blue); border-radius: 2px; }
+  .bl.grey li::before { background: #8a96a3; }
+  .bl b { color: var(--tu-blue-dark); }
+  table.m { border-collapse: collapse; width: 100%; }
+  table.m th { font-size: 26px; text-align: left; color: var(--ink-soft); font-weight: 600; padding: 0 16px 8px 0; border-bottom: 2px solid var(--ink-soft); white-space: nowrap; }
+  table.m td { font-size: 27px; line-height: 1.28; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.m td:first-child { font-weight: 700; white-space: nowrap; }
+  table.m.dl td:first-child { width: 270px; }
+  table.m.dl td { width: 486px; }
+  table.m td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .formula { font-size: 30px; line-height: 1.4; margin-bottom: 22px; }
+  .formula .k { font-weight: 700; color: var(--tu-blue-dark); display: inline-block; min-width: 190px; }
+  .formula .ex { display: block; font-size: 26px; color: var(--ink-soft); margin-left: 190px; }
+  .rot { border-collapse: separate; border-spacing: 6px; }
+  .rot th { font-size: 26px; color: var(--ink-soft); font-weight: 600; padding: 0 8px; }
+  .rot td { width: 96px; height: 52px; text-align: center; font-size: 26px; font-weight: 700; border-radius: 6px; }
+  .rot td.lab { width: auto; text-align: left; font-weight: 400; color: var(--ink-soft); padding-right: 12px; white-space: nowrap; }
+  .rot .T { background: var(--tu-blue-light); color: var(--tu-blue-dark); }
+  .rot .C { background: #7fb2cc; color: var(--ink); }
+  .rot .V { background: var(--tu-blue); color: #fff; }
+  .rot-key { display: flex; gap: 26px; font-size: 26px; margin-top: 14px; }
+  .rot-key i { display: inline-block; width: 22px; height: 22px; border-radius: 4px; vertical-align: -3px; margin-right: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 26px; }
+  .stat { border-top: 6px solid var(--tu-blue); padding-top: 12px; }
+  .stat .num { font-size: 54px; font-weight: 800; color: var(--tu-blue); line-height: 1.1; }
+  .stat .txt { font-size: 27px; line-height: 1.3; margin-top: 4px; }
+  .stat.warn { border-top-color: #8a96a3; }
+  .stat.warn .num { color: var(--ink); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .pair .head { font-size: 28px; font-weight: 700; margin-bottom: 10px; white-space: nowrap; }
+  .pair .head small { font-weight: 400; font-size: 26px; color: var(--ink-soft); }
+  .pair .fig { width: 100%; aspect-ratio: 1 / 1; }
+  .dots { position: relative; }
+  .dot-row { display: grid; grid-template-columns: 430px 1fr 110px; align-items: center; height: 60px; }
+  .dot-row .lab { font-size: 27px; white-space: nowrap; }
+  .dot-row .lab small { color: var(--ink-soft); font-size: 26px; }
+  .dot-row .trk { position: relative; height: 60px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .dot-row .trk::after { content: ""; position: absolute; left: 0; right: 0; top: 29px; border-top: 2px dotted var(--line); }
+  .dot-row .pt { position: absolute; top: 18px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--tu-blue-light); border: 3px solid var(--tu-blue); z-index: 1; }
+  .dot-row.ours .pt { background: var(--tu-blue); }
+  .dot-row .val { font-size: 27px; text-align: right; font-variant-numeric: tabular-nums; }
+  .dot-row.ours .lab, .dot-row.ours .val { font-weight: 700; color: var(--tu-blue-dark); }
+  .dot-axis { display: grid; grid-template-columns: 430px 1fr 110px; font-size: 26px; color: var(--ink-soft); margin-top: 6px; }
+  .dot-axis div { display: flex; justify-content: space-between; }
+  .hbar-row { display: grid; grid-template-columns: 220px 1fr; align-items: center; height: 60px; }
+  .hbar-row .lab { font-size: 28px; }
+  .hbar-row .trk { position: relative; height: 36px; border-left: 2px solid var(--ink-soft); }
+  .hbar-row .trk i { position: absolute; left: 0; top: 0; height: 36px; background: var(--tu-blue); border-radius: 0 4px 4px 0; }
+  .hbar-row .trk span { position: absolute; top: 0; font-size: 27px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .flow { display: flex; align-items: stretch; gap: 0; margin-bottom: 30px; }
+  .flow .st { flex: 1; border: 3px solid var(--tu-blue); border-radius: 12px; padding: 14px 18px; background: #fff; }
+  .flow .st.on { background: var(--tu-blue); color: #fff; }
+  .flow .st b { display: block; font-size: 29px; }
+  .flow .st span { display: block; font-size: 26px; line-height: 1.25; margin-top: 4px; }
+  .flow .ar { width: 56px; display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--tu-blue); }
+  .schem { font-size: 26px; color: var(--ink-soft); }
+
+  /* ---------- Presenter overlay ---------- */
+  #notes-panel {
+    position: fixed; left: 0; right: 0; bottom: 0; max-height: 36vh; overflow: auto;
+    background: rgba(20,30,40,.94); color: #fff; font-size: 20px; line-height: 1.45; padding: 16px 28px; display: none; z-index: 5;
+  }
+  #notes-panel.on { display: block; }
+  #progress { position: fixed; left: 0; top: 0; height: 5px; background: var(--tu-blue); transition: width .2s; z-index: 4; }
+  #check-report { position: fixed; right: 8px; top: 8px; max-width: 46vw; max-height: 90vh; overflow: auto; background: #fff; border: 2px solid #c00; font: 12px/1.3 monospace; padding: 8px; z-index: 9; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="stage">
+
+  <!-- ===================== MAIN TALK ===================== -->
+
+  <!-- Title -->
+  <section class="slide title-slide" data-title="Title">
+    <div class="big">Trust the Fill</div>
+    <div class="sub">Filling the gaps in microscope images, and saying how far to trust every filled pixel</div>
+    <div class="meta">TU Wien · Group 15 · Microscopy Hackathon 3<br>Jan · Leonie · Philipp · Tobias</div>
+    <div class="notes">(~5 s) We are group 15 from TU Wien. Our challenge: fill in the missing parts of microscope images and say, for every pixel, how sure we are.</div>
+  </section>
+
+  <!-- 1 · Problem -->
+  <section class="slide" data-title="Problem">
+    <div class="kicker">The problem</div>
+    <h1>Scanning microscopes lose data all the time</h1>
+    <div class="body">
+      <div class="masks">
+        <div class="mask-tile"><div class="crop" data-panel="1"></div><div class="lab">Skipped lines<small>fast scanning</small></div></div>
+        <div class="mask-tile"><div class="crop" data-panel="2"></div><div class="lab">Random streaks<small>tip glitches</small></div></div>
+        <div class="mask-tile"><div class="crop" data-panel="3"></div><div class="lab">Lakes<small>large regions lost</small></div></div>
+        <div class="mask-tile"><div class="crop" data-panel="4"></div><div class="lab">Blobs<small>dirt, dead pixels</small></div></div>
+        <div class="mask-tile"><div class="crop" data-panel="5"></div><div class="lab">Dropped pixels<small>single pixels</small></div></div>
+        <div class="mask-tile"><div class="crop" data-panel="6"></div><div class="lab">Scan cut off<small>predict the rest</small></div></div>
+      </div>
+      <div class="mask-key"><i></i>red = missing · the six gap types of the challenge, shown on one PFM image</div>
+      <div class="cards">
+        <div class="card"><h3>Five kinds of images</h3><p>AFM height, PFM, topography, KPFM and STEM: smooth heights, sharp domain walls, periodic atom lattices.</p></div>
+        <div class="card"><h3>Why fill them?</h3><p>Scan faster by skipping lines on purpose, and rescue measurements that a tip change or dirt has damaged.</p></div>
+        <div class="card"><h3>A fill is not enough</h3><p>For every missing pixel we give a value <b>and</b> an uncertainty σ: where is the fill a guess?</p></div>
+      </div>
+    </div>
+    <div class="notes">(~35 s) A scanning probe microscope builds its image line by line and constantly loses data: lines are skipped to scan faster, scans stop early, dirt and tip changes leave holes. The challenge has six gap types and five kinds of images, from smooth height maps to sharp ferroelectric domain walls and periodic atom lattices in STEM. Filling the gaps lets you scan faster and rescue damaged measurements. But a fill alone is dangerous: a scientist needs to know where it is a guess. So for every missing pixel we deliver a value and an uncertainty.</div>
+  </section>
+
+  <!-- 2 · Why hard -->
+  <section class="slide" data-title="Why it is hard">
+    <div class="kicker">Why it is harder than it looks</div>
+    <h1>No single winner, no ground truth, too little data</h1>
+    <div class="body">
+      <div class="hard">
+        <div>
+          <div class="vis">
+            <div class="duo">
+              <div><div class="crop" data-panel="5" data-size="200"></div><div class="lab">thin gaps: neighbours know the answer<br><b>→ interpolation</b></div></div>
+              <div><div class="crop" data-panel="6" data-size="200"></div><div class="lab">large gaps: nothing nearby<br><b>→ learned models</b></div></div>
+            </div>
+          </div>
+          <h3>1 · No method wins everywhere</h3>
+          <p>Interpolation is excellent on single pixels and lines, but smears large holes. Generative networks invent structure in large holes. The gap type and the microscope decide.</p>
+        </div>
+        <div>
+          <div class="vis">
+            <svg width="520" height="270" viewBox="0 0 520 270" role="img" aria-label="Schematic: visible pixels, original gaps with unknown values, and pixels we hide ourselves">
+              <g id="gt-grid"></g>
+              <g font-size="26" fill="#1f2933" font-family="inherit">
+                <rect x="290" y="14" width="26" height="26" rx="4" fill="#c9d2da"/><text x="328" y="36">measured</text>
+                <rect x="290" y="74" width="26" height="26" rx="4" fill="#fff" stroke="#8a96a3" stroke-width="2" stroke-dasharray="5 4"/><text x="328" y="96">real gap:</text><text x="328" y="126">truth unknown</text>
+                <rect x="290" y="164" width="26" height="26" rx="4" fill="#006699"/><text x="328" y="186">hidden by us:</text><text x="328" y="216">truth known</text>
+              </g>
+            </svg>
+          </div>
+          <h3>2 · No ground truth</h3>
+          <p>The true values behind real gaps stay on the scoring server. So we <b>hide measured pixels ourselves</b> and score only there: 3,660 local test cases.</p>
+        </div>
+        <div>
+          <div class="vis">
+            <div class="hero">
+              <div class="row"><div class="num">122</div><div class="txt">challenge images,<br>in total</div></div>
+              <div class="row"><div class="num alt">5,236</div><div class="txt">external images<br>for pretraining</div></div>
+            </div>
+          </div>
+          <h3>3 · Far too few images</h3>
+          <p>122 images are not enough to train deep networks. We pretrain on public AFM and STEM data and simulated graphene, then fine-tune on the challenge.</p>
+        </div>
+      </div>
+      <div class="answer"><b>Our answer:</b> an ensemble, so that every gap is filled by the methods that suit it.</div>
+    </div>
+    <div class="notes">(~45 s) When we started we thought: inpainting, there are great generative models, just take one. It turned out to be harder. First, no single method wins: interpolation is excellent on single pixels and thin lines, where neighbours carry the answer, but smears large lakes and cut-off scans. Generative networks are the other way round. Second, there is no ground truth: the true values behind the real gaps never leave the scoring server, and tuning on it would be cheating. So we hid measured pixels ourselves and built our own local benchmark of 3,660 test cases. Third, 122 images are far too few to train deep networks, so we pretrained on public microscopy data and simulations. Our answer: an ensemble.</div>
+  </section>
+
+  <!-- 3 · Ensemble (animated) -->
+  <section class="slide" data-title="Our ensemble" data-steps="4">
+    <div class="kicker">Our approach</div>
+    <h1>An ensemble: four fillers, weighted by gap type</h1>
+    <div class="tabs"><button class="tab on" data-ex="0">PFM · lakes</button><button class="tab" data-ex="1">STEM · cut-off</button></div>
+    <div class="body">
+      <div class="pipe" id="pipe">
+        <svg class="wires" viewBox="0 0 1728 680" aria-hidden="true">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#006699"/></marker></defs>
+          <g id="wires-in"></g>
+          <g id="wires-out"></g>
+          <g class="node"><circle cx="1110" cy="340" r="44"/><text x="1110" y="356" text-anchor="middle">Σ</text></g>
+          <path class="wire wire-res" pathLength="1" d="M1154,340 H1180 C1222,340 1214,176 1252,176" marker-end="url(#ah)"/>
+          <path class="wire wire-res" pathLength="1" d="M1154,340 H1180 C1222,340 1214,526 1252,526" marker-end="url(#ah)" stroke-dasharray="1"/>
+        </svg>
+        <div class="p-input">
+          <div class="head">Masked input</div>
+          <div class="fig" data-k="input"></div>
+          <div class="sub" id="ex-sub">grey = missing</div>
+        </div>
+        <div id="members"></div>
+        <div class="out mean" style="top:36px"><div class="fig" data-k="mix"></div><div class="lab"><b>Mean</b><span>the final fill</span></div></div>
+        <div class="out" style="top:386px"><div class="fig" data-k="sigma"></div><div class="lab"><b>σ</b><span>light = less sure</span></div></div>
+      </div>
+      <div class="pipe-cap" id="pipe-cap"></div>
+    </div>
+    <div class="notes">(~50 s, press → to step) Here is one real image from our benchmark: PFM amplitude with lakes, the grey regions are missing. [→] Four fillers each propose a complete image: our classical ensemble, which mixes interpolation methods and checks itself on the same image, a diffusion model, a residual U-Net that corrects a simple interpolation, and LaMa, a large inpainting network. [→] Weights per gap type are learned on separate calibration images. For lakes LaMa gets almost 80 %. On thin gaps it is the other way round; you will see that on the next slide. [→] The weighted sum is our final image, and a calibrated σ map says how far to trust each pixel: small near measurements, large deep inside holes. [→] The same for a STEM image whose scan stopped early: LaMa continues the atom lattice into the missing part.</div>
+  </section>
+
+  <!-- 4 · Results -->
+  <section class="slide" data-title="Results">
+    <div class="kicker">Results</div>
+    <h1>20 % less error, ahead of every single model</h1>
+    <div class="body">
+      <div class="res">
+        <div>
+          <h3>Error on pixels we hid <small>· lower is better</small></h3>
+          <table class="t" id="res-table">
+            <thead><tr><th>Method</th><th>NRMSE</th><th>CRPS</th><th>Coverage 90 %</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Who gets the weight <small>· mean of 5 folds</small></h3>
+          <div class="legend" id="w-legend"></div>
+          <div id="w-stacks"></div>
+          <div class="axis-note"><span>thin gaps</span><span>large gaps</span></div>
+        </div>
+      </div>
+      <div class="foot-note">Local benchmark: 3,660 cases on pixels we hid ourselves, 5-fold rotation over 122 images, same σ calibration for every row. Not official server scores.</div>
+    </div>
+    <div class="notes">(~35 s) On all 3,660 local test cases our blend has 20 % less error than simple interpolation, in NRMSE and in CRPS, which also scores the uncertainty. It is ahead of every single model, including LaMa and our classical ensemble. The weights tell the story of the problem slide: on single pixels and lines the classical ensemble and diffusion carry most of the weight, on lakes and cut-off scans LaMa takes over. Our 90 % intervals cover 88.5 % of the true values, close to the target. Thank you.</div>
+  </section>
+
+  <!-- Thank you -->
+  <section class="slide thanks" data-title="Thank you" id="thanks">
+    <div class="big">Thank you</div>
+    <div class="sub">Questions?</div>
+    <div class="meta">TU Wien · Group 15 · Jan · Leonie · Philipp · Tobias</div>
+    <div class="bk-index">
+      <div class="head">Backup slides</div>
+      <div class="grid" id="bk-index"></div>
+    </div>
+    <div class="notes">Click a backup topic to jump there. T returns to this slide.</div>
+  </section>
+
+  <!-- ===================== BACKUP ===================== -->
+
+  <!-- B1 · Evaluation -->
+  <section class="slide" data-title="Evaluation without ground truth" data-backup="B1">
+    <div class="kicker backup">Backup · Evaluation</div>
+    <h1>Our own ground truth: hide measured pixels, score only there</h1>
+    <div class="body">
+      <div class="bk two">
+        <div>
+          <ul class="bl">
+            <li><b>Test gaps</b> are cut into measured areas with the challenge's six mask types. The real gaps stay gaps, and a method sees only the remaining pixels.</li>
+            <li><b>3,660 cases</b> = 122 images × 6 mask types × 5 random repeats.</li>
+            <li>Images that belong together (same sample, AFM and PFM of one scan) form <b>94 groups</b> that are never split.</li>
+            <li>The scoring server is used <b>once per frozen finalist</b>. No tuning on its scores or error maps.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>5-fold rotation over the groups</h3>
+          <table class="rot" id="rot"></table>
+          <div class="rot-key"><span><i class="T" style="background:var(--tu-blue-light)"></i>Train: fit models</span><span><i style="background:#7fb2cc"></i>Calibration: σ, weights</span><span><i style="background:var(--tu-blue)"></i>Validation: score</span></div>
+          <p class="note" style="margin-top:18px">Every image is predicted exactly once, by models that never saw it. About 60 / 20 / 20 % of the groups.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B2 · Metrics -->
+  <section class="slide" data-title="Metrics" data-backup="B2">
+    <div class="kicker backup">Backup · Metrics</div>
+    <h1>Three numbers: accuracy, accuracy with σ, and honesty of σ</h1>
+    <div class="body">
+      <div class="bk wide-left">
+        <div>
+          <div class="formula"><span class="k">NRMSE</span>√ mean (μ − y)² / R
+            <span class="ex">μ our fill, y the truth, R = max − min of the image</span></div>
+          <div class="formula"><span class="k">CRPS</span>how far the predicted N(μ, σ²) is from the truth, divided by R
+            <span class="ex">rewards being accurate and knowing how accurate you are</span></div>
+          <div class="formula"><span class="k">Coverage</span>share of pixels with |y − μ| ≤ 1.645 σ
+            <span class="ex">target 90 %: below = overconfident, above = too cautious</span></div>
+        </div>
+        <div>
+          <h3>How one number is averaged</h3>
+          <ul class="bl">
+            <li>a case: one image, one test mask, scored on the hidden pixels</li>
+            <li>mean over the 5 repeats → per image</li>
+            <li>mean over images → per dataset × mask type (30 cells)</li>
+            <li>equal-weight mean over the 30 cells</li>
+          </ul>
+          <p class="note" style="margin-top:8px">CRPS is flat near the optimum, so we also look at coverage to see in which direction σ is wrong.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B3 · Classical methods -->
+  <section class="slide" data-title="Classical methods" data-backup="B3">
+    <div class="kicker backup">Backup · Classical methods</div>
+    <h1>Classical methods: each assumes something about the image</h1>
+    <div class="body">
+      <table class="m">
+        <thead><tr><th>Method</th><th>Assumption</th><th>What we saw</th></tr></thead>
+        <tbody>
+          <tr><td>Axis interpolation</td><td>linear along rows and columns</td><td>reference baseline (NRMSE 0.0668)</td></tr>
+          <tr><td>Harmonic, biharmonic</td><td>the smoothest fill (Δu = 0, Δ²u = 0)</td><td>harmonic within 1.3 % of the best single method</td></tr>
+          <tr><td>TV, GMRF</td><td>piecewise flat; smooth per scan axis</td><td>GMRF best single method in 17 of 30 cells</td></tr>
+          <tr><td>Wavelet, DCT</td><td>sparse details</td><td>94 % of the wavelet gain comes from its harmonic start</td></tr>
+          <tr><td>Fourier lattice</td><td>periodic atom lattice (STEM)</td><td>best single method on STEM</td></tr>
+          <tr><td>NLM, PatchMatch</td><td>the image repeats itself</td><td>little to copy behind a cut-off</td></tr>
+          <tr><td>GP, Kalman</td><td>correlated statistics along scan lines</td><td>Kalman alone: twice the error of axis interpolation</td></tr>
+        </tbody>
+      </table>
+      <p class="formula" style="margin-top:26px;font-size:29px"><span class="k" style="min-width:0">Classical ensemble:</span> hide a few extra known pixels in the same image, fill them with harmonic, biharmonic, NLM (+ Fourier on STEM), weight each method by its error there. NRMSE 0.0563.</p>
+    </div>
+  </section>
+
+  <!-- B4 · Deep learning -->
+  <section class="slide" data-title="Deep learning members" data-backup="B4">
+    <div class="kicker backup">Backup · Deep learning</div>
+    <h1>Three networks with different priors</h1>
+    <div class="body">
+      <table class="m dl">
+        <thead><tr><th></th><th><span class="dot" style="display:inline-block;width:18px;height:18px;border-radius:4px;background:var(--c-lama);margin-right:10px"></span>LaMa</th><th><span style="display:inline-block;width:18px;height:18px;border-radius:4px;background:var(--c-unet);margin-right:10px"></span>Residual U-Net</th><th><span style="display:inline-block;width:18px;height:18px;border-radius:4px;background:var(--c-diffusion);margin-right:10px"></span>Diffusion</th></tr></thead>
+        <tbody>
+          <tr><td>Model</td><td>large-mask inpainting with Fourier convolutions (big-lama)</td><td>ResNet-34 U-Net, learns a correction to axis interpolation</td><td>small conditional U-Net (3 M parameters), mean of 8 samples</td></tr>
+          <tr><td>Starts from</td><td>photo weights (Places2)</td><td>ImageNet encoder</td><td>scratch</td></tr>
+          <tr><td>Pretraining</td><td>10,000 steps on external data</td><td>10,000 steps</td><td>20,000 steps</td></tr>
+          <tr><td>Fine-tuning</td><td>4,000 steps on Train</td><td>1,000 steps</td><td>5,000 steps</td></tr>
+          <tr><td>NRMSE alone</td><td class="num">0.0560 · −16 %</td><td class="num">0.0579 · −13 %</td><td class="num">0.0594 · −11 %</td></tr>
+          <tr><td>Time per image</td><td class="num">0.04 s</td><td class="num">0.02 s</td><td class="num">1.6 s</td></tr>
+        </tbody>
+      </table>
+      <p class="note" style="margin-top:22px">−x % = less error than axis interpolation (0.0668). Fine-tuning uses only the Train images of each rotation; the loss counts only pixels we hid. Times are GPU inference per case.</p>
+    </div>
+  </section>
+
+  <!-- B5 · Data -->
+  <section class="slide" data-title="Pretraining data" data-backup="B5">
+    <div class="kicker backup">Backup · Data</div>
+    <h1>Where the networks learn microscopy: external data</h1>
+    <div class="body">
+      <div class="flow">
+        <div class="st"><b>1 · Photos</b><span>public inpainting or ImageNet weights</span></div>
+        <div class="ar">→</div>
+        <div class="st"><b>2 · External microscopy</b><span>5,236 images with synthetic gaps</span></div>
+        <div class="ar">→</div>
+        <div class="st on"><b>3 · Challenge Train</b><span>fine-tuning per rotation</span></div>
+      </div>
+      <div class="bk wide-left">
+        <table class="m">
+          <thead><tr><th>Source</th><th>Images</th><th>Content</th></tr></thead>
+          <tbody>
+            <tr><td>Warwick STEM</td><td class="num">4,663</td><td>96 × 96 STEM crops (Zenodo)</td></tr>
+            <tr><td>Simulated graphene</td><td class="num">300</td><td>our own lattice simulation</td></tr>
+            <tr><td>MoS₂</td><td class="num">262</td><td>AFM scans (Zenodo)</td></tr>
+            <tr><td>BaSnO₃</td><td class="num">11</td><td>512 × 512 AFM scans (Zenodo)</td></tr>
+          </tbody>
+        </table>
+        <div>
+          <div class="stat"><div class="num">−9.4 %</div><div class="txt">NRMSE of the residual U-Net with external pretraining vs. ImageNet only (0.0583 vs. 0.0643, rotation 0, 720 cases)</div></div>
+          <p class="note" style="margin-top:22px">No challenge image is used in pretraining. External data never enters calibration or validation.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B6 · Ensembles tried -->
+  <section class="slide" data-title="Ensembles we tried" data-backup="B6">
+    <div class="kicker backup">Backup · Ensembles</div>
+    <h1>Letting each image grade its candidates beat learned rules</h1>
+    <div class="body">
+      <div class="bk wide-left">
+        <div>
+          <h3>NRMSE, all 3,660 cases <small>· lower is better · axis from 0.052</small></h3>
+          <div class="dots" id="ladder"></div>
+          <div class="dot-axis"><span></span><div><span>0.052</span><span>0.061</span></div><span></span></div>
+        </div>
+        <div>
+          <h3>What did not work</h3>
+          <ul class="bl grey">
+            <li><b>Lookup table</b> of the best method per dataset and gap type: level with harmonic.</li>
+            <li><b>Classifier</b> that predicts the best method per image: also level with harmonic.</li>
+            <li><b>Serial cascade</b> patch fill → harmonic: worse than harmonic in every fold.</li>
+          </ul>
+          <h3 style="margin-top:20px">What did</h3>
+          <ul class="bl">
+            <li>Hide probe pixels in the image itself and weight members by their error there.</li>
+            <li>Adding deep networks for the large gaps.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B7 · Uncertainty -->
+  <section class="slide" data-title="Uncertainty" data-backup="B7">
+    <div class="kicker backup">Backup · Uncertainty</div>
+    <h1>σ = how large the error typically is at that distance from data</h1>
+    <div class="body">
+      <div class="bk two" style="grid-template-columns: 900px 1fr; gap: 56px">
+        <ul class="bl">
+          <li>On separate <b>calibration images</b>, hide known pixels and fill them with the final blend.</li>
+          <li>Record the typical error per dataset, gap type and <b>distance to the nearest measured pixel</b>.</li>
+          <li><b>σ</b> = that typical error × the image's value range. Far from any measurement, σ grows.</li>
+          <li>Distance won all 20 calibration decisions against a constant or per-mask σ.</li>
+        </ul>
+        <div class="pair">
+          <div><div class="head">σ map <small>light = large</small></div><div class="fig" data-k2="sigma"></div></div>
+          <div><div class="head">|error| / σ <small>bright = too sure</small></div><div class="fig" data-k2="ratio"></div></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="num">88.5 %</div><div class="txt">of true values inside our 90 % intervals, all 3,660 cases</div></div>
+        <div class="stat"><div class="num">91 %</div><div class="txt">coverage in the STEM cut-off example shown here</div></div>
+        <div class="stat warn"><div class="num">41 %</div><div class="txt">on one hard PFM lakes image: overconfident. Only 2.3 % of cases are worse.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B8 · Per gap type and limits -->
+  <section class="slide" data-title="Limits" data-backup="B8">
+    <div class="kicker backup">Backup · Limits</div>
+    <h1>Cut-off scans stay hardest, and our numbers are local</h1>
+    <div class="body">
+      <div class="bk two">
+        <div>
+          <h3>Final blend, NRMSE per gap type <small>· lower is better</small></h3>
+          <div id="per-mask"></div>
+        </div>
+        <div>
+          <h3>Limits</h3>
+          <ul class="bl grey">
+            <li>Model steps and blend variants were chosen on the same validation cases, so the numbers may be optimistic.</li>
+            <li>The 19 STEM tiles come from only two frames: STEM results are exploratory.</li>
+            <li>Our test gaps are artificial; the real gaps may behave differently.</li>
+            <li>Coverage is slightly below 90 %, and deep cut-offs are overconfident.</li>
+            <li>In single images LaMa alone is often about as good as the blend; the gain is an average.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+<div id="notes-panel"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------- Data (sources in README.md) ---------------- */
+  var MEMBERS = [
+    { key: "classical", name: "Classical ensemble", tag: "interpolations, self-weighted", color: "var(--c-classical)", file: "classical-mix" },
+    { key: "diffusion", name: "Diffusion",          tag: "generative, mean of 8 samples", color: "var(--c-diffusion)", file: "diffusion" },
+    { key: "unet",      name: "Residual U-Net",     tag: "corrects an interpolation",     color: "var(--c-unet)",      file: "residual-u-net" },
+    { key: "lama",      name: "LaMa",               tag: "large-gap inpainting",          color: "var(--c-lama)",      file: "lama" }
+  ];
+  // Two local example cases, fold 1, replicate 0 (presentation/figures/summary.json of #109).
+  var EXAMPLES = [
+    { dir: "figures/result/", sigma: "figures/uncertainty/sigma.png", sub: "PFM amplitude, lakes<br>grey = missing",
+      w: { lama: 0.7892, unet: 0.0906, diffusion: 0.0, classical: 0.1202 },
+      cap: ["A real image from our benchmark: <b>PFM amplitude</b>, grey lakes are missing.",
+            "Four fillers each propose a complete image.",
+            "Weights for <b>lakes</b>, learned on calibration images: LaMa gets 79 %.",
+            "Weighted sum = final image, plus a calibrated <b>σ</b> for every pixel."] },
+    { dir: "figures/second/result/", sigma: "figures/second/uncertainty/sigma.png", sub: "STEM, scan cut off<br>grey = missing",
+      w: { lama: 0.7462, unet: 0.1033, diffusion: 0.0794, classical: 0.0711 },
+      cap: ["A <b>STEM</b> image whose scan stopped early.",
+            "Four fillers each propose a complete image.",
+            "Weights for <b>cut-off scans</b>: LaMa gets 75 %.",
+            "LaMa's share continues the <b>atom lattice</b> into the missing part; σ grows with depth."] }
+  ];
+  // Full, 3,660 cases, distance calibration. docs/audit_tables.md, docs/finalists_tables.md, PRs #113, #114, #115, #117.
+  var TABLE = [
+    { name: "Simple interpolation", n: 0.0668, c: 0.0404, cov: "88.6 %", grp: true },
+    { name: "Harmonic",             n: 0.0600, c: 0.0358, cov: "88.4 %" },
+    { name: "Diffusion",            n: 0.0594, c: 0.0357, cov: "88.5 %", color: "var(--c-diffusion)", grp: true },
+    { name: "Residual U-Net",       n: 0.0579, c: 0.0344, cov: "88.9 %", color: "var(--c-unet)" },
+    { name: "LaMa",                 n: 0.0560, c: 0.0333, cov: "88.8 %", color: "var(--c-lama)" },
+    { name: "Classical ensemble",   n: 0.0563, c: 0.0336, cov: "88.5 %", color: "var(--c-classical)", grp: true },
+    { name: "Final blend (ours)",   n: 0.0537, c: 0.0322, cov: "88.5 %", ours: true }
+  ];
+  // Blend weights per mask type, mean over 5 folds (docs/submission.md, PR #117). Order: classical, diffusion, U-Net, LaMa.
+  var WEIGHTS = [
+    { name: "Single pixels", v: [0.61, 0.31, 0.06, 0.02], nrmse: 0.0291 },
+    { name: "Random lines",  v: [0.50, 0.29, 0.07, 0.15], nrmse: 0.0363 },
+    { name: "Scan lines",    v: [0.50, 0.22, 0.14, 0.14], nrmse: 0.0422 },
+    { name: "Blobs",         v: [0.33, 0.27, 0.08, 0.32], nrmse: 0.0413 },
+    { name: "Lakes",         v: [0.11, 0.09, 0.06, 0.74], nrmse: 0.0620 },
+    { name: "Cut-off",       v: [0.22, 0.09, 0.07, 0.62], nrmse: 0.1112 }
+  ];
+  // Ensemble ladder, Full NRMSE (docs/finalists_tables.md, docs/regionweight.md, docs/regionprobe.md, PR #117).
+  var LADDER = [
+    { name: "Harmonic", sub: "single", v: 0.060021 },
+    { name: "Fixed weights", sub: "learned on Train", v: 0.057541 },
+    { name: "Classical ensemble", sub: "self-check", v: 0.056302 },
+    { name: "+ depth regions", sub: "", v: 0.055662 },
+    { name: "+ more probes", sub: "", v: 0.055503 },
+    { name: "Final blend", sub: "+ deep learning", v: 0.05368, ours: true }
+  ];
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function pct(x) { return Math.round(x * 100) + " %"; }
+
+  /* ---------------- Mask crops from challenge/assets/mask_types.png ---------------- */
+  // Panel i (0 = complete image) starts at x = 10 + 268 i, y = 72, 256 px wide incl. frame.
+  $$(".crop").forEach(function (el) {
+    var i = +el.getAttribute("data-panel"), size = +(el.getAttribute("data-size") || 250);
+    var s = size / 252, x = 12 + 268 * i, y = 74;
+    el.style.backgroundPosition = (-x * s).toFixed(1) + "px " + (-y * s).toFixed(1) + "px";
+  });
+
+  /* ---------------- Ground-truth schematic ---------------- */
+  (function () {
+    var g = $("#gt-grid"), n = 8, c = 30, out = "";
+    // 0 measured, 1 real gap, 2 hidden by us. Fixed pattern, not data.
+    var P = ["00000000", "00110000", "00110000", "00000220", "00000220", "02200000", "02200000", "00000000"];
+    for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) {
+      var t = P[r][k], x = 6 + k * c, y = 14 + r * c;
+      out += t === "0" ? '<rect x="' + x + '" y="' + y + '" width="26" height="26" rx="4" fill="#c9d2da"/>'
+        : t === "1" ? '<rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="24" height="24" rx="4" fill="#fff" stroke="#8a96a3" stroke-width="2" stroke-dasharray="5 4"/>'
+        : '<rect x="' + x + '" y="' + y + '" width="26" height="26" rx="4" fill="#006699"/>';
+    }
+    g.innerHTML = out;
+  })();
+
+  /* ---------------- Figures ---------------- */
+  function setFig(el, src, label) {
+    el.innerHTML = "";
+    el.classList.remove("placeholder");
+    var img = new Image();
+    img.alt = label;
+    img.onerror = function () { el.innerHTML = ""; el.classList.add("placeholder"); el.textContent = label + " · local image missing"; };
+    img.src = src;
+    el.appendChild(img);
+  }
+
+  /* ---------------- Ensemble pipeline ---------------- */
+  var pipe = $("#pipe"), membersEl = $("#members"), cap = $("#pipe-cap");
+  var ROW_Y = [0, 173, 346, 519], CY = ROW_Y.map(function (y) { return y + 75; });
+  var inW = "", outW = "";
+  MEMBERS.forEach(function (m, i) {
+    var d = document.createElement("div");
+    d.className = "member"; d.style.top = ROW_Y[i] + "px"; d.setAttribute("data-m", m.key);
+    d.innerHTML = '<div class="fig"></div><div class="name"><span class="swatch" style="background:' + m.color + '"></span>' + m.name +
+      '</div><div class="tag">' + m.tag + '</div><div class="bar"><i style="background:' + m.color + '"></i></div><div class="pct"></div>';
+    membersEl.appendChild(d);
+    inW += '<path class="wire wire-in" pathLength="1" style="transition-delay:' + (i * 0.12) + 's" d="M330,340 C405,340 395,' + CY[i] + ' 462,' + CY[i] + '"/>';
+    outW += '<path class="wire wire-out" pathLength="1" data-m="' + m.key + '" d="M1010,' + CY[i] + ' C1050,' + CY[i] + ' 1040,340 1068,340"/>';
+  });
+  $("#wires-in").innerHTML = inW;
+  $("#wires-out").innerHTML = outW;
+
+  var exIdx = 0, timers = [];
+  function setExample(i) {
+    exIdx = i;
+    var ex = EXAMPLES[i];
+    $$(".tab").forEach(function (t) { t.classList.toggle("on", +t.getAttribute("data-ex") === i); });
+    setFig($('.p-input [data-k="input"]'), ex.dir + "input.png", "Masked input");
+    setFig($('.out [data-k="mix"]'), ex.dir + "mix.png", "Mean");
+    setFig($('.out [data-k="sigma"]'), ex.sigma, "σ map");
+    $("#ex-sub").innerHTML = ex.sub;
+    var max = 0; MEMBERS.forEach(function (m) { max = Math.max(max, ex.w[m.key]); });
+    MEMBERS.forEach(function (m) {
+      var d = $('.member[data-m="' + m.key + '"]'), w = ex.w[m.key];
+      setFig($(".fig", d), ex.dir + m.file + ".png", m.name);
+      d.querySelector(".bar i").style.setProperty("--w", (w * 100).toFixed(1) + "%");
+      d.querySelector(".pct").textContent = pct(w);
+      d.classList.toggle("low", w < max * 0.5);
+      $('.wire-out[data-m="' + m.key + '"]').style.strokeWidth = (2 + 16 * w).toFixed(1);
+    });
+  }
+  function setState(s) {
+    pipe.classList.toggle("s1", s >= 1);
+    pipe.classList.toggle("s2", s >= 2);
+    pipe.classList.toggle("s3", s >= 3);
+    cap.innerHTML = EXAMPLES[exIdx].cap[s];
+  }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+  function play(i, instant) {
+    clearTimers();
+    setExample(i);
+    if (instant) { setState(3); return; }
+    setState(0);
+    [1, 2, 3].forEach(function (s, k) { timers.push(setTimeout(function () { setState(s); }, 500 + k * 1100)); });
+  }
+  $$(".tab").forEach(function (t) {
+    t.addEventListener("click", function (e) { e.stopPropagation(); play(+t.getAttribute("data-ex")); });
+  });
+  // Step handler for this slide: 0–3 = example A step by step, 4 = example B plays through.
+  function ensembleStep(step) {
+    clearTimers();
+    if (step <= 3) { setExample(0); setState(step); }
+    else play(1);
+  }
+
+  /* ---------------- Results table and weights ---------------- */
+  var tb = $("#res-table tbody"), html = "";
+  TABLE.forEach(function (r) {
+    var w = (r.n / 0.07 * 100).toFixed(1);
+    html += '<tr class="' + (r.ours ? "ours" : "") + (r.grp ? " grp" : "") + '"><td><span class="dot' + (r.color ? "" : " none") + '" style="background:' + (r.color || "transparent") + '"></span>' + r.name +
+      '</td><td><div class="nbar"><span>' + r.n.toFixed(4) + '</span><div class="tr"><i style="width:' + w + '%"></i></div></div></td><td>' + r.c.toFixed(4) + '</td><td>' + r.cov + "</td></tr>";
+  });
+  tb.innerHTML = html;
+  $$("#res-table tbody tr").forEach(function (tr, i) { tr.title = TABLE[i].name + ": NRMSE " + TABLE[i].n + ", CRPS " + TABLE[i].c + ", coverage " + TABLE[i].cov; });
+
+  var ORDER = [MEMBERS[0], MEMBERS[1], MEMBERS[2], MEMBERS[3]];
+  $("#w-legend").innerHTML = ORDER.map(function (m) { return '<span><i style="background:' + m.color + '"></i>' + m.name + "</span>"; }).join("");
+  $("#w-stacks").innerHTML = WEIGHTS.map(function (r) {
+    var sum = r.v.reduce(function (a, b) { return a + b; }, 0);
+    return '<div class="stack-row"><div class="lab">' + r.name + '</div><div class="stack">' + r.v.map(function (v, k) {
+      var share = v / sum;
+      return '<span class="' + (k === 0 ? "light" : "") + '" title="' + r.name + " · " + ORDER[k].name + ": " + pct(v) + '" style="flex:' + share.toFixed(3) + ' 1 0;background:' + ORDER[k].color + '">' + (share >= 0.13 ? pct(v) : "") + "</span>";
+    }).join("") + "</div></div>";
+  }).join("");
+
+  /* ---------------- Backup content ---------------- */
+  // Rotation: validation fold k, calibration (k+1) mod 5, the rest train.
+  (function () {
+    var t = '<tr><th></th>' + ["A", "B", "C", "D", "E"].map(function (g) { return "<th>group " + g + "</th>"; }).join("") + "</tr>";
+    for (var k = 0; k < 5; k++) {
+      t += '<tr><td class="lab">rotation ' + (k + 1) + "</td>";
+      for (var g = 0; g < 5; g++) { var r = g === k ? "V" : g === (k + 1) % 5 ? "C" : "T"; t += '<td class="' + r + '">' + r + "</td>"; }
+      t += "</tr>";
+    }
+    $("#rot").innerHTML = t;
+  })();
+  (function () {
+    var lo = 0.052, hi = 0.061;
+    $("#ladder").innerHTML = LADDER.map(function (d) {
+      var x = ((d.v - lo) / (hi - lo) * 100).toFixed(1);
+      return '<div class="dot-row' + (d.ours ? " ours" : "") + '" title="' + d.name + ": " + d.v + '"><div class="lab">' + d.name + (d.sub ? " <small>· " + d.sub + "</small>" : "") +
+        '</div><div class="trk"><span class="pt" style="left:' + x + '%"></span></div><div class="val">' + d.v.toFixed(4) + "</div></div>";
+    }).join("");
+    var max = 0.12;
+    $("#per-mask").innerHTML = WEIGHTS.map(function (r) {
+      var w = (r.nrmse / max * 100).toFixed(1);
+      return '<div class="hbar-row"><div class="lab">' + r.name + '</div><div class="trk"><i style="width:' + w + '%"></i><span style="left:calc(' + w + '% + 12px)">' + r.nrmse.toFixed(4) + "</span></div></div>";
+    }).join("");
+  })();
+  setFig($('[data-k2="sigma"]'), "figures/second/uncertainty/sigma.png", "σ map");
+  setFig($('[data-k2="ratio"]'), "figures/second/uncertainty/ratio.png", "|error| / σ");
+
+  /* ---------------- Deck mechanics ---------------- */
+  var slides = $$(".slide");
+  var thanksIdx = slides.indexOf($("#thanks"));
+  var mainCount = thanksIdx; // title + main slides before "Thank you"
+  slides.forEach(function (s, i) {
+    if (i === 0 || i === thanksIdx) return;
+    var f = document.createElement("div"); f.className = "footer";
+    var b = s.getAttribute("data-backup");
+    f.innerHTML = "<span><b>TU Wien</b> · Group 15 · Trust the Fill</span><span>" +
+      (b ? "Backup " + b + " · T = back" : i + " / " + (mainCount - 1)) + "</span>";
+    s.appendChild(f);
+  });
+  $("#bk-index").innerHTML = slides.map(function (s, i) {
+    var b = s.getAttribute("data-backup");
+    return b ? '<a data-go="' + i + '">' + b + " · " + s.getAttribute("data-title") + "</a>" : "";
+  }).join("");
+  $$("#bk-index a").forEach(function (a) { a.addEventListener("click", function () { show(+a.getAttribute("data-go"), 0); }); });
+
+  var stage = $("#stage");
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+  }
+  window.addEventListener("resize", fit); fit();
+
+  var current = 0, step = 0;
+  var notesPanel = $("#notes-panel");
+  function steps(i) { return +(slides[i].getAttribute("data-steps") || 0); }
+  function show(i, st) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    step = Math.max(0, Math.min(steps(current), st || 0));
+    slides.forEach(function (s, k) { s.classList.toggle("active", k === current); });
+    if (slides[current].querySelector("#pipe")) ensembleStep(step); else clearTimers();
+    $("#progress").style.width = ((current + 1) / slides.length * 100) + "%";
+    var n = slides[current].querySelector(".notes");
+    notesPanel.textContent = (current + 1) + " / " + slides.length + (steps(current) ? " · step " + step + "/" + steps(current) : "") + " · " + (n ? n.textContent : "");
+    var h = "#" + (current + 1) + (step ? "." + step : "");
+    if (location.hash !== h) history.replaceState(null, "", h);
+  }
+  function next() { if (step < steps(current)) show(current, step + 1); else if (current < slides.length - 1) show(current + 1, 0); }
+  function prev() { if (step > 0) show(current, step - 1); else if (current > 0) show(current - 1, steps(current - 1)); }
+  document.addEventListener("keydown", function (e) {
+    var k = e.key;
+    if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Enter") { next(); e.preventDefault(); }
+    else if (k === "ArrowLeft" || k === "PageUp" || k === "Backspace") { prev(); e.preventDefault(); }
+    else if (k === "Home") show(0, 0);
+    else if (k === "End") show(slides.length - 1, 0);
+    else if (k === "t" || k === "T" || k === "Escape") show(thanksIdx, 0);
+    else if (k === "n" || k === "N") notesPanel.classList.toggle("on");
+    else if (k === "f" || k === "F") { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+  });
+  var m = /^#(\d+)(?:\.(\d+))?$/.exec(location.hash || "");
+  show(m ? +m[1] - 1 : 0, m && m[2] ? +m[2] : 0);
+  window.DECK = { show: show, slides: slides, setState: setState, play: play, clearTimers: clearTimers };
+
+  /* ---------------- Layout check: index.html?check ---------------- */
+  if (/[?&]check\b/.test(location.search)) setTimeout(function () {
+    var problems = [];
+    var SAFE = { l: 60, r: 1860, t: 40, b: 1050 };
+    function sr() { return stage.getBoundingClientRect(); }
+    function rel(r) { var S = sr(), k = S.width / 1920; return { l: (r.left - S.left) / k, t: (r.top - S.top) / k, r: (r.right - S.left) / k, b: (r.bottom - S.top) / k, w: r.width / k, h: r.height / k }; }
+    function textBoxes(slide) {
+      var out = [], w = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) {
+        var n = w.currentNode; if (!n.textContent.trim()) continue;
+        var el = n.parentElement; if (el.closest(".notes")) continue;
+        var cs = getComputedStyle(el); if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
+        var rg = document.createRange(); rg.selectNodeContents(n);
+        Array.prototype.forEach.call(rg.getClientRects(), function (r) { if (r.width > 1) out.push({ el: el, r: rel(r), txt: n.textContent.trim().slice(0, 40), fs: parseFloat(cs.fontSize) }); });
+      }
+      return out;
+    }
+    slides.forEach(function (s, i) {
+      show(i, steps(i)); clearTimers(); if (s.querySelector("#pipe")) { setExample(1); setState(3); }
+      var tb = textBoxes(s), foot = s.querySelector(".footer"), fr = foot ? rel(foot.getBoundingClientRect()) : null;
+      tb.forEach(function (a) {
+        var svgScale = a.el.closest("svg") ? 1 : 1;
+        if (a.fs * svgScale < 24) problems.push([i + 1, "font < 24px", a.txt, a.fs]);
+        if (a.r.l < SAFE.l || a.r.r > SAFE.r || a.r.t < SAFE.t || a.r.b > SAFE.b) problems.push([i + 1, "outside safe area", a.txt, a.r]);
+        if (fr && !a.el.closest(".footer") && a.r.b > fr.t - 4) problems.push([i + 1, "runs into footer", a.txt]);
+      });
+      for (var x = 0; x < tb.length; x++) for (var y = x + 1; y < tb.length; y++) {
+        var A = tb[x].r, B = tb[y].r;
+        if (tb[x].el === tb[y].el) continue;
+        var ix = Math.min(A.r, B.r) - Math.max(A.l, B.l), iy = Math.min(A.b, B.b) - Math.max(A.t, B.t);
+        if (ix > 2 && iy > 2) problems.push([i + 1, "text overlap", tb[x].txt, tb[y].txt]);
+      }
+      $$("*", s).forEach(function (el) {
+        var cs = getComputedStyle(el);
+        if ((cs.overflow === "hidden" || cs.overflowX === "hidden") && !el.classList.contains("fig") && !el.closest(".fig") && el.tagName !== "svg" && (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2) && el.textContent.trim())
+          problems.push([i + 1, "clipped content", el.className, el.textContent.trim().slice(0, 30)]);
+        if (el.tagName === "IMG" && el.complete && !el.naturalWidth) problems.push([i + 1, "broken image", el.getAttribute("src")]);
+      });
+      // text over figures
+      var figs = $$(".fig", s).map(function (f) { return rel(f.getBoundingClientRect()); });
+      tb.forEach(function (a) {
+        if (a.el.closest(".fig")) return;
+        figs.forEach(function (F) { if (Math.min(a.r.r, F.r) - Math.max(a.r.l, F.l) > 2 && Math.min(a.r.b, F.b) - Math.max(a.r.t, F.t) > 2) problems.push([i + 1, "text over figure", a.txt]); });
+      });
+    });
+    var pre = document.createElement("pre"); pre.id = "check-report";
+    pre.textContent = JSON.stringify({ slides: slides.length, problems: problems }, null, 1);
+    document.body.appendChild(pre);
+    document.title = problems.length ? "CHECK FAIL " + problems.length : "CHECK OK";
+    show(0, 0);
+  }, 1500);
+})();
+</script>
+</body>
+</html>
