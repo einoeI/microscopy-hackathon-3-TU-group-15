@@ -1,5 +1,6 @@
 """Append-only finalist comparisons and package checks. No external data or network."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -9,47 +10,32 @@ from research import finalists as catalog
 from research import finalists_add as extra
 from research import finalists_package as package
 from research import finalists_report as audit
-from trustfill.api import DATASETS, MASKS
+from tests.helpers import grouped_cells
+from trustfill.api import DATASETS
 from trustfill.metrics import METRICS
 from trustfill.storage import checksum, digest, save_json
 
 
 def sample_rows():
     cases, original, new = [], [], []
-    for fold in range(5):
-        for dataset in DATASETS:
-            for mask in MASKS:
-                key = f"{fold}/{dataset}/{mask}"
-                props = {
-                    "dataset": dataset,
-                    "mask_kind": mask,
-                    "image_id": f"{dataset}-{fold}",
-                    "group_id": f"g{fold}-{int(dataset in DATASETS[:2])}",
-                    "case_id": key,
-                    "replicate": 0,
-                    "fold": fold,
-                }
-                cases.append(SimpleNamespace(**props))
-                axes = dict(
-                    props,
-                    method="axes",
-                    status="ok",
-                    n_holdout=42,
-                    **dict.fromkeys(METRICS, 1.0),
-                )
-                original.extend([axes, dict(axes, method="fixedweight_selected")])
-                delta = (fold - 1) / 10 + (0.25 if dataset == "stem" else 0)
-                new.extend(
-                    [
-                        axes.copy(),
-                        dict(
-                            axes,
-                            method="strongweight_selected",
-                            nrmse=1 + delta,
-                            crps=1 - delta,
-                        ),
-                    ]
-                )
+    for fold, case in grouped_cells([1] * 5):
+        group = f"g{fold}-{int(case.dataset in DATASETS[:2])}"
+        c = replace(case, group_id=group, fold=fold)
+        cases.append(c)
+        axes = dict(
+            audit.identity(c, 9),
+            case_id=c.case_id,
+            method="axes",
+            status="ok",
+            n_holdout=42,
+            **dict.fromkeys(METRICS, 1.0),
+        )
+        original.extend([axes, dict(axes, method="fixedweight_selected")])
+        delta = (fold - 1) / 10 + (0.25 if c.dataset == "stem" else 0)
+        row = dict(
+            axes, method="strongweight_selected", nrmse=1 + delta, crps=1 - delta
+        )
+        new.extend([axes.copy(), row])
     return cases, original, new
 
 

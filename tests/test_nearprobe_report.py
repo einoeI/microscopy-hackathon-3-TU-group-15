@@ -1,27 +1,17 @@
 """Checks on the geometry gate, paired estimates, paths and deployment rule."""
 
-from types import SimpleNamespace
-
 import pytest
 
 from examples import nearprobe
 from research import nearprobe_fit as fit
 from research import nearprobe_geometry as geometry
 from research import nearprobe_report as report
+from tests.helpers import grouped_cells
 from trustfill.api import MASKS
 
 
 def cases():
-    for mask in MASKS:
-        for i in range(3):
-            yield SimpleNamespace(
-                case_id=f"{mask}-{i}",
-                dataset="kpfm",
-                mask_kind=mask,
-                group_id=f"g{i}",
-                image_id=f"im{i}",
-                fold=2,
-            )
+    return [c for _, c in grouped_cells([1, 1, 1], ["kpfm"])]
 
 
 def test_distance_alone_cannot_activate_a_mask_and_one_group_cannot_decide():
@@ -32,7 +22,7 @@ def test_distance_alone_cannot_activate_a_mask_and_one_group_cannot_decide():
         ring = dict(metrics, g90=3.0)
         if c.mask_kind == "lakes":
             ring["w_depth"] = 0.9
-        if c.mask_kind == "random_lines" and c.image_id == "im0":
+        if c.mask_kind == "random_lines" and c.group_id == "g0":
             ring["w_fill"] = 0.5
         if c.mask_kind == "blobs":
             ring["w_aspect"] = 1.1
@@ -74,12 +64,12 @@ def test_fallback_partitions_are_disjoint_and_against_paired_axes():
     )
     with pytest.raises(ValueError, match="Unexpected"):
         report.placement({"placement": [{"path": "unknown"}]})
-    subset = list(cases())
+    subset = cases()
     records = {}
     for c in subset:
         info, paths = {}, []
         for n in nearprobe.VARIANTS:
-            fallback = c.image_id == "im0"
+            fallback = c.group_id == "g0"
             route = "few" if fallback else "fit"
             path = (
                 "control"

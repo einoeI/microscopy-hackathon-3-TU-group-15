@@ -204,6 +204,27 @@ def edge_case():
     return Case("key", "stem", "tile", "group", 1, "blobs", 0, 42, truth, holdout)
 
 
+def grouped_cells(repeats, datasets=DATASETS):
+    """One image per group in each channel. Repeat counts can differ by group."""
+    base = edge_case()
+    for dataset, mask in product(datasets, MASKS):
+        for i, count in enumerate(repeats):
+            image = f"{dataset}-{i}"
+            for rep in range(count):
+                yield (
+                    i,
+                    replace(
+                        base,
+                        dataset=dataset,
+                        mask_kind=mask,
+                        image_id=image,
+                        group_id=f"g{i}",
+                        replicate=rep,
+                        case_id=f"{image}/{mask}/{rep}",
+                    ),
+                )
+
+
 def winning_scopes(gain=0.002):
     """Independent scopes for #32. Without STEM only the sign must survive."""
 

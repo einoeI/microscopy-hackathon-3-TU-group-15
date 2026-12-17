@@ -8,6 +8,7 @@ import pytest
 from research import spreadcal as sc
 from research.finalists_report import sigma_paths
 from research.spreadcal_source import check_mixture
+from tests.helpers import grouped_cells
 from trustfill.adapters import make_input
 from trustfill.api import Case, Prediction
 from trustfill.calibration import Calibrator
@@ -253,24 +254,16 @@ def test_deletion_stability_sign_width_coverage_and_cheaper_tie():
 
 def test_paired_omissions_remove_all_related_channels():
     from research.spreadcal_report import CONTRASTS, paired
-    from trustfill.api import DATASETS, MASKS
 
-    c, _, _ = sample()
     rows = []
-    for channel in DATASETS:
-        for kind in MASKS:
-            for g in ("a", "b"):
-                key = channel + g
-                case = replace(
-                    c, image_id=key, dataset=channel, mask_kind=kind, group_id=g
-                )
-                vals = {name: {"crps": 0.5} for pair in CONTRASTS for name in pair}
-                vals["A"]["crps"] += (0.25 if g == "a" else -0.125) * (
-                    2 if channel == "stem" else 1
-                )
-                rows.append((case, {"scores": vals}))
+    for i, c in grouped_cells([1, 1]):
+        vals = {name: {"crps": 0.5} for pair in CONTRASTS for name in pair}
+        vals["A"]["crps"] += (0.25, -0.125)[i] * (2 if c.dataset == "stem" else 1)
+        rows.append((c, {"scores": vals}))
     result = paired(rows)
-    assert result["all"]["A-factor"]["omitted"] == pytest.approx({"a": -0.15, "b": 0.3})
+    assert result["all"]["A-factor"]["omitted"] == pytest.approx(
+        {"g0": -0.15, "g1": 0.3}
+    )
     assert result["without_stem"]["A-factor"]["delta"] == pytest.approx(0.0625)
 
 

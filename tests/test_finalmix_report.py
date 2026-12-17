@@ -1,7 +1,5 @@
 """Paired controls, route coverage and leave-one-group-out diagnostics."""
 
-from dataclasses import replace
-
 import numpy as np
 import pytest
 
@@ -9,9 +7,9 @@ from examples import finalmix
 from research import finalmix_metrics as metrics
 from research import finalmix_report as comparison
 from research import fixedweight_metrics
-from tests.helpers import edge_case
+from tests.helpers import edge_case, grouped_cells
 from trustfill.adapters import make_input
-from trustfill.api import DATASETS, MASKS
+from trustfill.api import MASKS
 
 
 def test_control_means_do_not_reintroduce_screened_cs_or_tv():
@@ -142,24 +140,12 @@ def test_leave_out_whole_multichannel_group_and_compare_width_to_gain():
     # The first provenance group spans all channels and has five repeats.
     # It must not get extra weight or be partly retained in a deletion.
     pairs = []
-    for d in DATASETS:
-        for m in MASKS:
-            for i, delta in enumerate((0.2, -0.1, 0.0)):
-                for rep in range(5 if i == 0 else 1):
-                    c = replace(
-                        edge_case(),
-                        dataset=d,
-                        mask_kind=m,
-                        group_id=f"g{i}",
-                        image_id=f"{d}-{i}",
-                        replicate=rep,
-                    )
-                    rows = {
-                        n: {"nrmse": 1.0, "crps": 0.5}
-                        for n in (*finalmix.VARIANTS, "finalmix_start")
-                    }
-                    rows["fixedweight"] = {"nrmse": 1.0 + delta, "crps": 0.6}
-                    pairs.append((c, rows))
+    methods = (*finalmix.VARIANTS, "finalmix_start")
+    for i, c in grouped_cells([5, 1, 1]):
+        delta = (0.2, -0.1, 0.0)[i]
+        rows = {n: {"nrmse": 1.0, "crps": 0.5} for n in methods}
+        rows["fixedweight"] = {"nrmse": 1.0 + delta, "crps": 0.6}
+        pairs.append((c, rows))
     result = metrics.sensitivity(pairs)["fixedweight-finalmix"]["all"]
     assert result["groups"] == 3
     np.testing.assert_allclose(result["gain"], [1 / 30, 0.1])

@@ -8,9 +8,9 @@ import pytest
 from examples import fixedweight
 from research import fixedweight_metrics as diagnostics
 from research import fixedweight_report as comparison
-from tests.helpers import edge_case
+from tests.helpers import edge_case, grouped_cells, mixture_policy
 from trustfill.adapters import make_input
-from trustfill.api import DATASETS, MASKS, Prediction
+from trustfill.api import Prediction
 from trustfill.storage import save_json, save_prediction
 
 
@@ -108,18 +108,9 @@ def test_member_metadata_binds_bitmap_but_ignores_solver_time(tmp_path):
 def test_group_sensitivity_refuses_to_drop_a_whole_cell():
     # Removing a KPFM pair on Fold 1 would erase all six KPFM cells.
     rows = []
-    for dataset in DATASETS:
-        for i in range(2):
-            for mask in MASKS:
-                group = "pair" if dataset == "kpfm" else f"{dataset}-{i}"
-                c = replace(
-                    edge_case(),
-                    dataset=dataset,
-                    mask_kind=mask,
-                    image_id=f"{dataset}-{i}",
-                    group_id=group,
-                )
-                rows.append((c, 2, [float(i), -float(i)]))
+    for i, c in grouped_cells([1, 1]):
+        group = "pair" if c.dataset == "kpfm" else c.image_id
+        rows.append((replace(c, group_id=group), 2, [float(i), -float(i)]))
     result = diagnostics.leave_one_out(rows)
     assert result["fold1"]["groups"] == 8
     assert result["fold1_without_stem"]["groups"] == 6
@@ -129,15 +120,9 @@ def test_group_sensitivity_refuses_to_drop_a_whole_cell():
 
 def test_common_mode_weights_preserve_a_stable_sum(tmp_path):
     def model(v):
-        return {
-            "cells": {
-                d: {
-                    m: {"weights": {"harmonic": v, "patch_smooth": 1 - v}}
-                    for m in MASKS
-                }
-                for d in DATASETS
-            }
-        }
+        return mixture_policy(
+            lambda *_: ("harmonic", "patch_smooth"), harmonic=v, patch_smooth=1 - v
+        )
 
     for k in range(5):
         save_json(tmp_path / str(k) / "model.pt", model(k / 4))
