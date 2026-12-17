@@ -1,0 +1,4 @@
+# The #77 runs use requirements-eval.txt alone. Add the pinned dependencies
+# of #76 to run its optional grouped-fit and wavelet integration tests too.
+-r ../requirements-eval.txt
+-r regionweight-requirements.txt
