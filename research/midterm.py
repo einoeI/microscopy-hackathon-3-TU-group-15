@@ -362,11 +362,11 @@ def rect(f, x, y, w, h, color):
     f.add_artist(Rectangle((x, y), w, h, transform=f.transFigure, fc=color, lw=0, zorder=-1))
 
 
-def page(i, topic, title, caption, note):
+def page(i, topic, title, caption, note, *, title_size=30):
     f = Figure(figsize=(16, 9))
     text(f, 0.04, 0.944, f"TRUST THE FILL    /    TU 15     ·     {topic.upper()}", 14, BLUE, True)
     text(f, 0.96, 0.944, f"17.12.2026     /     {i:02}   von   04", 14, SLATE, align="right")
-    text(f, 0.04, 0.866, title, 30, INK, True)
+    text(f, 0.04, 0.866, title, title_size, INK, True)
     text(f, 0.04, 0.795, caption, 17, SLATE)
     rect(f, 0.04, 0.102, 0.92, 0.002, RULE)
     text(f, 0.04, 0.056, note, 14, SLATE)
@@ -559,9 +559,10 @@ def ranking_figure(data):
     f = page(
         4,
         "Verfahrensvergleich",
-        f"Ohne STEM sinkt die NRMSE um {dec(100 * (1 - mix / base))} %",
+        f"Ohne STEM: Strongweight {dec(100 * (1 - mix / base))} % geringere NRMSE als Harmonisch",
         "Strongweight liegt in allen fünf Folds vor harmonischer Interpolation   ·   kleinere Werte sind besser",
         "CRPS nur bei gleicher Streuungsmethode vergleichen. Bestwerte je Block fett. Fold 1 ist die zweite Rotation.",
+        title_size=27.5,
     )
     scopes = ("full", "full/no_stem", "1", "1/no_stem")
     x0, w = 0.285, 0.675 / len(scopes)
