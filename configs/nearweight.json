@@ -1,0 +1,32 @@
+{
+  "method": {
+    "factory": "examples.nearweight:build",
+    "calibration": "constant",
+    "provenance": "Issue #77. Fixed #61 panel, choice on the three grouped Train folds only. See training.json beside model.pt.",
+    "sources": [
+      "configs/nearweight.json",
+      "configs/regionweight.json",
+      "configs/strongweight.json",
+      "configs/lookup.json",
+      "configs/lookup_candidates.json",
+      "configs/biharmonic.json",
+      "configs/harmonic.json",
+      "configs/fourier.json",
+      "examples/biharmonic.py",
+      "examples/harmonic.py",
+      "examples/fourier.py",
+      "examples/nlm.py",
+      "examples/strongweight.py",
+      "examples/regionweight.py",
+      "examples/regionweight_probes.py",
+      "examples/nearweight_memo.py",
+      "research/nearweight_fit.py",
+      "research/nearweight_probes.py",
+      "research/regionweight_probes.py",
+      "research/regionweight_data.py",
+      "research/strongweight_oof.py",
+      "research/strongweight_train.py",
+      "research/fixedweight_fit.py"
+    ]
+  }
+}
