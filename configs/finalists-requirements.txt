@@ -1,0 +1,3 @@
+# In addition to requirements-eval.txt. Keep the candidate pins in one place.
+-r wavelet-requirements.txt
+-r fixedweight-requirements.txt

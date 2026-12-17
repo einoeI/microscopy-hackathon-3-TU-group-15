@@ -1,0 +1,53 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "harmonic": {
+      "predict": "examples.harmonic:predict",
+      "params": {"max_residual": 1e-6},
+      "calibration": "constant"
+    },
+    "patch_smooth": {
+      "predict": "examples.patch_control:smooth",
+      "params": {"blend_steps": 96},
+      "calibration": "constant"
+    },
+    "nlm": {
+      "predict": "examples.nlm:predict",
+      "params": {"patch_size": 13, "min_overlap": 8, "local_radius": 4, "search_radius": 48, "extra_shifts": 36},
+      "calibration": "constant"
+    },
+    "patch": {
+      "predict": "examples.patch:predict",
+      "params": {"radius": 10, "stride": 4, "iterations": 3, "blend_steps": 96},
+      "calibration": "constant"
+    },
+    "cascade_nlm": {
+      "factory": "examples.cascade:build",
+      "params": {"kind": "support", "stages": ["nlm", "harmonic"]},
+      "sources": ["configs/nlm.json", "configs/harmonic.json", "examples/nlm.py", "examples/harmonic.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    },
+    "cascade_patch": {
+      "factory": "examples.cascade:build",
+      "params": {"kind": "support", "stages": ["patch", "harmonic"]},
+      "sources": ["configs/patch.json", "configs/harmonic.json", "examples/patch.py", "examples/harmonic.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    },
+    "equal_nlm": {
+      "factory": "examples.equal:build",
+      "params": {"candidates": {"nlm": "configs/nlm.json", "harmonic": "configs/harmonic.json"}},
+      "sources": ["configs/nlm.json", "configs/harmonic.json", "examples/nlm.py", "examples/harmonic.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    },
+    "equal_patch": {
+      "factory": "examples.equal:build",
+      "params": {"candidates": {"patch": "configs/patch.json", "harmonic": "configs/harmonic.json"}},
+      "sources": ["configs/patch.json", "configs/harmonic.json", "examples/patch.py", "examples/harmonic.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    }
+  }
+}

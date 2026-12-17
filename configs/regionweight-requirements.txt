@@ -1,0 +1,3 @@
+# In addition to requirements-eval.txt. Grouped fits and wavelet inference.
+-r fixedweight-requirements.txt
+-r wavelet-requirements.txt
