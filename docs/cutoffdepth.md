@@ -24,7 +24,7 @@ Lauf `full-9e978e153b1696a1`, Manifest `a0640ec1…`, strongweight mit den Rohvo
 | edges, fest | 0,056302 | 0,033630 | 0,028899 | 88,53 | 85,50 | 86,43 | 84,97 | 83,45 | 84,36 | 0,079615 | 0,1573 |
 | **Wahl je Fold** | 0,056302 | **0,033604** | 0,028896 | 88,54 | 85,55 | 86,44 | 85,10 | 83,43 | 84,48 | 0,079439 | 0,1573 |
 
-Ohne STEM (3.090 Fälle) liegen Abdeckung und Kalibrierfehler aller Varianten innerhalb von 0,01 Prozentpunkten beziehungsweise 0,0001 von `distance` (89,53 %, 0,1566), ab Zeile 33 bei 85,0 %. Der kleine Gewinn mit STEM stammt also aus den STEM-Abbrüchen. Die Zeile `distance` reproduziert SW · D aus [spreadcal](spreadcal.md) (0,033620, 88,53 %, Cutoff 85,53 %).
+Ohne STEM (3.090 Fälle) liegen Abdeckung und Kalibrierfehler aller Varianten innerhalb von 0,01 Prozentpunkten beziehungsweise 0,0001 von `distance` (89,53 %, 0,1566), ab Zeile 33 bei 85,0 %. Der kleine Gewinn mit STEM stammt also aus den STEM-Abbrüchen. Für alle 3.660 Fälle sind Mittelwert und σ der Zeile `distance` bitgleich mit den Ausgaben von `strongweight_distance` im Lauf, die Calibration-Zustände aller fünf Folds ebenso. Sie reproduziert damit auch SW · D aus [spreadcal](spreadcal.md) (0,033620, 88,53 %, Cutoff 85,53 %).
 
 ## Eingefrorene Streuung und Übertragung
 
