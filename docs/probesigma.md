@@ -50,7 +50,7 @@ $$
 
 - **Überdeckung.** Die Auswahl minimiert nur den CRPS. Weil k um 1 streut, ist der Mittelwert von k^γ größer als 1. Die mittlere Abdeckung liegt dann über 90 % (92,51 %). Ein zusätzlicher globaler Faktor mit der Abdeckungsregel aus [#86](spreadcal.md) ist der naheliegende nächste Schritt, wurde hier aber nicht gewählt.
 - **Korrelation σ/Fehler.** `unc_err_corr` wird je Bild berechnet und ändert sich durch einen Bildfaktor nicht. Für diese Kennzahl braucht es räumliche Information wie die Uneinigkeit aus #86.
-- **Grundlage.** Lokaler Full-Lauf von strongweight, nicht von regionweight. Die Rohvorhersagen stammen aus dem gemeinsamen Cache. Für Rotation 0 reproduziert der Cache die gespeicherte Kalibrierung exakt. σ_distance aller Validierungsfälle ist die Neuanpassung desselben Kalibrators auf denselben Rohmitteln. Wo die Laufdateien vorlagen, stimmen Mittelwert, Metadaten, σ und alle fünf Kennzahlen bei γ = 0 bitgleich überein (381 Fälle aus Rotation 0 zum Zeitpunkt des Laufs).
+- **Grundlage.** Lokaler Full-Lauf von strongweight, nicht von regionweight. Der Rohcache reproduziert in allen fünf Rotationen die gespeicherte Kalibrierung exakt. In allen 3.660 Validierungsfällen stimmen Mittelwert, Metadaten und σ mit den Laufdateien bitgleich überein, bei γ = 0 auch alle fünf Kennzahlen der gespeicherten Zeile.
 - **Explorativ.** Die Idee entstand aus den bekannten lokalen Diagnosen von [#29](spread.md). Die Folds 2–4 enthalten Bilder früherer Parameterwahl. STEM bleibt explorativ (19 Kacheln, zwei Frames). KPFM hat in Calibration nur eine Gruppe und erhält r̄ auf Kanalebene.
 - 29,5 % der Validierungsfälle werden beschnitten (k-Quantile 5/50/95 %: 0,31 / 1,01 / 3,09 ohne Clip). Alle 3.660 Fälle haben eine Gram-Matrix. Kein Rückfall auf k = 1.
 
@@ -73,4 +73,4 @@ python -m research.probesigma --run runs/<root>/full-<id> \
 python -m pytest -q tests/test_probesigma.py
 ```
 
-Laufzeit 197 s auf einem Kern, Spitze 0,41 GiB. Der Lauf liest nur `run.json`, `splits.json`, `strongweight_distance/<k>/` und den Rohcache. Er prüft, dass der Cache die gespeicherte Kalibrierung exakt reproduziert, dass Mittelwert, Metadaten und σ der Validation mit Cache und Neuanpassung übereinstimmen und dass γ = 0 alle fünf Kennzahlen der gespeicherten Zeile bitgleich ergibt.
+Laufzeit 252 s auf einem Kern, Spitze 0,41 GiB. Der Lauf liest nur `run.json`, `splits.json`, `strongweight_distance/<k>/` und den Rohcache. Er prüft, dass der Cache die gespeicherte Kalibrierung exakt reproduziert, dass Mittelwert, Metadaten und σ der Validation mit Cache und Neuanpassung übereinstimmen und dass γ = 0 alle fünf Kennzahlen der gespeicherten Zeile bitgleich ergibt.
