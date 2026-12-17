@@ -1,0 +1,149 @@
+{
+ "alphas": {
+  "cutoff": 3.079241055330133,
+  "lakes": 1.0526361363828538,
+  "blobs": 0.8551705001689205,
+  "dropped_pixels": 0.9822071404533144,
+  "scan_lines": 1.1087526376269665,
+  "random_lines": 1.1087526376269665
+ },
+ "holdout": [
+  "afm_height_0005",
+  "afm_height_0008",
+  "afm_height_0009",
+  "afm_height_0010",
+  "afm_height_0012",
+  "afm_height_0019",
+  "kpfm_0000",
+  "kpfm_0001",
+  "kpfm_0008",
+  "kpfm_0009",
+  "pfm_amplitude_0000",
+  "pfm_amplitude_0005",
+  "pfm_amplitude_0007",
+  "pfm_amplitude_0009",
+  "pfm_amplitude_0010",
+  "pfm_amplitude_0014",
+  "stem_0006",
+  "stem_0007",
+  "stem_0008",
+  "stem_0009",
+  "stem_0010",
+  "stem_0011",
+  "topography_0001",
+  "topography_0003",
+  "topography_0011",
+  "topography_0013",
+  "topography_0014",
+  "topography_0026",
+  "topography_0028",
+  "topography_0033",
+  "topography_0034",
+  "topography_0035",
+  "topography_0036",
+  "topography_0042"
+ ],
+ "local_validation": {
+  "by_kind": {
+   "cutoff": {
+    "nrmse": 0.2086357681174827,
+    "nmae": 0.1639278562904165,
+    "psnr": 14.282247528844513,
+    "pearson": -0.09573524059795194,
+    "crps": 0.12323174510653465,
+    "calib_error": 0.09377435064935066,
+    "coverage_90": 0.8799817370129871,
+    "unc_err_corr": 0.11348377655955424,
+    "n": 20
+   },
+   "lakes": {
+    "nrmse": 0.07760623585905173,
+    "nmae": 0.05832247306854433,
+    "psnr": 22.91463657927424,
+    "pearson": 0.586222265572976,
+    "crps": 0.041848052191613215,
+    "calib_error": 0.07940026336274066,
+    "coverage_90": 0.8802201249562316,
+    "unc_err_corr": 0.2739528031942313,
+    "n": 24
+   },
+   "blobs": {
+    "nrmse": 0.04776472468637979,
+    "nmae": 0.031760512920456764,
+    "psnr": 29.153274313028373,
+    "pearson": 0.8542245261020659,
+    "crps": 0.023038082508342526,
+    "calib_error": 0.073217028469333,
+    "coverage_90": 0.8874715823987401,
+    "unc_err_corr": 0.4444722574942514,
+    "n": 24
+   },
+   "dropped_pixels": {
+    "nrmse": 0.03345635129505842,
+    "nmae": 0.0256543779806563,
+    "psnr": 35.37343257976261,
+    "pearson": 0.8683971343959168,
+    "crps": 0.018295003878194206,
+    "calib_error": 0.05771535477510309,
+    "coverage_90": 0.9016654911809704,
+    "unc_err_corr": 0.3672966377183472,
+    "n": 20
+   },
+   "scan_lines": {
+    "nrmse": 0.04391743184455651,
+    "nmae": 0.03205719288134672,
+    "psnr": 29.169276250240912,
+    "pearson": 0.8945460715749411,
+    "crps": 0.023347795148023886,
+    "calib_error": 0.08471437212096715,
+    "coverage_90": 0.8915727568912518,
+    "unc_err_corr": 0.4142613215073288,
+    "n": 24
+   },
+   "random_lines": {
+    "nrmse": 0.023937661115779458,
+    "nmae": 0.017401003303493433,
+    "psnr": 34.253293872469975,
+    "pearson": 0.968765164796351,
+    "crps": 0.012619312331551488,
+    "calib_error": 0.06205613160045631,
+    "coverage_90": 0.8847264533274318,
+    "unc_err_corr": 0.34872558486912536,
+    "n": 24
+   }
+  },
+  "overall": {
+   "nrmse": 0.0725530288197181,
+   "nmae": 0.054853902740819006,
+   "psnr": 27.524360187270105,
+   "pearson": 0.6794033203073832,
+   "crps": 0.04039666519404333,
+   "calib_error": 0.07514625016299181,
+   "coverage_90": 0.8876063576279355,
+   "unc_err_corr": 0.3270320635571397
+  }
+ },
+ "args": {
+  "datasets": [
+   "all"
+  ],
+  "data_dir": "/home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data",
+  "out_dir": "/home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/outputs/unet/e08_unet",
+  "seeds": 3,
+  "steps": 6000,
+  "batch": 8,
+  "lr": 0.0003,
+  "base": 32,
+  "n_ffc": 4,
+  "beta": 0.5,
+  "holdout_frac": 0.2,
+  "val_draws": 4,
+  "no_tta": false,
+  "seed": 0,
+  "log_every": 500,
+  "device": "cuda",
+  "tag": "e08_unet",
+  "check": true,
+  "maps_per_group": 0
+ }
+}

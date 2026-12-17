@@ -1,0 +1,40 @@
+masked 'stem' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+
+#### STEM gp_sqrt vs gp (both self-calibrated)
+
+| metric | gp | gp_sqrt | gp_sqrt - gp | 95% CI |
+|---|---|---|---|---|
+| nrmse | 0.1001 | 0.1000 | -0.0000 | [-0.0002, +0.0000] |
+| crps | 0.0561 | 0.0561 | -0.0001 | [-0.0002, +0.0000] |
+| pearson | 0.4758 | 0.4765 | +0.0007 ✅ | [+0.0000, +0.0018] |
+| calib_error | 0.0258 | 0.0249 | -0.0009 | [-0.0033, +0.0012] |
+| |cov90-0.9| | 0.0169 | 0.0162 | -0.0007 | [-0.0026, +0.0009] |
+| unc_err_corr | 0.0495 | 0.1126 | +0.0630 ✅ | [+0.0156, +0.1227] |
+
+per kind ΔNRMSE/ΔCRPS: {'scan_lines': (-0.0, -0.0), 'random_lines': (0.0001, -0.0), 'lakes': (0.0, -0.0005), 'blobs': (0.0, 0.0), 'dropped_pixels': (0.0, -0.0), 'cutoff': (-0.0004, 0.0001)}
+
+#### STEM kalman_sqrt vs kalman (both self-calibrated)
+
+| metric | kalman | kalman_sqrt | kalman_sqrt - kalman | 95% CI |
+|---|---|---|---|---|
+| nrmse | 0.0971 | 0.0964 | -0.0007 | [-0.0023, +0.0002] |
+| crps | 0.0545 | 0.0537 | -0.0008 ✅ | [-0.0021, -0.0001] |
+| pearson | 0.4971 | 0.4930 | -0.0041 | [-0.0123, +0.0006] |
+| calib_error | 0.0240 | 0.0200 | -0.0039 ✅ | [-0.0078, -0.0005] |
+| |cov90-0.9| | 0.0095 | 0.0069 | -0.0026 | [-0.0061, +0.0020] |
+| unc_err_corr | 0.0544 | 0.1073 | +0.0529 ✅ | [+0.0043, +0.1096] |
+
+per kind ΔNRMSE/ΔCRPS: {'scan_lines': (0.0, -0.0), 'random_lines': (0.0007, 0.0002), 'lakes': (-0.0002, -0.0005), 'blobs': (-0.0, -0.0), 'dropped_pixels': (-0.0, -0.0), 'cutoff': (-0.0049, -0.0046)}
+
+#### STEM fuse_sqrt vs fuse (both self-calibrated)
+
+| metric | fuse | fuse_sqrt | fuse_sqrt - fuse | 95% CI |
+|---|---|---|---|---|
+| nrmse | 0.0965 | 0.0965 | +0.0000 | [-0.0012, +0.0013] |
+| crps | 0.0539 | 0.0537 | -0.0002 | [-0.0009, +0.0004] |
+| pearson | 0.4983 | 0.4961 | -0.0022 | [-0.0063, +0.0003] |
+| calib_error | 0.0169 | 0.0132 | -0.0037 ✅ | [-0.0064, -0.0013] |
+| |cov90-0.9| | 0.0083 | 0.0059 | -0.0024 | [-0.0054, +0.0003] |
+| unc_err_corr | 0.0664 | 0.1064 | +0.0400 | [-0.0025, +0.0858] |
+
+per kind ΔNRMSE/ΔCRPS: {'scan_lines': (0.0, -0.0), 'random_lines': (0.0003, 0.0001), 'lakes': (0.0, -0.0003), 'blobs': (0.0, 0.0), 'dropped_pixels': (-0.0, -0.0), 'cutoff': (-0.0, -0.001)}

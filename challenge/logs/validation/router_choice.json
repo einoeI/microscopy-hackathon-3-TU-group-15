@@ -1,0 +1,42 @@
+{
+ "afm_height": {
+  "scan_lines": "gp_rowmed",
+  "random_lines": "biharmonic",
+  "lakes": "fuse(gp,biharmonic)",
+  "blobs": "fuse(gp,kalman)",
+  "dropped_pixels": "fuse(gp,kalman)",
+  "cutoff": "kalman"
+ },
+ "pfm_amplitude": {
+  "scan_lines": "fuse(gp,biharmonic)",
+  "random_lines": "fuse(gp,biharmonic)",
+  "lakes": "fuse(gp,kalman)",
+  "blobs": "fuse(gp,kalman)",
+  "dropped_pixels": "biharmonic",
+  "cutoff": "gp_rowmed"
+ },
+ "topography": {
+  "scan_lines": "fuse(gp,biharmonic)",
+  "random_lines": "fuse(gp,kalman)",
+  "lakes": "gp",
+  "blobs": "fuse(gp,kalman)",
+  "dropped_pixels": "fuse(gp,kalman)",
+  "cutoff": "gp_rowmed"
+ },
+ "kpfm": {
+  "scan_lines": "biharmonic",
+  "random_lines": "kalman",
+  "lakes": "fuse(gp,kalman)",
+  "blobs": "fuse(gp,kalman)",
+  "dropped_pixels": "kalman",
+  "cutoff": "gp"
+ },
+ "stem": {
+  "scan_lines": "gp",
+  "random_lines": "fuse(gp,kalman)",
+  "lakes": "fuse(gp,kalman)",
+  "blobs": "lattice",
+  "dropped_pixels": "gp",
+  "cutoff": "fuse(gp,biharmonic)"
+ }
+}

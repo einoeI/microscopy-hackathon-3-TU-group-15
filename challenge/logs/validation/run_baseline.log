@@ -1,0 +1,10 @@
+masked 'afm_height' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  [gp] afm_height: 42 hides in 247s
+masked 'pfm_amplitude' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  [gp] pfm_amplitude: 42 hides in 276s
+masked 'topography' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  [gp] topography: 102 hides in 465s
+masked 'kpfm' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  [gp] kpfm: 20 hides in 118s
+masked 'stem' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  [gp] stem: 38 hides in 320s

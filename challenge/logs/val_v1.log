@@ -1,0 +1,56 @@
+
+=== afm_height ===
+masked 'afm_height' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  10/63 hides  (54s)
+  20/63 hides  (101s)
+  30/63 hides  (148s)
+  40/63 hides  (194s)
+  50/63 hides  (244s)
+  60/63 hides  (290s)
+  63/63 hides  (305s)
+
+=== pfm_amplitude ===
+masked 'pfm_amplitude' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  10/63 hides  (49s)
+  20/63 hides  (95s)
+  30/63 hides  (142s)
+  40/63 hides  (187s)
+  50/63 hides  (237s)
+  60/63 hides  (283s)
+  63/63 hides  (298s)
+
+=== topography ===
+masked 'topography' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  10/153 hides  (49s)
+  20/153 hides  (94s)
+  30/153 hides  (139s)
+  40/153 hides  (186s)
+  50/153 hides  (231s)
+  60/153 hides  (277s)
+  70/153 hides  (322s)
+  80/153 hides  (369s)
+  90/153 hides  (414s)
+  100/153 hides  (458s)
+  110/153 hides  (506s)
+  120/153 hides  (550s)
+  130/153 hides  (597s)
+  140/153 hides  (642s)
+  150/153 hides  (687s)
+  153/153 hides  (701s)
+
+=== kpfm ===
+masked 'kpfm' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  10/30 hides  (46s)
+  20/30 hides  (93s)
+  30/30 hides  (140s)
+
+=== stem ===
+masked 'stem' data already in /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/data/, skipping download
+  10/57 hides  (47s)
+  20/57 hides  (90s)
+  30/57 hides  (138s)
+  40/57 hides  (183s)
+  50/57 hides  (227s)
+  57/57 hides  (258s)
+
+report -> /home/jovyan/microscopy-hackathon-3-TU-group-15/challenge/outputs/validation/val_v1/report.md
