@@ -421,26 +421,34 @@
     <h1>A small ensemble of its own</h1>
     <div class="body">
       <svg class="diagram tall" viewBox="0 0 1728 600" role="img" aria-label="Classical mix: four methods, weights from a self-test on each image">
+        <defs>
+          <marker id="ch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#4a5562"/>
+          </marker>
+          <marker id="chb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#006699"/>
+          </marker>
+        </defs>
         <g data-node="input">
           <rect class="box" x="2" y="131" width="288" height="180" rx="14"/>
           <text class="t-main" x="145" y="212" text-anchor="middle">Masked image</text>
           <text class="t-sub" x="145" y="252" text-anchor="middle">known pixels + gaps</text>
         </g>
         <g data-node="members">
-          <rect class="member" x="400" y="40" width="450" height="80" rx="10"/>
-          <text class="t-main" x="424" y="75">Harmonic</text>
-          <text class="t-sub" x="424" y="107">smooth fill from the edges</text>
-          <rect class="member" x="400" y="134" width="450" height="80" rx="10"/>
-          <text class="t-main" x="424" y="169">Biharmonic</text>
-          <text class="t-sub" x="424" y="201">smooth fill, keeps the slope</text>
-          <rect class="member" x="400" y="228" width="450" height="80" rx="10"/>
-          <text class="t-main" x="424" y="263">Non-local means</text>
-          <text class="t-sub" x="424" y="295">averages similar patches</text>
-          <rect class="member" x="400" y="322" width="450" height="80" rx="10"/>
-          <text class="t-main" x="424" y="357">Fourier</text>
-          <text class="t-sub" x="424" y="389">repeating patterns, STEM only</text>
+          <rect class="member" x="400" y="35" width="450" height="90" rx="10"/>
+          <text class="t-main" x="424" y="74">Harmonic</text>
+          <text class="t-sub" x="424" y="106">smooth fill from the edges</text>
+          <rect class="member" x="400" y="129" width="450" height="90" rx="10"/>
+          <text class="t-main" x="424" y="168">Biharmonic</text>
+          <text class="t-sub" x="424" y="200">smooth fill, keeps the slope</text>
+          <rect class="member" x="400" y="223" width="450" height="90" rx="10"/>
+          <text class="t-main" x="424" y="262">Non-local means</text>
+          <text class="t-sub" x="424" y="294">averages similar patches</text>
+          <rect class="member" x="400" y="317" width="450" height="90" rx="10"/>
+          <text class="t-main" x="424" y="356">Fourier</text>
+          <text class="t-sub" x="424" y="388">repeating patterns, STEM only</text>
         </g>
-        <path class="wire" d="M290,221 H345"/><path class="wire" d="M345,80 V362"/><path class="wire" d="M345,80 H398" marker-end="url(#ah)"/><path class="wire" d="M850,80 H905"/><path class="wire" d="M345,174 H398" marker-end="url(#ah)"/><path class="wire" d="M850,174 H905"/><path class="wire" d="M345,268 H398" marker-end="url(#ah)"/><path class="wire" d="M850,268 H905"/><path class="wire" d="M345,362 H398" marker-end="url(#ah)"/><path class="wire" d="M850,362 H905"/><path class="wire" d="M905,80 V362"/><path class="wire" d="M905,221 H958" marker-end="url(#ah)"/><path class="wire" d="M1260,221 H1368" marker-end="url(#ah)"/><path class="wire loop" d="M145,311 V520 H398" marker-end="url(#ahb)"/><path class="wire loop" d="M1110,450 V303" marker-end="url(#ahb)"/>
+        <path class="wire" d="M290,221 H345"/><path class="wire" d="M345,80 V362"/><path class="wire" d="M345,80 H398" marker-end="url(#ch)"/><path class="wire" d="M850,80 H905"/><path class="wire" d="M345,174 H398" marker-end="url(#ch)"/><path class="wire" d="M850,174 H905"/><path class="wire" d="M345,268 H398" marker-end="url(#ch)"/><path class="wire" d="M850,268 H905"/><path class="wire" d="M345,362 H398" marker-end="url(#ch)"/><path class="wire" d="M850,362 H905"/><path class="wire" d="M905,80 V362"/><path class="wire" d="M905,221 H958" marker-end="url(#ch)"/><path class="wire" d="M1260,221 H1368" marker-end="url(#ch)"/><path class="wire loop" d="M145,311 V520 H398" marker-end="url(#chb)"/><path class="wire loop" d="M1110,450 V303" marker-end="url(#chb)"/>
         <g data-node="blend">
           <rect class="box" x="960" y="141" width="300" height="160" rx="14"/>
           <text class="t-main" x="1110" y="212" text-anchor="middle">Weighted blend</text>
