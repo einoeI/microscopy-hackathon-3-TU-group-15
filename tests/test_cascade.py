@@ -11,6 +11,7 @@ from examples import cascade, harmonic, nlm, patch
 from research.cascade_train import EXPERIMENTS, select
 from research.nlm_paths import _routes
 from research.patch_report import fallback_map
+from tests.helpers import assert_masked_prediction
 from trustfill.adapters import checked_prediction, resolve
 from trustfill.api import MASKS, Case, Input, Prediction
 from trustfill.reference import axes
@@ -59,16 +60,11 @@ def test_pairs_share_params_sources_and_seeds_with_controls(experiment):
                 )
         x = _input()
         f = resolve(method["factory"])(method["params"])
-        y = f(x)
-        assert np.isfinite(y.mean).all() and y.samples is y.std_raw is None
-        np.testing.assert_array_equal(y.mean[~x.mask], x.image[~x.mask])
-        json.dumps(y.metadata, allow_nan=False)
+        y = assert_masked_prediction(f, x, metadata_keys=("kind",))
+        assert y.samples is y.std_raw is None
         for stage in y.metadata["stages"]:
             assert stage["seconds"] >= 0
             assert stage["fraction"] == stage["pixels"] / x.mask.sum()
-        bad = replace(x, image=np.where(x.mask, 1e30, x.image))
-        np.testing.assert_array_equal(f(bad).mean, y.mean)
-        checked_prediction(x, y)
 
 
 @pytest.mark.parametrize("name", ["nlm", "patch"])

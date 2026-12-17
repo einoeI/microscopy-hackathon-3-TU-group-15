@@ -8,12 +8,17 @@ import numpy as np
 import pytest
 
 from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, Case, Input, Prediction, Reconstructor
+from trustfill.api import DATASETS, MASKS, Case, Input, Prediction, Reconstructor
 from trustfill.storage import encode
 
 
 def assert_masked_prediction(
-    predict: Reconstructor, x: Input, *, hidden=1e30, repeat_seed=None
+    predict: Reconstructor,
+    x: Input,
+    *,
+    hidden=1e30,
+    repeat_seed=None,
+    metadata_keys=None,
 ) -> Prediction:
     """Compare raw predictions before the runner can restore measured pixels."""
     image, mask = x.image.copy(), x.mask.copy()
@@ -28,7 +33,11 @@ def assert_masked_prediction(
     np.testing.assert_array_equal(altered.image, payload)
     np.testing.assert_array_equal(p.mean[~mask], image[~mask])
     np.testing.assert_array_equal(p.mean, repeat.mean)
-    np.testing.assert_equal(p.metadata, repeat.metadata)
+    if metadata_keys is None:
+        np.testing.assert_equal(p.metadata, repeat.metadata)
+    else:  # Timed solvers only promise deterministic decisions, not timings.
+        for key in metadata_keys:
+            np.testing.assert_equal(p.metadata[key], repeat.metadata[key])
     json.dumps(p.metadata, allow_nan=False)
     assert np.isfinite(checked_prediction(x, p).mean).all()
     return p
@@ -151,3 +160,21 @@ def prediction_bank(root):
     )
     save_json(new / "index.json", extension)
     return cases
+
+
+def probe_members(parent, names, values):
+    """Constant candidates that reject leaked or changed measurements on every probe."""
+    from examples.equal import Candidate
+
+    def predict(child):
+        assert child.mask[parent.mask].all()
+        assert np.isnan(child.image[child.mask]).all()
+        visible = ~child.mask
+        assert np.isfinite(child.image[visible]).all()
+        np.testing.assert_array_equal(child.image[visible], parent.image[visible])
+        return Prediction(np.where(child.mask, child.config["value"], child.image))
+
+    return {
+        name: Candidate(predict, {"value": value}, DATASETS, MASKS)
+        for name, value in zip(names, values, strict=True)
+    }

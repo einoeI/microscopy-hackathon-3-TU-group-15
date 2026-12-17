@@ -15,8 +15,8 @@ from examples import regionweight_probes as source
 from research import nearprobe_fit as fit
 from research import nearprobe_geometry as geometry
 from research import nearprobe_probes as generate
-from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, MASKS, Input, Prediction
+from tests.helpers import assert_masked_prediction, probe_members
+from trustfill.api import DATASETS, MASKS, Input
 from trustfill.storage import checksum, save_json
 
 
@@ -27,16 +27,7 @@ def sample(kind="blobs", gap=(slice(25, 30), slice(21, 28))):
 
 
 def panel(x):
-    def predict(child):
-        assert np.isnan(child.image[child.mask]).all()
-        assert np.isfinite(child.image[~child.mask]).all()
-        assert child.mask[x.mask].all()
-        return Prediction(np.where(child.mask, child.config["v"], child.image))
-
-    return {
-        n: equal.Candidate(predict, {"v": v}, DATASETS, MASKS)
-        for n, v in zip(nearweight.panel(x), (-1.0, 0.1, 0.8), strict=True)
-    }
+    return probe_members(x, nearweight.panel(x), (-1.0, 0.1, 0.8))
 
 
 @pytest.mark.parametrize("kind", MASKS)
@@ -196,13 +187,7 @@ def test_hidden_values_unavailable_to_adapter_and_unchanged_control(
         values = []
         for variant in nearprobe.VARIANTS:
             f = nearprobe.build({"checkpoint": checkpoint, "variant": variant})
-            p = checked_prediction(x, f(x))
-            poisoned = replace(x, image=np.where(x.mask, 1e15, x.image))
-            q = checked_prediction(poisoned, f(poisoned))
-            np.testing.assert_array_equal(p.mean, q.mean)
-            np.testing.assert_array_equal(p.mean[~x.mask], x.image[~x.mask])
-            assert p.metadata == q.metadata
-            values.append(p.mean)
+            values.append(assert_masked_prediction(f, x, hidden=1e15).mean)
         assert np.array_equal(*values) == (not active)
     save_json(checkpoint, {"choice": "five", "active": []})
     with pytest.raises(ValueError, match="frozen"):

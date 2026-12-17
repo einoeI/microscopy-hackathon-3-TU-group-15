@@ -12,8 +12,8 @@ from examples import nearweight as nw
 from examples import regionweight_probes as probes
 from examples.nearweight_memo import combine
 from research import nearweight_fit as fit
-from trustfill.adapters import checked_prediction
-from trustfill.api import DATASETS, MASKS, Input, Prediction
+from tests.helpers import assert_masked_prediction, probe_members
+from trustfill.api import DATASETS, MASKS, Input
 from trustfill.storage import save_json
 
 
@@ -26,16 +26,7 @@ def sample(kind="cutoff"):
 
 
 def fake_members(x):
-    def predict(child):
-        assert np.isnan(child.image[child.mask]).all()
-        assert np.isfinite(child.image[~child.mask]).all()
-        assert np.all(child.mask[x.mask])
-        return Prediction(np.where(child.mask, child.config["v"], child.image))
-
-    return {
-        n: equal.Candidate(predict, {"v": v}, DATASETS, MASKS)
-        for n, v in zip(nw.panel(x), (-1.0, 0.3, 0.5), strict=True)
-    }
+    return probe_members(x, nw.panel(x), (-1.0, 0.3, 0.5))
 
 
 def test_ratio_uses_proportions_clips_and_has_right_open_bins():
@@ -165,17 +156,13 @@ def test_live_adapter_cannot_use_concealed_values(tmp_path, monkeypatch):
     monkeypatch.setattr(equal, "load_candidates", lambda paths: fake_members(x))
     model = tmp_path / "model.pt"
     save_json(model, {"choice": "g16r"})
-    predictions = []
-    for variant in nw.VARIANTS:
-        predict = nw.build({"checkpoint": model, "variant": variant})
-        p = checked_prediction(x, predict(x))
-        poisoned = replace(x, image=np.where(x.mask, 1e15, x.image))
-        q = checked_prediction(poisoned, predict(poisoned))
-        np.testing.assert_array_equal(p.mean, q.mean)
-        assert p.metadata == q.metadata
-        np.testing.assert_array_equal(p.mean[~x.mask], x.image[~x.mask])
-        predictions.append(p)
-    assert not np.array_equal(predictions[0].mean, predictions[1].mean)
+    regular, shuffled = (
+        assert_masked_prediction(
+            nw.build(dict(checkpoint=model, variant=v)), x, hidden=1e15
+        )
+        for v in nw.VARIANTS
+    )
+    assert not np.array_equal(regular.mean, shuffled.mean)
     save_json(model, {"choice": nw.BASE})
     with pytest.raises(ValueError, match="frozen"):
         nw.build({"checkpoint": model, "variant": nw.VARIANTS[0]})

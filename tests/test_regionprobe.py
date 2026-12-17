@@ -6,12 +6,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from examples import equal, nearprobe_masks, nearprobe_memo, nearweight, regionprobe
+from examples import nearprobe_masks, nearprobe_memo, nearweight, regionprobe
 from examples import regionweight as rw
 from examples import regionweight_probes as probes
 from research import nearprobe_probes, regionprobe_probes
 from research import regionprobe_prepare as prepare
-from trustfill.api import DATASETS, MASKS, Input, Prediction
+from tests.helpers import probe_members
+from trustfill.api import DATASETS, MASKS, Input
 from trustfill.storage import checksum, digest, save_json
 
 
@@ -23,17 +24,7 @@ def sample(kind="cutoff"):
 
 
 def members(x, names=("a", "b")):
-    def predict(child):
-        assert np.isnan(child.image[child.mask]).all()
-        assert np.all(child.mask[x.mask])
-        # Every probe must start at the outer measurements and hide exactly I.
-        np.testing.assert_array_equal(child.image[~child.mask], x.image[~child.mask])
-        return Prediction(np.where(child.mask, child.config["v"], child.image))
-
-    return {
-        n: equal.Candidate(predict, {"v": v - 0.3}, DATASETS, MASKS)
-        for v, n in enumerate(names)
-    }
+    return probe_members(x, names, np.arange(len(names)) - 0.3)
 
 
 def cell(n=2):
