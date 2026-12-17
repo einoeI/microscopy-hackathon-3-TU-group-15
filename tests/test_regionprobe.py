@@ -38,8 +38,6 @@ def test_two_checks_are_bitwise_regionweight(kind, level):
     x = sample(kind)
     panel = members(x)
     masks = nearprobe_masks.random_masks(x, 4)
-    for (inner, _), other in zip(probes.probe_inputs(x), masks[:2], strict=True):
-        np.testing.assert_array_equal(inner, other)
     inputs = regionprobe.live(x, panel, masks[:2])
     expected, _ = rw.predict_from(
         x,

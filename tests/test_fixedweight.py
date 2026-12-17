@@ -173,14 +173,14 @@ def test_inner_split_keeps_groups_and_only_uses_two_train_folds():
         fit.select(rows, 4, spec)
 
 
-@pytest.mark.parametrize("bad", [-1e-10, 1.1, np.inf, np.nan, True, 0.29])
+@pytest.mark.parametrize("bad", [-1e-10, 1.1, np.inf, np.nan, True, 0.29, "fourier"])
 def test_bad_simplex_or_candidate_fails(bad):
     model = fixed_model()
-    cell = model["cells"]["topography"]["blobs"]
-    cell["weights"]["axes"] = bad
-    with pytest.raises(ValueError, match="simplex"):
-        fixedweight.validate(model)
-    cell["weights"].update(axes=0.3, fourier=0)
+    weights = model["cells"]["topography"]["blobs"]["weights"]
+    if bad == "fourier":
+        weights["fourier"] = 0  # Ineligible here even when inactive.
+    else:
+        weights["axes"] = bad
     with pytest.raises(ValueError, match="simplex"):
         fixedweight.validate(model)
 

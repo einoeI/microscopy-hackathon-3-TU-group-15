@@ -57,35 +57,6 @@ def test_equal_eligible_keeps_zero_weights_excludes_nonadmitted_tv():
     )
 
 
-def test_scope_pooling_na_and_no_nonstem_fourier():
-    def row(dataset, mask, image, fold, value, method="fixedweight"):
-        return dict(
-            dict.fromkeys(diagnostics.FIELDS, value),
-            dataset=dataset,
-            mask_kind=mask,
-            image_id=image,
-            method=method,
-            fold=fold,
-            ssim=value or None,
-        )
-
-    rows = [row("kpfm", "blobs", "a", 0, 0) for _ in range(5)]
-    rows += [
-        row("kpfm", "blobs", "b", 1, 0.4),
-        row("stem", "cutoff", "c", 1, 1.0),
-        row("stem", "cutoff", "c", 1, 0.8, "fourier"),
-    ]
-    summary = diagnostics.summaries(rows)
-    full = summary["all/all"]["fixedweight"]
-    assert full["nrmse"] == pytest.approx(0.6)
-    assert full["ssim"] == pytest.approx(0.7)
-    assert full["ssim_cases"] == 2
-    assert "fourier" not in summary["all/all"]
-    assert summary["all/without_stem"]["fixedweight"]["nrmse"] == 0.2
-    assert summary["fold/1/without_cutoff"]["fixedweight"]["nrmse"] == 0.4
-    assert summary["all/stem_cutoff"]["fourier"]["nrmse"] == 0.8
-
-
 def test_member_metadata_binds_bitmap_but_ignores_solver_time(tmp_path):
     metadata = {"fallback_bits": "first", "seconds": 1.5}
     save_prediction(

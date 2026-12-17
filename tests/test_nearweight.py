@@ -9,7 +9,7 @@ from scipy.ndimage import distance_transform_edt
 
 from examples import nearweight as nw
 from examples import regionweight_probes as probes
-from examples import selfweight, strongweight
+from examples import strongweight
 from examples.nearweight_memo import combine
 from research import nearweight_fit as fit
 from tests.helpers import probe_members, selection_rows
@@ -39,22 +39,6 @@ def test_ratio_uses_proportions_clips_and_has_right_open_bins():
     np.testing.assert_array_equal(nw.bins(x, p), [0, 0, 0, 1, 2, 3, 4])
     # Original holes above the scan edge have zero row depth, but positive EDT.
     assert nw.bins(replace(x, mask_kind="lakes"), p)[0] > 0
-
-
-@pytest.mark.parametrize("kind", MASKS)
-def test_unit_weights_have_identical_gram_and_solution_to_strongweight(kind):
-    x = sample(kind)
-    members = fake_members(x)
-    reference, _ = selfweight.probe(members, x, 2)
-    raw = probes.probe(x, members)
-    plain = nw.fits(x, raw, [nw.BASE])[nw.BASE]
-    expected = np.mean(reference, axis=0)
-    np.testing.assert_array_equal(plain.gram, expected)
-    np.testing.assert_array_equal(
-        plain.weights, selfweight.weights(expected, "mix", 0.02)
-    )
-    assert np.min(plain.weights) >= 0
-    assert plain.weights.sum() == pytest.approx(1.0)
 
 
 def test_g_and_r_use_distinct_pre_and_post_mask_geometry():

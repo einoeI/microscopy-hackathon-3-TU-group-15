@@ -148,7 +148,13 @@ def test_exact_two_random_controls_and_four_check_loss(kind):
         assert trial.fit.effective == fits[name].effective
         np.testing.assert_array_equal(trial.fit.gram, fits[name].gram)
         np.testing.assert_array_equal(trial.fit.weights, fits[name].weights)
+    # The unweighted #77 and #78 controls both have to recover #61 exactly.
     matrices, _ = selfweight.probe(candidates, x, 4)
+    gram = np.mean(matrices[:2], axis=0)
+    plain = fits[nearweight.BASE]
+    np.testing.assert_array_equal(plain.gram, gram)
+    np.testing.assert_array_equal(plain.weights, selfweight.weights(gram, "mix", 0.02))
+    assert np.min(plain.weights) >= 0 and plain.weights.sum() == pytest.approx(1)
     result = checks.trial("four", random=True)
     np.testing.assert_array_equal(result.fit.gram, np.mean(matrices, axis=0))
     assert len(checks.seen) == 4

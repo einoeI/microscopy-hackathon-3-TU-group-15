@@ -125,28 +125,6 @@ def test_cutoff_counts_skipped_rows_and_uses_original_span():
     assert rows[33]["coverage_90"] == 1
 
 
-def test_pool_folds_before_images_and_cells():
-    def row(dataset, fold, image, value):
-        return {
-            "dataset": dataset,
-            "method": "test",
-            "fold": fold,
-            "image_id": image,
-            "mask_kind": "cutoff",
-            "crps": value,
-        }
-
-    rows = [row("kpfm", 0, "first", 0)] * 5 + [
-        row("kpfm", 1, "second", 0.3),
-        row("kpfm", 1, "third", 0.6),
-        row("stem", 1, "fourth", 0.9),
-    ]
-    result = audit.summaries(rows)
-    assert result["all/all"]["test"]["crps"] == pytest.approx(0.6)
-    assert result["all/without_stem"]["test"]["crps"] == pytest.approx(0.3)
-    assert result["fold/1/stem_cutoff"]["test"]["crps"] == pytest.approx(0.9)
-
-
 def test_pairing_rejects_duplicate_and_wrong_seed(tmp_path):
     c = sample()[0]
     row = dict(

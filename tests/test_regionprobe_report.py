@@ -24,7 +24,11 @@ def test_package_requires_strict_win_and_all_without_stem_omissions():
         trial = winning_pairs(report.SIMPLE)
         trial[name]["all"]["all"]["width"][0] = 0.002
         assert not report.decision(trial)["eligible"]
-    paired[OLD]["all"]["without_stem"]["high"][0] = 0.0
+    subset = paired[OLD]["all"]["without_stem"]
+    subset["omissions"] -= 1
+    assert not report.decision(paired)["eligible"]
+    subset["omissions"] += 1
+    subset["high"][0] = 0.0
     assert not report.decision(paired)["eligible"]
     with pytest.raises(ValueError, match="verified win"):
         export.eligible(summary)

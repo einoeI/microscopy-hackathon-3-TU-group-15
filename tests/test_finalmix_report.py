@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 from examples import finalmix
+from research import finalists_report, fixedweight_metrics
 from research import finalmix_metrics as metrics
 from research import finalmix_report as comparison
-from research import fixedweight_metrics
 from tests.helpers import edge_case, grouped_cells
 from trustfill.adapters import make_input
 from trustfill.api import MASKS
@@ -116,24 +116,50 @@ def test_paths_score_the_actual_refined_output_including_partial_fallback_pixels
     assert values[1] > values[3]  # Each method uses its own calibrated sigma.
 
 
-def test_specialists_never_enter_a_full_channel_rank():
-    def row(dataset, mask, method):
-        return dict(
-            dict.fromkeys(fixedweight_metrics.FIELDS, 1.0),
-            dataset=dataset,
-            mask_kind=mask,
-            image_id="img",
-            method=method,
-            fold=0,
+@pytest.mark.parametrize("report", [finalists_report, fixedweight_metrics, metrics])
+def test_pool_folds_before_images_and_cells_and_exclude_missing_scores(report):
+    # Five repeats, an uneven fold split and a second cell with a single image.
+    rows = []
+    for image, value in enumerate([0, 0.3, 0.6, 0.9]):
+        stem = image == 3
+        row = dict(
+            dataset="stem" if stem else "kpfm",
+            mask_kind="cutoff" if stem else "blobs",
+            image_id=str(image),
+            method="test",
+            fold=int(image > 0),
+            crps=value,
+            nrmse=value,
+            ssim=value or None,
+            edge_rmse=None,
         )
+        rows.extend([row] * (1 if image else 5))
+    result = report.summaries(rows)
+    full = result["all/all"]["test"]
+    assert full["nrmse"] == full["crps"] == pytest.approx(0.6)
+    assert full["ssim"] == pytest.approx(0.675)
+    assert result["all/without_stem"]["test"]["crps"] == pytest.approx(0.3)
+    assert result["fold/1/without_cutoff"]["test"]["nrmse"] == pytest.approx(0.45)
+    assert result["fold/1/stem_cutoff"]["test"]["crps"] == pytest.approx(0.9)
+    if report is not finalists_report:
+        assert full["ssim_cases"] == 3
 
-    data = [row("stem", m, n) for m in MASKS for n in ("cs", "fourier", "finalmix")]
-    result = metrics.summaries(data)
-    for name in metrics.SPECIALISTS:
+
+def test_specialists_never_enter_a_full_channel_rank():
+    row = dict.fromkeys(fixedweight_metrics.FIELDS, 0.8)
+    row.update(dataset="stem", image_id="img", fold=0)
+    # #69 uses the #39 scorer for Fourier and adds CS on the same support.
+    names = ("cs", "fourier")
+    rows = [
+        dict(row, mask_kind=m, method=n) for m in MASKS for n in (*names, "finalmix")
+    ]
+    result = metrics.summaries(rows)
+    for name in names:
         assert name not in result["all/all"]
         assert name not in result["fold/0/without_cutoff"]
         assert result["all/dataset/stem"][name]["cases"] == 6
         assert result["fold/0/stem_cutoff"][name]["cases"] == 1
+        assert result["all/stem_cutoff"][name]["nrmse"] == 0.8
 
 
 def test_leave_out_whole_multichannel_group_and_compare_width_to_gain():

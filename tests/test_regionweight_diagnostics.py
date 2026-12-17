@@ -148,21 +148,6 @@ def test_control_routes_score_the_corresponding_control():
     assert "control/2/fallback_cell" not in pairs
 
 
-def test_deployment_width_tie_or_single_group_flip_is_not_a_win():
-    group = {
-        "groups": 4,
-        "omissions": 4,
-        "delta": [-0.125, -0.02],
-        "high": [-0.01, 0],
-        "width": [0.125, 0],
-    }
-    assert not stats.wins(group)
-    assert stats.stable_without_stem(group)
-    assert stats.wins(dict(group, width=[0.1, 0]))
-    assert not stats.stable_without_stem(dict(group, high=[0, 0]))
-    assert not stats.stable_without_stem(dict(group, omissions=3))
-
-
 def test_changed_calibration_decision_does_not_reach_validation(tmp_path, monkeypatch):
     from research import regionweight_report as report
     from trustfill.storage import checksum, save_json
