@@ -1,0 +1,3 @@
+# In addition to requirements-eval.txt, use the same solvers and grouped checks as #76.
+-r regionweight-requirements.txt
+# For the unrelated optional CPU tests of #40 add -r configs/nearprobe-requirements.txt.
