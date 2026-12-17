@@ -1,0 +1,17 @@
+{
+  "factory": "examples.holeweight:build",
+  "calibration": "constant",
+  "provenance": "Issue #79. Grouped outer Train only. Frozen #76 panels. See training.json beside model.pt.",
+  "sources": [
+    "configs/holeweight.json",
+    "configs/holeweight-requirements.txt",
+    "examples/holeweight_geometry.py",
+    "examples/holeweight_inputs.py",
+    "examples/nearprobe_masks.py",
+    "examples/nearprobe_memo.py",
+    "examples/regionweight.py",
+    "research/holeweight_oracle.py",
+    "research/holeweight_fit.py",
+    "research/nearweight_probes.py"
+  ]
+}
