@@ -1,53 +1,89 @@
 # Finalisten vor der Teamentscheidung · #32
 
-> [!IMPORTANT]
-> **Bis 17:30 Uhr Wien am 17.12. klären, wie und durch wen die formale Abgabe erfolgt.**
-> Abgabekanal ___ · Verantwortliche Person ___ · Gegenprüfung ___
->
-> Die zuständige Person klärt auch, wie der Empfang bestätigt wird. Eine erfolgreiche Wertung allein belegt keine formale Abgabe.
+> [!WARNING]
+> **Mehrfachvergleich auf denselben Bildern.** Die Idee für #93 entstand aus den Ergebnissen von [#76](regionweight.md) und [#78](nearprobe.md). Auch für frühere Versuche waren viele Vergleichswerte schon bekannt. Der lokale Vorsprung kann dadurch zu groß wirken. Die Gruppenauslassungen erfassen diese Auswahlverzerrung nicht.
 
 ## Wer gewinnt nach der vorgeschlagenen Regel?
 
-**strongweight mit `distance` liegt nach der vorgeschlagenen Regel vorn.** Auf 3.660 lokalen Fällen erreicht es die kleinste NRMSE und den kleinsten CRPS. Gegenüber fixedweight sinken die Fehler um 2,15 % und 2,36 %, ohne STEM um 1,08 % und 0,89 %. Die Abstände zu allen drei einfacheren Kandidaten sind größer als die jeweiligen Spannweiten. **#69 steht noch aus.** Es gibt weder eine endgültige Wahl noch eine offizielle Wertung.
+**Lokal gewinnt regionprobe unter den sieben Kandidaten.** Vier statt zwei Prüfmasken senken die NRMSE gegenüber regionweight um 0,29 %. Gegenüber allen sechs einfacheren Kandidaten übersteigt der Full-Vorsprung die jeweilige Spannweite. Bei keiner Auslassung wechselt das Vorzeichen.
+
+**Dem Team schlagen wir regionweight vor.** Es benötigt zwei Prüfmasken und auf den Originalen [1,46 statt 2,25 Sekunden pro Bild](regionprobe.md#laufzeit-und-lokale-prüfung). Parallele Arbeit kann die Zeitmessung verzerren. Das Team entscheidet, ob der kleine lokale Vorteil von regionprobe den Mehraufwand rechtfertigt.
+
+**Bis 17:30 Uhr am 17.12. (Wien) zu klären** sind die Wahl des Finalisten, der Abgabekanal, die Zuständigkeit, die Gegenprüfung und die Urheberangaben.
 
 | Kandidat | Full NRMSE | CRPS | Abdeckung 90 % | NRMSE-Abstand zur Spitze | NRMSE-Spannweite |
 |---|---:|---:|---:|---:|---:|
-| **strongweight** | **0,056302** | **0,033620** | 88,53 % | — | — |
-| fixedweight | 0,057541 | 0,034431 | 88,55 % | 0,001239 | 0,000224 |
-| wavelet | 0,059252 | 0,035382 | 88,47 % | 0,002950 | 0,000198 |
-| harmonic | 0,060021 | 0,035791 | 88,41 % | 0,003719 | 0,000236 |
+| **[regionprobe](regionprobe.md)** | **0,055503** | **0,033162** | 88,55 % | — | — |
+| [regionweight](regionweight.md) | 0,055662 | 0,033260 | 88,54 % | 0,000159 | 0,000028 |
+| [gmrfpair](gmrfpair.md) | 0,056017 | 0,033475 | 88,55 % | 0,000514 | 0,000046 |
+| [strongweight](strongweight.md) | 0,056302 | 0,033620 | 88,53 % | 0,000799 | 0,000062 |
+| [fixedweight](fixedweight.md) | 0,057541 | 0,034431 | 88,55 % | 0,002038 | 0,000204 |
+| [wavelet](wavelet.md) | 0,059252 | 0,035382 | 88,47 % | 0,003749 | 0,000181 |
+| harmonic | 0,060021 | 0,035791 | 88,41 % | 0,004518 | 0,000238 |
 
-Unter den vier Kandidaten führt strongweight bei [sechs von neun Kennzahlen](finalists_tables.md#neun-kennzahlen-im-vergleich). Beim Kalibrierfehler ist harmonic besser (0,1532 gegenüber 0,1573). Bei der Nähe zur 90-%-Abdeckung und der Korrelation zwischen Streuung und absolutem Fehler liegt fixedweight knapp vorn (88,55 % gegenüber 88,53 % und 0,1412 gegenüber 0,1388).
+**Gleiche Grundlage.** Alle sieben Verfahren nutzen dieselben 3.660 Fälle auf 122 Bildern und `distance` bei unverändertem Mittelwert. Full fasst alle fünf Folds zusammen. Erst die fünf Wiederholungen je Bild und Maskenart mitteln, dann die Bilder je Zelle, zuletzt die 30 Kombinationen aus Datensatz und Maskenart gleich. Kleinere NRMSE und CRPS sind besser. Die [Challenge](../challenge/Introduction.md#scoring) gewichtet die Maskenarten je Datensatz gleich und nennt neun Kennzahlen ohne Gesamtscore. Die gleiche Gewichtung der Datensätze und der Vorrang der NRMSE sind Teamvorschläge.
 
-**Regel.** Erst Wiederholungen, dann Bilder über alle fünf Folds, dann die 30 Zellen gleich mitteln. Das Verfahren mit der kleinsten NRMSE mit jedem einfacheren Kandidaten vergleichen. Je eine von 94 Herkunftsgruppen weglassen und die gepaarte Differenz neu mitteln. Ist der Full-Abstand höchstens so groß wie die Spannweite (Maximum minus Minimum) oder wechselt das Vorzeichen, gewinnt die einfachere Lösung. Die Reihenfolge nach Aufwand ist harmonic, wavelet, fixedweight, strongweight. Bei gleicher Komplexität entscheiden kleinerer CRPS und anschließend Nähe zu 90 % Abdeckung. Die [Challenge](../challenge/Introduction.md#scoring) gewichtet die sechs Maskenarten je Datensatz gleich und nennt neun Kennzahlen. Ein Gesamtscore fehlt. Die Gleichgewichtung der fünf Datensätze und die Priorität der NRMSE sind Teamvorschläge.
+**Regel aus #32.** Mit der kleinsten Full-NRMSE starten. Für jeden einfacheren Kandidaten den gepaarten Abstand zur Spitze bilden. Jeweils eine der 94 Herkunftsgruppen mit allen ihren Bildern auslassen und neu mitteln, ohne das Modell neu zu lernen. Wechselt das Vorzeichen oder ist der Full-Abstand höchstens so groß wie die Spannweite der Differenzen (Maximum minus Minimum), hat das einfachere Verfahren Vorrang. Bei gleichem Aufwand entscheiden kleinerer CRPS, dann Nähe zu 90 % Abdeckung. Alle Differenzen beruhen auf ungerundeten Fallwerten.
 
-**Risiken.** Bei 95 simulierten STEM-Scanabbrüchen erzielt harmonic eine kleinere NRMSE als strongweight (0,144423 gegenüber 0,145554). Bei einem von drei echten STEM-Abbrüchen dominiert Fourier mit rund 74 %, bei zwei bleibt es inaktiv. Die Zielwerte fehlen. Keine Sonderregel. Ab Zeile 33 erreicht das 90-%-Intervall über alle Kanäle lokal nur 84,35 % Abdeckung. Viele Vergleiche auf denselben Bildern begünstigen den jeweils besten Wert.
+**Reihenfolge vom einfachsten zum aufwendigsten Verfahren**
 
-**Nächste Schritte.** [Finalmix B aus #69 prüfen](#finalmix-nach-der-übergabe), Einwände und Reviewbefunde klären, Auswahl samt Datensätzen festhalten, lokale Prüfsummen zu zweit abgleichen. Nur ein freigegebener Mensch übernimmt die offizielle Wertung in [#36](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/36). Bei technischen Problemen vor der ersten Wertung bleibt harmonic als einziger Notfallweg.
+harmonic → wavelet → fixedweight → strongweight → gmrfpair → regionweight → regionprobe
 
-[Alle Folds und Teilmengen](finalists_tables.md) · [Gepaarte Differenzen](finalists_tables.md#gepaarter-vergleich-mit-fixedweight) · [Streuung und Cutoff](finalists_tables.md#kalibrierung) · [Rückfälle gegen axes](finalists_tables.md#rückfälle-und-sonderpfade) · [Checkliste](#checkliste-bis-19-uhr) · [Reproduktion](#lokal-reproduzieren)
+Entscheidend sind die Verfahrensschritte. Auf strongweight folgt gmrfpair. Es ergänzt die Bildmischung um einen auf Train bestimmten GMRF-Anteil. Regionweight bestimmt für fünf Mitglieder eigene Gewichte in drei Tiefenbereichen. Regionprobe verdoppelt dafür die Zahl der Prüfmasken.
+
+[Vergleich nach Fold und Teilmenge](#wie-stabil-ist-der-vorsprung) · [Streuung](#streuung-und-endmodell) · [Checkliste](#checkliste-bis-19-uhr) · [Reproduktion](#lokal-reproduzieren)
 
 ## Wie stabil ist der Vorsprung?
 
-- **Gegen fixedweight** sind beide Fehler in jedem Fold kleiner. Ohne STEM ist der Vorteil klein. Für die Folds 0+1 ohne STEM (1.200 Fälle) beträgt Δ NRMSE −0,000406, Δ CRPS −0,000244. Über 29 Auslassungen reicht die NRMSE-Differenz von −0,000480 bis −0,000278. Mit STEM (1.440 Fälle) liegt sie bei −0,001836 und reicht über 37 Auslassungen von −0,002017 bis −0,001601. Diese Spannen zeigen die Abhängigkeit von Einzelgruppen. Sie erlauben keine Aussage über statistische Signifikanz.
+Der NRMSE-Abstand von regionweight zu regionprobe reicht bei den 94 Auslassungen von **0,000140 bis 0,000168**. In jedem Fold ist die NRMSE von regionprobe kleiner. Ohne STEM bleiben **0,0001385** Unterschied und [dieselbe Richtung bei allen 75 Auslassungen](regionprobe.md). Die Spannweiten sind keine Konfidenzintervalle.
+
+| NRMSE nach Fold | 0 · Standard | 1 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|---:|
+| regionprobe | 0,055828 | 0,056468 | 0,053095 | 0,059993 | 0,053365 |
+| regionweight | 0,055906 | 0,056728 | 0,053353 | 0,060079 | 0,053484 |
+| gmrfpair | 0,056416 | 0,056952 | 0,053732 | 0,060466 | 0,053780 |
+
+| NRMSE / CRPS · `distance` | Ohne STEM · 3.090 | Ohne Cutoff · 3.050 | STEM-Cutoff · 95 |
+|---|---:|---:|---:|
+| regionprobe | 0,048429 / 0,028382 | 0,043184 / 0,026145 | 0,144023 / 0,093316 |
+| regionweight | 0,048568 / 0,028466 | 0,043253 / 0,026187 | 0,145382 / 0,094170 |
+| gmrfpair | 0,048975 / 0,028713 | 0,043608 / 0,026394 | 0,145554 / 0,094409 |
+| harmonic | 0,052715 / 0,030785 | 0,048329 / 0,029091 | 0,144423 / 0,093308 |
+
+- **Woher kommt der Gewinn?** Gegenüber strongweight erklärt der Wechsel der Mitglieder [rund zwei Drittel](regionweight.md) des NRMSE-Vorteils von regionweight. Die drei Tiefenbereiche liefern den Rest. Bei regionprobe wirken die zusätzlichen Prüfmasken schon mit einem einzigen Gewichtsvektor je Bild. Auf STEM-Cutoff hat harmonic unter den vier gezeigten Verfahren den kleinsten CRPS.
+- **Außerhalb der sieben Kandidaten.** [Holeweight](holeweight.md) erreicht eine nochmals kleinere Full-NRMSE (0,055501) und erfüllt die äußere Regel knapp. Bei der freien Wahl auf Train gewann in jedem Fold die einfachere regionale Mischung aus #93. Ohne STEM ist der Zusatznutzen unklar.
+- [Nearweight](nearweight.md) bringt keinen stabilen Vorteil gegenüber strongweight. In [#78](nearprobe.md) helfen vier zufällige Prüfmasken. Der Ring am Lochrand verschlechtert das Ergebnis gegenüber der Zufallskontrolle. [Spreadcal](spreadcal.md) verändert nur die Streuung von strongweight. [Finalmix B](finalmix.md) liegt mit 0,057076 NRMSE hinter strongweight.
+- **Grenzen.** Fold 0 ist für STEM untypisch. Die 19 Kacheln stammen aus nur zwei Frames. Eine ausgelassene Kachel ersetzt keinen ausgelassenen Frame. Weitere Abhängigkeiten bei AFM und PFM sind möglich. Basisergebnisse auf Fold 0 und 1 waren bekannt. Folds 2–4 enthalten Bilder aus der Parameterwahl und sind beschreibend. Lokal messen wir auf Zusatzlücken H mit der Bildspannweite vor H. Bei echten Lücken M ist die Spannweite des vollständigen Bildes unbekannt.
+
+<details>
+<summary>Früherer Vergleich der ersten vier Kandidaten aus #32</summary>
+
+Unter den vier Kandidaten führt strongweight bei [sechs von neun Kennzahlen](finalists_tables.md#neun-kennzahlen-im-vergleich). Beim Kalibrierfehler ist harmonic besser (0,1532 gegenüber 0,1573). Bei der Nähe zur 90-%-Abdeckung und der Korrelation zwischen Streuung und absolutem Fehler liegt fixedweight knapp vorn (88,55 % gegenüber 88,53 % und 0,1412 gegenüber 0,1388).
+
+- **Gegen fixedweight** sind bei strongweight beide Fehler in jedem Fold kleiner. Ohne STEM ist der Vorteil klein. Für die Folds 0+1 ohne STEM (1.200 Fälle) beträgt Δ NRMSE −0,000406, Δ CRPS −0,000244. Über 29 Auslassungen reicht die NRMSE-Differenz von −0,000480 bis −0,000278. Mit STEM (1.440 Fälle) liegt sie bei −0,001836 und reicht über 37 Auslassungen von −0,002017 bis −0,001601. Diese Spannen zeigen die Abhängigkeit von Einzelgruppen. Sie erlauben keine Aussage über statistische Signifikanz.
 - **Einfachere Kontrollen** mit `constant` erreichen 0,066813 / 0,043166 bei axes und 0,062635 / 0,040655 bei reiner Glättung. Die [harte Auswahl in #61](strongweight.md) erklärt bereits 78,7 % des NRMSE-Gewinns gegenüber harmonic, Gleichgewichtung 27,8 %.
-- **Grenzen.** Fold 0 ist Standard und für STEM untypisch. Nur 19 Kacheln aus zwei Frames, daher explorativ. Basisergebnisse auf Fold 0 und 1 waren bekannt. Folds 2–4 enthalten Bilder der Parameterwahl auf Train 0 und sind beschreibend. Weitere Abhängigkeiten bei AFM/PFM sind möglich. Auf den lokalen Zusatzlücken H normieren wir mit der Spannweite vor H. Für die echte Lücke M gilt die unbekannte Spannweite des vollständigen Bildes.
+
+[Alle Folds und Teilmengen der ersten vier](finalists_tables.md) · [Gepaarte Differenzen](finalists_tables.md#gepaarter-vergleich-mit-fixedweight) · [Streuung und Cutoff](finalists_tables.md#kalibrierung) · [Rückfälle gegen axes](finalists_tables.md#rückfälle-und-sonderpfade)
+
+</details>
 
 ## Streuung und Endmodell
 
 [Ursprünglicher Plan](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/32#issuecomment-7788807422) · [Erste 15 Entscheidungen](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/32#issuecomment-7789056289) · [Ergänzung für #61](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/32#issuecomment-7789743406) · [Weitere fünf Entscheidungen vor dem Vergleich](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/32#issuecomment-7789804732)
 
-Für Validation k dient (k + 1) mod 5 als Calibration, die übrigen drei Folds als Train. Ausschließlich innerhalb von Calibration je eine ganze Herkunftsgruppe auslassen und den mittleren CRPS über die gestützten Zellen minimieren. KPFM hat je Fold nur ein Paar, daher innen 24 und außen 30 Zellen. Innerhalb von 0,1 % des Minimums gilt die Reihenfolge `constant`, `mask`, `distance`. **20 von 20 Entscheidungen fielen auf `distance`.** Alle Mittelwerte blieben bitgleich. Keine Nachwahl.
+Für Validation k dient (k + 1) mod 5 als Calibration, die übrigen drei Folds als Train. Ausschließlich innerhalb von Calibration je eine ganze Herkunftsgruppe auslassen und den mittleren CRPS über die gestützten Zellen minimieren. KPFM hat je Fold nur ein Paar, daher innen 24 und außen 30 Zellen. Innerhalb von 0,1 % des Minimums gilt die Reihenfolge `constant`, `mask`, `distance`. Bei den ersten vier Kandidaten fielen alle 20 Entscheidungen auf `distance`. [Regionweight](regionweight.md#kalibrierung-nach-32) und [regionprobe](regionprobe.md#vergleich) wählten ebenfalls in allen Folds `distance`. Bei [gmrfpair](gmrfpair.md#lokaler-vergleich) ist `distance` eine separat ausgewiesene Vergleichsvariante. Alle Mittelwerte blieben bitgleich. Keine Nachwahl.
 
 Der [Kalibrator](../trustfill/calibration.py) schätzt den relativen RMSE je Kanal, optional zusätzlich je Maskenart und Distanz zur nächsten Messung. Bei weniger als zwei Gruppen fällt er auf die gröbere Stufe zurück. Bei strongweight sinkt der Full-CRPS von 0,036240 auf 0,033620. `mask` erzielt den kleinsten Kalibrierfehler. Ab der 33. Abbruchzeile steigt die 90-%-Abdeckung auf denselben 484 Fällen von 67,45 % auf 84,35 %, der CRPS verschlechtert sich dort von 0,079504 auf 0,079999.
 
-**Vorteil für das Endmodell.** [strongweight](../configs/strongweight.json) bestimmt seine Anteile je Bild mit zwei Prüfmasken allein aus sichtbaren Messungen. Es kombiniert harmonic, biharmonic, NLM und auf STEM gegebenenfalls Fourier. Die Annahmen räumlicher Glätte, ähnlicher Umgebungen und wiederkehrender Gitter können bei einseitigen Scanabbrüchen versagen. Das Verfahren braucht wie harmonic und wavelet keine trainierten Gewichte für die Abgabe. Die Mittelwertberechnung bleibt genau die geprüfte.
+**Bildgewichte.** Bei regionweight und regionprobe sind Mitglieder und Bildregel in allen Folds gleich. Die Gewichte entstehen aus vorübergehend verdeckten Messwerten des jeweiligen Bilds. Bei unzureichender Stützung einer Tiefe gilt das Gewicht des ganzen Bilds. Es gibt keine regionalen Tabellen zu mitteln.
 
-Für [fixedweight](fixedweight.md) schlagen wir das arithmetische Mittel der fünf eingefrorenen Gewichtsvektoren je Zelle vor. Fehlende Mitglieder zählen als null. Jedes Bild lag in drei Trainingsmengen. Für dieses Mittel fehlt deshalb eine unabhängige lokale Messung. Die Zahlen oben gelten für die jeweiligen Fold-Modelle.
+[strongweight](../configs/strongweight.json) bestimmt seine Anteile je Bild mit zwei Prüfmasken allein aus sichtbaren Messungen. Es kombiniert harmonic, biharmonic, NLM und auf STEM gegebenenfalls Fourier. Die Annahmen räumlicher Glätte, ähnlicher Umgebungen und wiederkehrender Gitter können bei einseitigen Scanabbrüchen versagen. Das Verfahren braucht wie harmonic und wavelet keine trainierten Gewichte für die Abgabe. Die Mittelwertberechnung bleibt genau die geprüfte.
 
-**Gemeinsame Kalibrierung als Vorschlag.** Die Mehrheit der fünf inneren Entscheidungen legt die Art fest. Für jedes Verfahren die Fehler aller fünf Calibration-Folds zusammenführen, pro Bild genau einen gruppenfremden Vorhersagesatz, insgesamt 3.660 Fälle. σ in Originaleinheiten belassen, keine Division durch √5. Auch diese gemeinsame Streuung hat keine eigene unabhängige Wertung.
+Die Vorschauen von [gmrfpair](gmrfpair.md#lokale-vorschau-für-die-originale) und [fixedweight](fixedweight.md) verwenden das arithmetische Mittel der fünf eingefrorenen Fold-Gewichte je Zelle. Bei fixedweight zählen fehlende Mitglieder als null. Jedes Bild lag in drei Trainingsmengen. Für dieses Mittel fehlt deshalb eine unabhängige lokale Messung. Die Zahlen oben gelten für die jeweiligen Fold-Modelle.
 
-**Übertragung auf die Originale.** Bei der Abgabe ist nur M verdeckt, sodass eine größere sichtbare Spannweite bei festem relativem Fehler σ erhöht und die Intervalle tendenziell vorsichtiger macht ([Median je Maskenart 0 bis +1,06 %, Mittel über 610 Cutoffs +9,40 %](finalists_tables.md#sichtbare-spannweite)). Bei KPFM galt lokal wegen nur einer Kalibriergruppe je Fold eine konstante relative Kanalstreuung für alle 300 Fälle, während die strongweight-Vorschau `distance` aus fünf Gruppen ohne eigene unabhängige Messung nutzt.
+**Gemeinsame Kalibrierung.** Wenn die Kalibrierart innerhalb von Calibration gewählt wird, zählt die Mehrheit der fünf Entscheidungen. Für die Pakete führen wir die Fehler aller fünf Calibration-Folds zusammen. Jedes Bild liefert genau einen gruppenfremden Vorhersagesatz, insgesamt 3.660 Fälle. σ in Originaleinheiten belassen, keine Division durch √5. Für diese gemeinsame Streuung fehlt eine unabhängige lokale Messung.
+
+**Übertragung auf die Originale.** Bei der Abgabe ist nur M verdeckt, sodass eine größere sichtbare Spannweite bei festem relativem Fehler σ erhöht und die Intervalle tendenziell vorsichtiger macht ([Median je Maskenart 0 bis +1,06 %, Mittel über 610 Cutoffs +9,40 %](finalists_tables.md#sichtbare-spannweite)). Bei KPFM galt lokal wegen nur einer Kalibriergruppe je Fold eine konstante relative Kanalstreuung für alle 300 Fälle, während die Vorschauen für strongweight, regionweight und regionprobe `distance` aus fünf Gruppen ohne eigene unabhängige lokale Messung nutzen.
 
 ## Was wird abgegeben?
 
@@ -67,44 +103,24 @@ Alle **122 Originale** haben genau eine der sechs bekannten Maskenarten. [Leser]
 
 ## Checkliste bis 19 Uhr
 
-17.12.2026, Wien. Zeiten sind Planwerte. Die [Frist laut Team](DEVELOPMENT.md#zeitbudget-und-meilensteine) ist der 18.12. um 05:59 Uhr. Die lokalen Challenge-Unterlagen nennen keine eigene Frist.
+17.12.2026, Wien. [Teamziel 19 Uhr, Frist laut Team am 18.12. um 05:59 Uhr](DEVELOPMENT.md#zeitbudget-und-meilensteine). Die lokalen Challenge-Unterlagen nennen keine eigene Frist.
 
-| Zeit | Dauer | Wer | Schritt |
-|---|---:|---|---|
-| Bis 15:00 | 10 min | ___ | Zwischenstand, offene Kandidaten und Einwände in #32 prüfen. |
-| 15:00–16:30 | bis 90 min | ___ | Review, #69 B und rechtzeitige Übergaben mit vollständigem Full-Nachweis prüfen. |
-| 16:30–17:00 | 30 min | ___ | Team entscheidet über Regel, Strukturfehler, Kandidaten, Kalibrierung und Datensätze. Stand in #32 festhalten. |
-| 17:00–17:30 | 30 min | ___ | Abgabekanal und Zuständigkeiten festhalten. Commit, Modelle, Manifest, Kalibrierung und Paket-ID samt Prüfsummen abgleichen. |
-| 17:30–18:00 | 30 min | ___ | Zweite Person prüft vollständige Bildlisten, Einheiten, Streuung, Methodentext und Freigabe. |
-| 18:00–18:40 | 40 min Puffer | ___ | Nur durch Menschen in #36. Vor jedem Paar Protokoll prüfen, bei unklarem Empfang zuerst Status klären. |
-| 18:40–19:00 | 20 min | ___ | Lokale und offizielle Zahlen trennen. Nur unter geprüften Ansätzen wählen. Formale Abgabe samt Empfang und Zeitpunkt dokumentieren. |
+- **Bis 17:30** Einwände klären, Verfahren und Datensätze festhalten. Abgabekanal ___ · Verantwortliche Person ___ · Gegenprüfung ___ · Urheberangaben ___
+- **Bis 18 Uhr** Eingefrorene Paket-ID, Modellstand und Prüfsummen zu zweit abgleichen. Nur das passende Paket lokal prüfen. Bei Abweichung anhalten und den Beleg klären.
+- **Bis 19 Uhr** Methodentext, Annahmen, Fehlerfälle und Unsicherheitsprüfung freigeben. Vorgang in #36 abgleichen, keine Wiederholung oder Nachoptimierung. Die verantwortliche Person reicht die vereinbarten Unterlagen über den bestätigten Kanal ein und hält Zeitpunkt und Empfang fest. Eine Wertung allein belegt keine formale Abgabe.
 
 ```bash
-P='<geprüfter Vorschauordner>'
-test "$(git rev-parse HEAD)" = '<geprüfter Commit>' || echo "ABWEICHUNG: Commit"
-test -z "$(git status --short)" || echo "ABWEICHUNG: Arbeitskopie"
-python -m research.finalists_preview verify "$P" || echo "ABWEICHUNG: Paket"
+P='<geprüfter Paketordner>'
+D='<lokale Challenge-Daten>'
+python -m research.official check "$P" --source "$D" || echo "ABWEICHUNG: Paket"
 sha256sum "$P/proposal.json" "$P"/*-payload.npz || echo "ABWEICHUNG: Dateien"
 ```
 
-**Notfallweg nur mit harmonic.** Vor der ersten Wertung auf das separat geprüfte harmonic-Paket mit eigener Streuung zurückgreifen und dessen Hashes abgleichen. Bei Bedarf mit der festgelegten Kalibrierwahl neu erzeugen (rund 13 s). Bei einer Abweichung keine Wertung starten.
-
-```bash
-PY='<Python der Prüfumgebung>'
-S='<Standard-Lauf im eigenen Laufordner>'
-C='<Entscheidungsdatei des Grundvergleichs>'
-if CHECK=$("$PY" -m research.finalists_export "$S" --method harmonic --choice "$C") &&
-   P=$("$PY" -m research.finalists_preview pack "$CHECK" --method harmonic --choice "$C") &&
-   "$PY" -m research.finalists_preview verify "$P"; then
-  sha256sum "$P"/*-full.npz "$P"/*-payload.npz
-else
-  echo "ABWEICHUNG: harmonic"
-fi
-```
-
-Die Laufzeit im Exportprotokoll kann die Paket-ID ändern. Vor einer Freigabe die zehn Archive mit den hinterlegten Hashes vergleichen und die tatsächlich geprüfte ID festhalten.
+**Notfallweg nur mit harmonic.** Falls das Team umschwenkt, das separat geprüfte Paket mit eigener Streuung und eigenem Beleg verwenden.
 
 ## Lokale Paketprobe
+
+Die folgende Tabelle beschreibt den Grundvergleich und #61. Die Prüfungen der weiteren Pakete stehen bei [regionweight](regionweight.md#lokale-probe-als-finalist), [regionprobe](regionprobe.md#laufzeit-und-lokale-prüfung) und [gmrfpair](gmrfpair.md#lokale-vorschau-für-die-originale).
 
 Jeder Export umfasst alle 122 Bilder. Beim Rücklesen wurden Form, Schlüssel, endliche Float32-Werte, unveränderte Messungen, positive σ auf M, null außerhalb, Skalierung und Paketfolge geprüft. Die Paket-IDs bezeichnen Vorschauen mit einer über alle Folds geschätzten Streuung je Verfahren. Die vollständigen Prüfsummen und die Anteile pro echtem STEM-Abbruch stehen nur in der lokalen `CHECKLISTE.md`.
 
@@ -119,6 +135,12 @@ Jeder Export umfasst alle 122 Bilder. Beim Rücklesen wurden Form, Schlüssel, e
 Der Originalexport für strongweight nutzt den vorhandenen `constant`-Lauf. Das erneute Packen desselben Mittels mit `distance` für Fold 0 und für alle fünf Calibration-Folds dauerte 3,82 und 3,84 s. Gesamtzeit inklusive Prüfungen 97,55 s. Die anderen Kandidaten verwenden direkt `distance` im Standard-Export, axes `constant`. Parallele Rechnernutzung kann alle Zeiten verzerren.
 
 ## Lokal reproduzieren
+
+**Tabelle aus vorhandenen Fallwerten.** Alle Quellen verwenden Manifest `a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615`. Die 3.660 sortierten Fall-IDs mit je einem abschließenden Zeilenumbruch haben SHA-256 `2cfd5b3a51930dcbab93ed0fc7c5111ddf8386996f7f9aa517d486805471dc9f`.
+
+1. In den beiden `cases.json` aus #32 die Zeilen mit Endung `_distance` verwenden. `case_id` liefert die Verbindung zu Bild, Maske, Fold und `group_id`.
+2. In [#76](regionweight.md#reproduktion) und [#93](regionprobe.md#laufzeit-und-lokale-prüfung) aus `case_scores.json` die Einträge `regionweight_distance` bzw. `regionprobe_distance` lesen. In [#87](gmrfpair.md#reproduktion) aus `scores/full-0.jsonl.gz` bis `full-4.jsonl.gz` pro Fall `scores.gmrfpair.distance` nehmen.
+3. Identische Fallmengen prüfen. `nrmse`, `crps` und `coverage_90` wie oben mitteln. Für die Spannweite alle Fälle derselben Herkunftsgruppe gemeinsam aus beiden Verfahren entfernen. Die Bildgewichte in den betroffenen Zellen neu normieren und wieder alle 30 Zellen gleich gewichten. [`paired` aus #76](../research/regionweight_stats.py) berechnet die Spannweite. Für den positiven Tabellenabstand steht der einfachere Kandidat links und regionprobe rechts. [`wins`](../research/regionweight_stats.py) erwartet die umgekehrte Reihenfolge.
 
 Der [ursprüngliche Katalog](../configs/finalists.json) ist durch die Paketprüfsummen gebunden. [Der Zusatzvergleich](../research/finalists_add.py) liest die unveränderte #61-Konfiguration von `d1302d3` und fügt sie separat hinzu. Er enthält nur strongweight und axes. Das gemeinsame `inventory.json` nennt alle Commits, Parameter, Checkpoints, Fälle, Laufzeiten pro Bild und Spitzen-RSS der Quellläufe. [Prüfwerte und Laufzeiten](finalists_tables.md#nachweis) stehen im Anhang.
 
@@ -175,12 +197,4 @@ REPRO
 
 </details>
 
-### Finalmix nach der Übergabe
-
-Nur für den vereinbarten Kandidaten B nach Bestätigung von Commit, drei nativen Laufordnern und [sechs Modellprüfsummen](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/69#issuecomment-7789201585). `R` enthält die beiden abgeschlossenen Vergleiche, `D` die lokalen Challenge-Daten. `Q69`, `S69` und `F69` liegen im selben Quellordner. `COMMIT69` muss lokal vorhanden sein.
-
-```bash
-bash research/finalists_finalmix.sh "$R" "$D" "$Q69" "$S69" "$F69" "$COMMIT69"
-```
-
-[Der Ablauf](../research/finalists_finalmix.sh) isoliert den Code, prüft Modell- und Trainingsnachweise, schreibt die Wahl aus Calibration vor dem äußeren Vergleich und ergänzt `comparison-finalmix/`. Die Paketprobe gilt nur für Fold 0. Die Endgewichte erfordern einen eigenen Beschluss. Geprüft sind bislang der Generator für B bei `a322ecc` und der Abbruch bei falscher Prüfsumme. Jans #11–13 und Philipps #43 und #49 bleiben vorgemerkt. Die Überschneidung mit #29 ist in #32 dokumentiert.
+[Finalmix B, B4 und die zusätzliche Wavelet-Stufe](finalmix.md#reproduktion) sind in #69 separat dokumentiert. Die [Kalibrierstudie #29](spread.md) vertieft die Frage nach dem Abstand zum nächsten Messwert.
