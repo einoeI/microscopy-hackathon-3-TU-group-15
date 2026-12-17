@@ -9,6 +9,7 @@ import numpy as np
 
 from examples import nearprobe_masks, regionprobe, regionweight_probes
 from examples import regionweight as rw
+from research import ensemble_report as ensemble
 from research import (
     finalists,
     finalists_calibration,
@@ -20,7 +21,6 @@ from research import lookup_oof as oof
 from research import regionprobe_prepare as prep
 from research import regionweight_diagnostics as diag
 from research import regionweight_stats as stats
-from research.lookup_fit import id_hash
 from research.lookup_report import scores as pair_scores
 from research.patch_report import _summary
 from research.regionprobe_prepare import IMAGE, MAIN
@@ -71,19 +71,7 @@ def calibrate(full, cases, method):
 
 
 def choices(full):
-    selection = {}
-    for name in (MAIN, IMAGE):
-        record = oof.read(full / FOLDER / f"calibration-{name}.json")
-        if record["run_sha256"] != checksum(full / "run.json"):
-            raise ValueError("Different calibration source")
-        for k in range(data.FOLDS):
-            item = record["folds"][str(k)]
-            if item["calibration_fold"] != (k + 1) % data.FOLDS or item[
-                "selected"
-            ] != finalists_calibration.choose(item["inner_crps"], finalists.settings()):
-                raise ValueError("Different Calibration-only choice")
-        selection[name] = record
-    return selection
+    return ensemble.calibration_choices(full, FOLDER, (MAIN, IMAGE))
 
 
 def reference(region, cases, pairs):
@@ -309,56 +297,20 @@ def diagnostics(cases, records, scores):
 
 def combine(root, cases, quick, standard, full, region):
     path = full / FOLDER
-    runs, records = {}, {}
-    for mode, run in (("quick", quick), ("standard", standard), ("full", full)):
-        info, pairs = oof.checked_run(run, prep.experiment(root, mode), cases)
-        rows = [r for pair in pairs.values() for r in pair.values()]
-        if any(
-            r["psnr"] > 100 or not np.isfinite([r["nrmse"], r["crps"]]).all()
-            for r in rows
-        ):
-            raise ValueError("Invalid native metric")
-        runs[mode] = {
-            "name": run.name,
-            "cases": len(pairs),
-            "ids_sha256": id_hash(pairs),
-            "commit": info["environment"]["commit"],
-            "results_sha256": checksum(run / "results.json"),
-            "summary": audit.summaries(rows)["all/all"],
-            "inference_s": {
-                n: sum(r[n]["inference_s"] for r in pairs.values())
-                for n in info["config"]["methods"]
-            },
-        }
+    pairs, runs = ensemble.native_runs(
+        prep.experiment, root, cases, quick, standard, full
+    )
     _, base = reference(region, cases, pairs)
     selection = choices(full)
-    for k in range(data.FOLDS):
-        part = oof.read(path / f"checked-{k}.json")
-        if part.keys() != {c.case_id for c in cases if c.fold == k}:
-            raise ValueError("Incomplete verified cases")
-        records.update(part)
-    scores, table = {}, []
+    records = ensemble.checked_records(path, cases)
+    scores = {}
     for c in cases:
         key = c.case_id
         new = records[key]["scores"]
         if any(new[n][m] != r[m] for n, r in pairs[key].items() for m in METRICS):
             raise ValueError("Changed native result")
         scores[key] = base[key] | new
-        for name, row in scores[key].items():
-            table.append(
-                dict(
-                    method=name,
-                    fold=c.fold,
-                    image_id=c.image_id,
-                    dataset=c.dataset,
-                    mask_kind=c.mask_kind,
-                    **row,
-                )
-            )
-    summary = audit.summaries(table)
-    for scope, methods in summary.items():
-        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
-            methods.pop("fourier", None)
+    summary = ensemble.summaries(cases, scores)
     paired = {}
     for other in SIMPLE:
         detail = other in (OLD, IMAGE, "strongweight")
@@ -371,7 +323,7 @@ def combine(root, cases, quick, standard, full, region):
             )
     result = {
         "runs": runs,
-        "manifest": info["manifest"],
+        "manifest": oof.settings()["manifest"],
         "reference": REFERENCE,
         "train_sha256": checksum(root / MAIN / "train.json"),
         "calibration": {

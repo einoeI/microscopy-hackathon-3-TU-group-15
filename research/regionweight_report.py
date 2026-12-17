@@ -10,6 +10,7 @@ import numpy as np
 from examples import fixedweight
 from examples import regionweight as rw
 from examples import regionweight_probes as checks
+from research import ensemble_report as ensemble
 from research import finalists, finalists_add, finalists_calibration
 from research import finalists_report as audit
 from research import lookup_oof as oof
@@ -17,6 +18,7 @@ from research import regionweight_data as rd
 from research import regionweight_diagnostics as diag
 from research import regionweight_fit as fit
 from research import regionweight_stats as stats
+from research.ensemble_report import FIELDS
 from research.lookup_fit import id_hash
 from trustfill.api import DATASETS
 from trustfill.calibration import Calibrator
@@ -25,7 +27,6 @@ from trustfill.storage import checksum, digest, save_json
 
 MAIN, IMAGE, LEARNED = rw.VARIANTS
 STRONG = "strongweight"
-FIELDS = ("nrmse", "crps", "ssim", "coverage_90")
 
 
 def verify_freeze(root, full, cases):
@@ -107,28 +108,6 @@ def external(run, method, cases, pairs):
         "run": run.name,
         "commit": info["environment"]["commit"],
         "results": checksum(run / "results.json"),
-    }
-
-
-def check_rows(root, run, cases, mode):
-    info, rows = oof.checked_run(run, fit.experiment(root, mode), cases)
-    if any(
-        v["psnr"] > 100 or not np.isfinite([v["nrmse"], v["crps"]]).all()
-        for pair in rows.values()
-        for v in pair.values()
-    ):
-        raise ValueError("Invalid native rows")
-    summary = audit.summaries([r for pair in rows.values() for r in pair.values()])
-    return rows, {
-        "run": run.name,
-        "commit": info["environment"]["commit"],
-        "cases": len(rows),
-        "ids_sha256": id_hash(rows),
-        "summary": summary["all/all"],
-        "inference_s": {
-            n: sum(r[n]["inference_s"] for r in rows.values())
-            for n in info["config"]["methods"]
-        },
     }
 
 
@@ -298,7 +277,8 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
     folder = full / "regionweight_report"
     runs = {}
     for mode, run in (("quick", quick), ("standard", standard), ("full", full)):
-        pairs, runs[mode] = check_rows(root, run, cases, mode)
+        pairs, summary = ensemble.native_run(run, fit.experiment(root, mode), cases)
+        runs[mode] = {"run": run.name, **summary}
     references = {
         name: external(run, name, cases, pairs)
         for name, run in (
@@ -318,13 +298,8 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
         or base.keys() != pairs.keys()
     ):
         raise ValueError("Incompatible single-member reference set")
-    values = {}
-    for fold in range(5):
-        partial = oof.read(folder / f"checked-{fold}.json")
-        if partial.keys() != {c.case_id for c in cases if c.fold == fold}:
-            raise ValueError("Incomplete diagnostic rows")
-        values.update(partial)
-    paired, table = {}, []
+    values = ensemble.checked_records(folder, cases)
+    paired = {}
     for c in cases:
         key = c.case_id
         row = pairs[key]
@@ -344,22 +319,8 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
         if c.dataset == "stem":
             row["fourier"] = base[key]["fourier"]
         row.update(values[key]["scores"])
-        paired[key] = {n: {k: v[k] for k in FIELDS} for n, v in row.items()}
-        for name, fields in paired[key].items():
-            table.append(
-                dict(
-                    method=name,
-                    fold=c.fold,
-                    dataset=c.dataset,
-                    mask_kind=c.mask_kind,
-                    image_id=c.image_id,
-                    **fields,
-                )
-            )
-    summary = audit.summaries(table)
-    for scope, methods in summary.items():
-        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
-            methods.pop("fourier", None)
+        paired[key] = ensemble.report_scores(row)
+    summary = ensemble.summaries(cases, paired)
     comparisons = {}
     for a, b in (
         (MAIN, IMAGE),
@@ -372,10 +333,7 @@ def combine(root, cases, quick, standard, full, bank, strong, finalmix, fixed, p
         (MAIN, "fixedweight"),
         (MAIN, "finalmix"),
     ):
-        entries = [
-            (c, [paired[c.case_id][n][m] for n in (a, b) for m in ("nrmse", "crps")])
-            for c in cases
-        ]
+        entries = ensemble.paired_rows(cases, paired, a, b)
         comparison = {"all": stats.subsets(entries)}
         if b in (IMAGE, STRONG, LEARNED, STRONG + "_chosen", IMAGE + "_chosen"):
             comparison["folds01"] = stats.subsets(

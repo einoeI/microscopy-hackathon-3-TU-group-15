@@ -9,6 +9,7 @@ import numpy as np
 
 from examples import nearweight as nw
 from examples.nearweight_memo import Memo
+from research import ensemble_report as ensemble
 from research import (
     finalists,
     finalists_add,
@@ -22,6 +23,7 @@ from research import nearweight_fit as fit
 from research import nearweight_spatial as spatial
 from research import regionweight_stats as stats
 from research import strongweight_oof as bank
+from research.ensemble_report import FIELDS
 from research.lookup_fit import id_hash
 from research.patch_report import _summary
 from trustfill.adapters import checked_array, checked_prediction, make_input
@@ -33,7 +35,6 @@ from trustfill.storage import atomic, checksum, digest, encode, fingerprint, sav
 MAIN, CONTROL = nw.VARIANTS
 BASE = nw.BASE
 SEED = regionweight_data.SEED
-FIELDS = ("nrmse", "crps", "ssim", "coverage_90")
 
 
 def verified(root, full, cases):
@@ -98,30 +99,6 @@ def choices(full, strong, strong_choice):
             ] != finalists_calibration.choose(item["inner_crps"], finalists.settings()):
                 raise ValueError("Different calibration choice")
     return tables
-
-
-def native(root, run, mode, cases):
-    info, rows = oof.checked_run(run, fit.experiment(root, mode), cases)
-    if any(
-        v["psnr"] > 100 or not np.isfinite([v["nrmse"], v["crps"]]).all()
-        for pair in rows.values()
-        for v in pair.values()
-    ):
-        raise ValueError("Invalid native rows")
-    return rows, {
-        "name": run.name,
-        "cases": len(rows),
-        "ids_sha256": id_hash(rows),
-        "commit": info["environment"]["commit"],
-        "results_sha256": checksum(run / "results.json"),
-        "summary": audit.summaries(
-            [r for pair in rows.values() for r in pair.values()]
-        )["all/all"],
-        "inference_s": {
-            n: sum(pair[n]["inference_s"] for pair in rows.values())
-            for n in info["config"]["methods"]
-        },
-    }
 
 
 def routes(c, info, source):
@@ -339,10 +316,7 @@ def subsets(rows):
 
 
 def compare(cases, scores, left, right, *, detail=True):
-    rows = [
-        (c, [scores[c.case_id][n][m] for n in (left, right) for m in ("nrmse", "crps")])
-        for c in cases
-    ]
+    rows = ensemble.paired_rows(cases, scores, left, right)
     if not detail:
         return {"all": stats.subsets(rows)}
     checks = {
@@ -440,17 +414,13 @@ def decision(comparisons, free):
 def combine(root, cases, quick, standard, full, strong, finalmix):
     verified(root, full, cases)
     folder = full / "nearweight_report"
-    runs, values, paths = {}, {}, {}
-    for mode, run in (("quick", quick), ("standard", standard), ("full", full)):
-        pairs, runs[mode] = native(root, run, mode, cases)
+    pairs, runs = ensemble.native_runs(
+        fit.experiment, root, cases, quick, standard, full
+    )
     references = regionweight_report.external(strong, BASE, cases, pairs)
     controls(cases, pairs, strong, finalmix)
-    for k in range(5):
-        block = oof.read(folder / f"checked-{k}.json")
-        if block.keys() != {c.case_id for c in cases if c.fold == k}:
-            raise ValueError(f"Incomplete fold {k}")
-        values.update(block)
-    scores, table = {}, []
+    values = ensemble.checked_records(folder, cases)
+    scores = {}
     for c in cases:
         key = c.case_id
         extra = values[key]["scores"]
@@ -458,22 +428,8 @@ def combine(root, cases, quick, standard, full, strong, finalmix):
             if any(extra[name][m] != pairs[key][name][m] for m in FIELDS):
                 raise ValueError("Inconsistent calibrated metrics")
         row = pairs[key] | extra
-        scores[key] = {n: {k: vals[k] for k in FIELDS} for n, vals in row.items()}
-        for name, metrics in scores[key].items():
-            table.append(
-                dict(
-                    method=name,
-                    fold=c.fold,
-                    image_id=c.image_id,
-                    dataset=c.dataset,
-                    mask_kind=c.mask_kind,
-                    **metrics,
-                )
-            )
-    summary = audit.summaries(table)
-    for scope, methods in summary.items():
-        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
-            methods.pop("fourier", None)
+        scores[key] = ensemble.report_scores(row)
+    summary = ensemble.summaries(cases, scores)
     contrasts = {}
     for main, permuted in (nw.VARIANTS, spatial.NAMES):
         for suffix in ("", "_distance", "_chosen"):

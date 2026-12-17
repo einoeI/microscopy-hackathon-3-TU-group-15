@@ -9,13 +9,13 @@ import numpy as np
 
 from examples import holeweight as hw
 from examples.holeweight_inputs import Memo
+from research import ensemble_report as ensemble
 from research import finalists, finalists_calibration, holeweight_check
 from research import finalists_report as audit
 from research import holeweight_diagnostics as diag
 from research import holeweight_fit as fit
 from research import lookup_oof as oof
 from research import regionweight_data as rd
-from research.lookup_fit import id_hash
 from research.lookup_report import scores as pair_scores
 from trustfill.adapters import make_input
 from trustfill.calibration import Calibrator
@@ -60,19 +60,7 @@ def calibrate(root, full, cases, name):
 
 
 def decisions(full):
-    selection = {}
-    for name in METHODS:
-        table = oof.read(full / FOLDER / f"calibration-{name}.json")
-        if table["run_sha256"] != checksum(full / "run.json"):
-            raise ValueError("Different calibration source")
-        for k in range(5):
-            item = table["folds"][str(k)]
-            if item["calibration_fold"] != (k + 1) % 5 or item[
-                "selected"
-            ] != finalists_calibration.choose(item["inner_crps"], finalists.settings()):
-                raise ValueError("Different #32 calibration decision")
-        selection[name] = table
-    return selection
+    return ensemble.calibration_choices(full, FOLDER, METHODS)
 
 
 def replay(c, members, memo, model, pairs, config, models, full, standard):
@@ -170,31 +158,6 @@ def check(root, cases, full, standard, bank, shard, shards):
             if len(block) % 200 == 0:
                 print(k, len(block), flush=True)
         save_json(full / FOLDER / f"checked-{k}.json", block)
-
-
-def native(root, cases, quick, standard, full):
-    runs = {}
-    for mode, run in (("quick", quick), ("standard", standard), ("full", full)):
-        info, pairs = oof.checked_run(run, fit.experiment(root, mode), cases)
-        rows = [r for pair in pairs.values() for r in pair.values()]
-        if any(
-            r["psnr"] > 100 or not np.isfinite([r["nrmse"], r["crps"]]).all()
-            for r in rows
-        ):
-            raise ValueError("Invalid native metrics")
-        runs[mode] = {
-            "name": run.name,
-            "cases": len(pairs),
-            "ids_sha256": id_hash(pairs),
-            "commit": info["environment"]["commit"],
-            "results_sha256": checksum(run / "results.json"),
-            "summary": audit.summaries(rows)["all/all"],
-            "inference_s": {
-                n: sum(pair[n]["inference_s"] for pair in pairs.values())
-                for n in METHODS
-            },
-        }
-    return runs, pairs
 
 
 if __name__ == "__main__":

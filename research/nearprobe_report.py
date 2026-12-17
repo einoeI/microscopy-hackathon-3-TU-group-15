@@ -9,6 +9,7 @@ import numpy as np
 
 from examples import nearprobe as method
 from examples.nearprobe_memo import Memo
+from research import ensemble_report as ensemble
 from research import finalists, finalists_calibration, regionweight_report
 from research import finalists_report as audit
 from research import lookup_oof as oof
@@ -77,19 +78,7 @@ def calibrate(root, full, cases, name):
 
 
 def decisions(full):
-    selection = {}
-    for name in method.VARIANTS:
-        record = oof.read(full / FOLDER / f"calibration-{name}.json")
-        if record["run_sha256"] != checksum(full / "run.json"):
-            raise ValueError("Different calibration source")
-        for k in range(5):
-            item = record["folds"][str(k)]
-            if item["calibration_fold"] != (k + 1) % 5 or item[
-                "selected"
-            ] != finalists_calibration.choose(item["inner_crps"], finalists.settings()):
-                raise ValueError("Different #32 calibration choice")
-        selection[name] = record
-    return selection
+    return ensemble.calibration_choices(full, FOLDER, method.VARIANTS)
 
 
 def placement(meta):
@@ -343,34 +332,12 @@ def combine(
     verified(root, full, cases)
     selection = decisions(full)
     folder = full / FOLDER
-    runs, records = {}, {}
-    for mode, run in (("quick", quick), ("standard", standard), ("full", full)):
-        info, pairs = oof.checked_run(run, fit.experiment(root, mode), cases)
-        rows = [r for pair in pairs.values() for r in pair.values()]
-        if any(
-            r["psnr"] > 100 or not np.isfinite([r["nrmse"], r["crps"]]).all()
-            for r in rows
-        ):
-            raise ValueError("Invalid native metric")
-        runs[mode] = {
-            "name": run.name,
-            "cases": len(pairs),
-            "ids_sha256": id_hash(pairs),
-            "commit": info["environment"]["commit"],
-            "results_sha256": checksum(run / "results.json"),
-            "summary": audit.summaries(rows)["all/all"],
-            "inference_s": {
-                n: sum(pair[n]["inference_s"] for pair in pairs.values())
-                for n in info["config"]["methods"]
-            },
-        }
+    pairs, runs = ensemble.native_runs(
+        fit.experiment, root, cases, quick, standard, full
+    )
     refs = references(cases, pairs, strong, stage1, strong_choice, finalmix)
-    for k in range(5):
-        block = oof.read(folder / f"checked-{k}.json")
-        if block.keys() != {c.case_id for c in cases if c.fold == k}:
-            raise ValueError("Incomplete paired set")
-        records.update(block)
-    scores, table = {}, []
+    records = ensemble.checked_records(folder, cases)
+    scores = {}
     for c in cases:
         key = c.case_id
         checked = records[key]["scores"]
@@ -378,22 +345,8 @@ def combine(
             if any(pairs[key][n][m] != checked[n][m] for m in previous.FIELDS):
                 raise ValueError("Different native scores")
         row = pairs[key] | checked
-        scores[key] = {n: {m: r[m] for m in previous.FIELDS} for n, r in row.items()}
-        for name, metrics in scores[key].items():
-            table.append(
-                dict(
-                    method=name,
-                    fold=c.fold,
-                    image_id=c.image_id,
-                    dataset=c.dataset,
-                    mask_kind=c.mask_kind,
-                    **metrics,
-                )
-            )
-    summary = audit.summaries(table)
-    for scope, methods in summary.items():
-        if not scope.endswith(("/dataset/stem", "/stem_cutoff")):
-            methods.pop("fourier", None)
+        scores[key] = ensemble.report_scores(row)
+    summary = ensemble.summaries(cases, scores)
     contrasts = {}
     for a, b in (
         (MAIN, CONTROL),
