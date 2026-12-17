@@ -294,7 +294,7 @@
         <div class="stat"><div class="num">small</div><div class="txt">contribution of the residual U-Net</div></div>
       </div>
     </div>
-    <div class="notes">(~40 s) Our final model blends four models. LaMa is a large inpainting network, pretrained on photos, then on public microscopy data, and fine-tuned on the challenge images. A diffusion model, a residual U-Net and our classical ensemble, which weights smooth and patch-based fills by checking itself on each image, complete the set. The blend weights depend on the type of gap: LaMa dominates large gaps, 74 % on lakes and 62 % on cut-off scans. On thin gaps like lines and single pixels, the classical ensemble and diffusion together carry 72 to 92 %. The U-Net adds a small contribution. Finally, a calibration step turns the expected error into a σ for every pixel.</div>
+    <div class="notes">(~40 s) Our final model blends four models. LaMa is a large inpainting network, pretrained on photos, then on public microscopy and simulated data, and fine-tuned on the challenge images. A diffusion model, a residual U-Net and our classical ensemble, which weights smooth and patch-based fills by checking itself on each image, complete the set. The blend weights depend on the type of gap: LaMa dominates large gaps, 74 % on lakes and 62 % on cut-off scans. On thin gaps like lines and single pixels, the classical ensemble and diffusion together carry 72 to 92 %. The U-Net adds a small contribution. Finally, a calibration step turns the expected error into a σ for every pixel.</div>
   </section>
 
   <!-- 4 · Results -->
@@ -318,7 +318,7 @@
           <div class="figure big-img final" data-fig="mix"></div>
         </div>
       </div>
-      <div class="caption" id="result-caption">Here LaMa alone is about as good as the blend. The blend's advantage shows on average over all 3,660 test cases.</div>
+      <div class="caption" id="result-caption">Weights learned for cut-off scans (fold 1). Here LaMa alone is about as good as the blend; the advantage shows on average over all cases.</div>
     </div>
     <div class="notes">(~35 s) A STEM image whose scan stopped early: left what the microscope delivered, grey is missing. In the middle what each of the four models proposes and the weight the blend gives it; for cut-off scans LaMa gets three quarters. Right our final result: the atomic lattice continues into the missing part. Honest note: in this example LaMa alone is about as good as the blend. The blend pays off on average over all test cases, not in every single image.</div>
   </section>
@@ -342,10 +342,10 @@
       <div class="stats">
         <div class="stat"><div class="num">88.5 %</div><div class="txt">of true values lie inside our 90 % interval (all 3,660 cases)</div></div>
         <div class="stat"><div class="num">91 %</div><div class="txt">coverage in this STEM example</div></div>
-        <div class="stat warn"><div class="num">41 %</div><div class="txt">In hard cases the model is overconfident: on one PFM image the 90 % intervals cover only 41 %.</div></div>
+        <div class="stat warn"><div class="num">41 %</div><div class="txt">In rare hard cases the model is overconfident: on one PFM image the 90 % intervals cover only 41 %. Only 2 % of all cases are worse.</div></div>
       </div>
     </div>
-    <div class="notes">(~35 s) The mean stays fixed; only σ is learned. On calibration images we hide known pixels and record how large the error typically is, split by dataset, mask type and distance to the nearest measurement. The σ map shows exactly that: small next to measured lines, large deep inside the cut-off part. Over all cases 88.5 % of the true values fall inside the nominal 90 % interval, in this example 91 %. But in hard cases the model is overconfident: on one PFM image only 41 %.</div>
+    <div class="notes">(~35 s) The mean stays fixed; only σ is learned. On calibration images we hide known pixels and record how large the error typically is, split by dataset, mask type and distance to the nearest measurement. The σ map shows exactly that: small next to measured lines, large deep inside the cut-off part. Over all cases 88.5 % of the true values fall inside the nominal 90 % interval, in this example 91 %. Most images are above 90 %; a few hard cases pull the mean down. In rare hard cases the model is overconfident: on one PFM image only 41 %, and only 2 % of all cases are worse.</div>
   </section>
 
   <!-- 6 · Numbers & takeaways -->
