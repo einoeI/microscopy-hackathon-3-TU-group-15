@@ -49,22 +49,23 @@ def report(root, *packages):
     official.main(["report", "--root", str(root), *args])
 
 
-def scores():
+def scores(omit=None):
     # Weighting repetitions directly would give 0.1 instead of 0.2.
     return {
         f"{d}/{d}_{i}/{m}/{rep}": dict(
             nrmse=0.4 * i, crps=0.12, coverage_90=0.9, ssim=0.6
         )
         for d, m, i in product(DATASETS, MASKS, range(2))
+        if (d, m) != omit
         for rep in range(1 if i else 3)
     }
 
 
-def native(root, sample, method="regionweight"):
+def native(root, sample, method="regionweight", *, omit=None):
     run = root / "full-abc"
     folder = run / "ensemble_report"
     save_json(run / "run.json", {"manifest": sample.proof["manifest"]})
-    values = scores()
+    values = scores(omit)
     if method == "regionprobe":
         for v in values.values():
             v["nrmse"] *= 0.875
@@ -88,15 +89,22 @@ def native(root, sample, method="regionweight"):
         summary=finalists_report.summaries(table),
         paired={contrast: {"all": {"all": paired}}},
     )
-    save_json(folder / "comparison.json", evidence)
+    target = root / "ensemble" / "finalist"
     proof = dict(
         sample.proof,
         method=method,
         files=sample.proof["files"].copy(),
         source_run_sha256=checksum(run / "run.json"),
-        source_comparison_sha256=checksum(folder / "comparison.json"),
     )
-    return package(root / "ensemble" / "finalist", proof), folder
+    if method == "holeweight":  # #79 binds the table through its catalog.
+        del evidence["summary"]
+        sha = checksum(folder / "case_scores.json")
+        catalog = {"methods": {method: {"case_scores_sha256": sha}}}
+        save_json(target / "entry.json", {"catalog": catalog})
+        proof["candidate_catalog_sha256"] = digest(catalog)
+    save_json(folder / "comparison.json", evidence)
+    proof["source_comparison_sha256"] = checksum(folder / "comparison.json")
+    return package(target, proof), folder
 
 
 def test_explicit_packages_use_their_own_full_distance_evidence(
@@ -161,9 +169,44 @@ def test_changed_local_evidence_is_rejected(tmp_path, sample, file):
         report(tmp_path, package)
 
 
-def test_pair_uses_signed_distance_cells_and_checks_checkpoint(
-    tmp_path, sample, capsys
-):
+@pytest.mark.parametrize(
+    "defect,reason",
+    [
+        ("case_id", "Fallmenge weicht vom Full-Nachweis ab"),
+        ("run", "fremder Full-Nachweis"),
+        ("cell", "Unvollständige Maskengruppen"),
+        ("calibration", "Full-Vergleich erfordert distance"),
+        ("table", "geänderte Falltabelle"),
+        ("catalog", "geänderte Falltabelle"),
+    ],
+)
+def test_rejects_inconsistent_native_evidence(tmp_path, sample, defect, reason):
+    method = "holeweight" if defect in ("table", "catalog") else "regionweight"
+    # Omit before hashing so count and case IDs still match the reduced table.
+    omit = (DATASETS[0], MASKS[0]) if defect == "cell" else None
+    if defect == "calibration":
+        sample.proof["calibration"]["kind"] = "constant"
+    folder, source = native(tmp_path, sample, method, omit=omit)
+    table = source / "case_scores.json"
+    if defect == "case_id":
+        rows = json.loads(table.read_text())
+        key = next(iter(rows))
+        rows[key.rsplit("/", 1)[0] + "/99"] = rows.pop(key)
+        save_json(table, rows)
+    elif defect == "run":
+        source.parent.rename(tmp_path / "full-other")  # runs.full still names full-abc.
+    elif defect == "table":
+        table.write_bytes(table.read_bytes() + b"\n")
+    elif defect == "catalog":
+        entry = folder.parent / "entry.json"
+        record = json.loads(entry.read_text())
+        record["catalog"]["manifest"] = "foreign"
+        save_json(entry, record)
+    with pytest.raises(ValueError, match=reason):
+        report(tmp_path, folder)
+
+
+def pair_package(tmp_path, sample, **changes):
     method = "gmrfpair"
     metrics = dict(nrmse=0.07, crps=0.8, crps_distance=0.05, coverage_90_distance=0.91)
     summary = {
@@ -174,7 +217,8 @@ def test_pair_uses_signed_distance_cells_and_checks_checkpoint(
     path = tmp_path / "report.json"
     save_json(
         path,
-        dict(summary=summary, winner=method, freeze="fit", sensitivity={"all": {}}),
+        dict(summary=summary, winner=method, freeze="fit", sensitivity={"all": {}})
+        | changes,
     )
     proof = dict(
         sample.proof,
@@ -184,7 +228,31 @@ def test_pair_uses_signed_distance_cells_and_checks_checkpoint(
         files=sample.proof["files"] | {"model.pt": "", "training.json": ""},
     )
     del proof["catalog_sha256"], proof["choice_sha256"]
-    folder = package(tmp_path / "previews" / method, proof)
+    return package(tmp_path / "previews" / method, proof)
+
+
+@pytest.mark.parametrize(
+    "defect,reason",
+    [
+        ("report", "Nachweis für gmrfpair verändert"),
+        ("freeze", "Fremder Nachweis für gmrfpair"),
+        ("winner", "Fremder Nachweis für gmrfpair"),
+    ],
+)
+def test_rejects_inconsistent_pair_evidence(tmp_path, sample, defect, reason):
+    changes = {} if defect == "report" else {defect: "foreign"}
+    folder = pair_package(tmp_path, sample, **changes)
+    if defect == "report":
+        path = tmp_path / "report.json"
+        path.write_bytes(path.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match=reason):
+        report(tmp_path, folder)
+
+
+def test_pair_uses_signed_distance_cells_and_checks_checkpoint(
+    tmp_path, sample, capsys
+):
+    folder = pair_package(tmp_path, sample)
     receipts(tmp_path, folder)
     report(tmp_path, folder)
     assert (
