@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust the Fill · inside the models · TU Wien Group 15</title>
+<style>
+  :root {
+    --tu-blue: #006699;
+    --tu-blue-dark: #004c73;
+    --tu-blue-light: #cce0eb;
+    --tu-blue-mid: #7fb2cc;
+    --c-const: #7fb2cc;
+    --c-mask: #2f7fae;
+    --c-dist: #003d5c;
+    --context: #9aa5b1;
+    --ink: #1f2933;
+    --ink-soft: #4a5562;
+    --line: #d5dbe1;
+    --grid: #e4e8ec;
+    --paper: #ffffff;
+    --tint: #f2f7fa;
+    --backdrop: #e9edf0;
+    --k: 1;               /* font scale: 1 in slide mode, 0.72 in one-page mode */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--backdrop); overflow: hidden; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, "Noto Sans", sans-serif; color: var(--ink); }
+
+  /* ---------- Slide mode: fixed 1920 x 1080 stage scaled to the window ---------- */
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1920px; height: 1080px;
+    transform-origin: center center;
+    background: var(--paper);
+    box-shadow: 0 4px 30px rgba(0,0,0,.12);
+  }
+  .slide { position: absolute; inset: 0; padding: 56px 96px 0 96px; display: none; flex-direction: column; }
+  .slide.active { display: flex; }
+  .kicker { font-size: calc(var(--k) * 24px); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tu-blue); }
+  h1 { font-size: calc(var(--k) * 48px); line-height: 1.15; font-weight: 700; margin-top: 6px; }
+  .lead { font-size: calc(var(--k) * 28px); line-height: 1.35; color: var(--ink-soft); margin-top: 12px; max-width: 1700px; }
+  .body { flex: 1; display: flex; flex-direction: column; margin-top: calc(var(--k) * 30px); min-height: 0; }
+  .footer {
+    position: absolute; left: 96px; right: 96px; bottom: 44px;
+    display: flex; justify-content: space-between; align-items: center; gap: 40px;
+    font-size: calc(var(--k) * 24px); color: var(--ink-soft);
+    border-top: 2px solid var(--line); padding-top: 10px;
+  }
+  .footer .pg { white-space: nowrap; }
+  p, li { font-size: calc(var(--k) * 27px); line-height: 1.4; }
+  .small, .small p, .small li { font-size: calc(var(--k) * 24px); line-height: 1.38; color: var(--ink-soft); }
+  .small b { color: var(--ink); }
+  .muted { color: var(--ink-soft); }
+  .slide sub { font-size: calc(var(--k) * 24px); line-height: 1; vertical-align: -0.22em; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--k) * 56px); }
+  .two.wide-left { grid-template-columns: 1.25fr 1fr; }
+  .two.wide-right { grid-template-columns: 1fr 1.25fr; }
+  .two > *, .three > * { min-width: 0; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--k) * 32px) calc(var(--k) * 44px); }
+  ul.dots { list-style: none; }
+  ul.dots li { position: relative; padding-left: calc(var(--k) * 30px); margin-bottom: calc(var(--k) * 12px); }
+  ul.dots li::before { content: ""; position: absolute; left: 0; top: .55em; width: calc(var(--k) * 12px); height: calc(var(--k) * 12px); background: var(--tu-blue); border-radius: 2px; }
+  ul.dots.grey li::before { background: #8a96a3; }
+  h3 { font-size: calc(var(--k) * 30px); color: var(--tu-blue); margin-bottom: calc(var(--k) * 10px); }
+  h3.grey { color: var(--ink); }
+  .card { border-top: 6px solid var(--tu-blue); padding-top: calc(var(--k) * 12px); }
+  .card p { font-size: calc(var(--k) * 25px); }
+  .card h3 { font-size: calc(var(--k) * 28px); }
+  .eq {
+    font-family: "Cambria Math", "STIX Two Math", "Noto Serif", "DejaVu Serif", "Times New Roman", serif;
+    font-size: calc(var(--k) * 27px); line-height: 1.45; background: var(--tint); border-left: 6px solid var(--tu-blue);
+    padding: calc(var(--k) * 10px) calc(var(--k) * 22px); margin: calc(var(--k) * 8px) 0 calc(var(--k) * 14px) 0;
+  }
+  .eq .lbl { font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, "Noto Sans", sans-serif; font-size: calc(var(--k) * 24px); color: var(--ink-soft); }
+  .note-box { font-size: calc(var(--k) * 25px); line-height: 1.4; padding: calc(var(--k) * 14px) calc(var(--k) * 22px); border-left: 6px solid #8a96a3; background: #f4f5f7; }
+  .note-box.blue { border-left-color: var(--tu-blue); background: var(--tint); }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: calc(var(--k) * 32px); }
+  .stat { border-top: 6px solid var(--tu-blue); padding-top: calc(var(--k) * 10px); }
+  .stat .num { font-size: calc(var(--k) * 50px); font-weight: 800; color: var(--tu-blue); line-height: 1.1; white-space: nowrap; }
+  .stat .txt { font-size: calc(var(--k) * 25px); line-height: 1.32; margin-top: 4px; }
+  .stat.grey { border-top-color: #8a96a3; }
+  .stat.grey .num { color: var(--ink); }
+
+  /* tables */
+  table.t { border-collapse: collapse; width: 100%; }
+  table.t th, table.t td { font-size: calc(var(--k) * 24px); line-height: 1.42; text-align: left; vertical-align: top; padding: calc(var(--k) * 8px) calc(var(--k) * 14px) calc(var(--k) * 8px) 0; border-bottom: 1px solid var(--line); }
+  table.t th { color: var(--ink-soft); font-weight: 600; border-bottom: 2px solid var(--ink-soft); }
+  table.t td.m { font-weight: 700; color: var(--tu-blue-dark); white-space: nowrap; }
+  table.t td.eqc { font-family: "Cambria Math", "STIX Two Math", "Noto Serif", "DejaVu Serif", serif; }
+  table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* charts */
+  .chart-title { font-size: calc(var(--k) * 27px); font-weight: 700; }
+  .chart-title small { font-weight: 400; color: var(--ink-soft); font-size: calc(var(--k) * 24px); }
+  .legend { display: flex; flex-wrap: wrap; gap: calc(var(--k) * 6px) calc(var(--k) * 30px); font-size: calc(var(--k) * 24px); color: var(--ink-soft); margin: calc(var(--k) * 8px) 0 calc(var(--k) * 6px) 0; }
+  .legend span { white-space: nowrap; }
+  .legend i { display: inline-block; width: calc(var(--k) * 22px); height: calc(var(--k) * 22px); border-radius: 4px; vertical-align: -3px; margin-right: 8px; }
+  .legend i.dot { border-radius: 50%; }
+  .legend i.ref { height: 0; border-top: 3px dashed var(--ink-soft); width: calc(var(--k) * 30px); vertical-align: 6px; border-radius: 0; }
+  svg.chart, svg.diagram, svg.px { display: block; max-width: 100%; }
+  svg.chart text, svg.diagram text { font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, "Noto Sans", sans-serif; fill: var(--ink); }
+  svg.chart .ax { font-size: 24px; fill: var(--ink-soft); }
+  svg.chart .lab { font-size: 24px; }
+  svg.chart .val { font-size: 24px; font-variant-numeric: tabular-nums; }
+  svg.chart .lab.b { font-weight: 700; fill: var(--tu-blue-dark); }
+  svg.chart .gridl { stroke: var(--grid); stroke-width: 1; }
+  svg.chart .axisl { stroke: #b8c1ca; stroke-width: 1; }
+  svg.chart .refl { stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
+  svg.chart .hit { fill: transparent; }
+  svg.chart g[data-tip]:hover .mk { opacity: .8; }
+  svg.chart .cellt { font-size: 24px; text-anchor: middle; }
+  .caption { font-size: calc(var(--k) * 24px); color: var(--ink-soft); line-height: 1.35; margin-top: calc(var(--k) * 10px); }
+  .schematic { font-size: calc(var(--k) * 24px); color: var(--ink-soft); font-style: italic; }
+  figure.img { position: relative; background: #f0f3f5; overflow: hidden; }
+  figure.img img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+  figure.img.placeholder {
+    background: repeating-linear-gradient(45deg, #eef2f5 0 14px, #e1e7ec 14px 28px);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: var(--ink-soft); font-size: calc(var(--k) * 24px); line-height: 1.25; padding: 10px;
+  }
+  .strip { width: 100%; aspect-ratio: 1728 / 200; overflow: hidden; position: relative; }
+  .strip img { position: absolute; left: 0; top: -33.5%; width: 100%; }
+
+  /* diagrams */
+  svg.diagram .box { fill: #fff; stroke: var(--tu-blue); stroke-width: 3; }
+  svg.diagram .box.soft { fill: var(--tint); }
+  svg.diagram .box.strong { fill: var(--tu-blue); }
+  svg.diagram .t-main { font-size: 27px; font-weight: 700; }
+  svg.diagram .t-sub { font-size: 24px; fill: var(--ink-soft); }
+  svg.diagram .t-white { fill: #fff; }
+  svg.diagram .wire { stroke: var(--ink-soft); stroke-width: 3; fill: none; }
+
+  /* grid of pixels (schematic) */
+  svg.px rect.v { fill: #e9edf0; }
+  svg.px rect.M { fill: #5b6672; }
+  svg.px rect.H { fill: #006699; }
+  svg.px rect.I { fill: #7fb2cc; }
+  svg.px text { font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, "Noto Sans", sans-serif; }
+
+  /* fold rotation grid */
+  .folds { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 4px; }
+  .folds div { font-size: calc(var(--k) * 24px); text-align: center; padding: calc(var(--k) * 8px) 0; }
+  .folds .h { color: var(--ink-soft); font-weight: 600; }
+  .folds .rh { text-align: left; padding-right: 18px; color: var(--ink-soft); white-space: nowrap; }
+  .folds .T { background: #e4e8ec; }
+  .folds .C { background: #7fb2cc; }
+  .folds .V { background: #003d5c; color: #fff; font-weight: 700; }
+
+  /* count table (datasets x masks) */
+  .counts { display: grid; grid-template-columns: auto repeat(6, 1fr) auto; gap: 3px; }
+  .counts div { font-size: calc(var(--k) * 24px); text-align: center; padding: calc(var(--k) * 5px) calc(var(--k) * 4px); font-variant-numeric: tabular-nums; }
+  .counts .h { color: var(--ink-soft); font-weight: 600; line-height: 1.15; }
+  .counts .rh { text-align: left; padding-right: 14px; white-space: nowrap; }
+  .counts .c { background: var(--tint); }
+  .counts .tot { font-weight: 700; }
+
+  /* aggregation chain */
+  .chain .st { border: 3px solid var(--tu-blue); border-radius: 12px; padding: calc(var(--k) * 10px) calc(var(--k) * 18px); background: #fff; }
+  .chain .st b { color: var(--tu-blue-dark); }
+  .chain .st p { font-size: calc(var(--k) * 25px); }
+  .chain .ar { text-align: center; color: var(--tu-blue); font-size: calc(var(--k) * 30px); line-height: 1.2; }
+  .chain .st.final { background: var(--tu-blue); }
+  .chain .st.final p, .chain .st.final b { color: #fff; }
+
+  /* segmented bar */
+  .seg { display: flex; gap: 2px; height: calc(var(--k) * 44px); margin-top: 10px; }
+  .seg div { color: #fff; font-size: calc(var(--k) * 24px); font-weight: 600; display: flex; align-items: center; padding-left: 10px; border-radius: 4px; white-space: nowrap; }
+
+  /* title slide */
+  .title-slide { justify-content: center; padding-left: 160px; }
+  .title-slide::before { content: ""; position: absolute; left: 96px; top: 230px; width: 16px; height: 600px; background: var(--tu-blue); }
+  .title-slide .big { font-size: calc(var(--k) * 100px); font-weight: 800; color: var(--tu-blue); line-height: 1.14; }
+  .title-slide .sub { font-size: calc(var(--k) * 40px); line-height: 1.3; margin-top: 24px; max-width: 1500px; }
+  .title-slide .meta { font-size: calc(var(--k) * 30px); color: var(--ink-soft); margin-top: 40px; line-height: 1.5; }
+  .title-slide .howto { margin-top: 40px; max-width: 1500px; }
+
+  /* contents */
+  .toc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--k) * 26px) calc(var(--k) * 64px); }
+  .toc-item { display: grid; grid-template-columns: calc(var(--k) * 64px) 1fr; align-items: start; cursor: pointer; }
+  .toc-item .n { font-size: calc(var(--k) * 44px); font-weight: 800; color: var(--tu-blue); line-height: 1; }
+  .toc-item .tt { font-size: calc(var(--k) * 30px); font-weight: 700; }
+  .toc-item .d { font-size: calc(var(--k) * 24px); color: var(--ink-soft); line-height: 1.35; }
+
+  /* example images */
+  .imgrow { display: grid; grid-template-columns: repeat(4, 220px); gap: 32px; }
+  .imgcell .img { width: 220px; height: 220px; }
+  .imgcell .nm { font-size: calc(var(--k) * 24px); margin-top: 6px; white-space: nowrap; }
+  .imgcell .w { font-size: calc(var(--k) * 24px); font-weight: 700; color: var(--tu-blue-dark); }
+
+  /* glossary */
+  dl.gl { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: calc(var(--k) * 12px) calc(var(--k) * 44px); }
+  dl.gl div { font-size: calc(var(--k) * 24px); line-height: 1.33; }
+  dl.gl dt { display: inline; font-weight: 700; color: var(--tu-blue-dark); }
+  dl.gl dd { display: inline; }
+
+  /* page-only data tables */
+  .page-only { display: none; }
+  details.data summary { font-size: calc(var(--k) * 24px); color: var(--tu-blue-dark); cursor: pointer; margin-top: 8px; }
+  details.data table { margin-top: 6px; }
+
+  /* tooltip, buttons, progress */
+  #tip { position: fixed; z-index: 20; pointer-events: none; background: rgba(20,30,40,.95); color: #fff; font: 15px/1.4 "Segoe UI", Helvetica, Arial, sans-serif; padding: 8px 12px; border-radius: 6px; max-width: 380px; display: none; white-space: pre-line; }
+  #modebtn { position: fixed; right: 14px; top: 12px; z-index: 10; font: 14px "Segoe UI", Helvetica, Arial, sans-serif; background: rgba(255,255,255,.85); border: 1px solid #b8c1ca; color: var(--tu-blue-dark); border-radius: 6px; padding: 5px 10px; cursor: pointer; opacity: .55; }
+  #modebtn:hover { opacity: 1; }
+  #progress { position: fixed; left: 0; top: 0; height: 5px; background: var(--tu-blue); transition: width .2s; z-index: 4; }
+  #pagenav { display: none; }
+
+  /* ---------- One-page mode ---------- */
+  body.page { --k: 0.72; }
+  html.page, body.page { overflow-x: hidden; overflow-y: auto; height: auto; background: var(--paper); }
+  body.page #progress { display: none; }
+  body.page #stage { position: static; width: auto; height: auto; max-width: 1240px; margin: 0 auto; transform: none !important; box-shadow: none; padding: 0 28px 80px 28px; }
+  body.page .slide { position: relative; inset: auto; display: flex; padding: 48px 0 24px 0; border-top: 1px solid var(--line); scroll-margin-top: 70px; }
+  body.page .slide.title-slide { padding-left: 36px; border-top: none; }
+  body.page .title-slide::before { left: 0; top: 50px; height: calc(100% - 100px); width: 10px; }
+  body.page .footer { position: static; margin-top: 18px; border-top: none; padding-top: 0; }
+  body.page .footer .pg { display: none; }
+  body.page .page-only { display: block; }
+  body.page svg.chart, body.page svg.diagram, body.page svg.px { width: 100%; height: auto; }
+  body.page svg.chart { max-width: 760px; }
+  body.page table.t td { line-height: 1.55; }
+  .page-narrow { display: none; }
+  ol.flow { font-size: calc(var(--k) * 24px); line-height: 1.45; padding-left: 1.6em; margin: 8px 0 0 0; }
+  ol.flow li { margin-bottom: 6px; }
+  body.page .lead { max-width: none; }
+  body.page .imgrow { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  body.page .imgcell .img { width: 100%; height: auto; aspect-ratio: 1 / 1; }
+  body.page .imgcell .nm { white-space: normal; }
+  body.page #pagenav { display: block; position: sticky; top: 0; z-index: 8; background: rgba(255,255,255,.97); border-bottom: 1px solid var(--line); }
+  #pagenav .in { max-width: 1240px; margin: 0 auto; padding: 10px 28px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+  #pagenav a { font-size: 17px; color: var(--tu-blue-dark); text-decoration: none; white-space: nowrap; }
+  #pagenav a:hover { text-decoration: underline; }
+  #pagenav .t { font-size: 17px; font-weight: 700; color: var(--ink); margin-right: 8px; }
+  body.page #modebtn { opacity: .9; top: auto; bottom: 14px; }
+  body.page .counts .rh { white-space: normal; }
+  body.page .folds .rh { white-space: normal; }
+  @media (max-width: 1100px) {
+    body.page svg.diagram { display: none; }
+    body.page .page-narrow { display: block; }
+    body.page .two, body.page .two.wide-left, body.page .two.wide-right { grid-template-columns: 1fr; }
+    body.page .three { grid-template-columns: 1fr 1fr; }
+    body.page .stats { grid-template-columns: 1fr 1fr; }
+    body.page .toc-grid { grid-template-columns: 1fr; }
+    body.page dl.gl { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 760px) {
+    body.page .three, body.page .stats, body.page dl.gl { grid-template-columns: 1fr; }
+    body.page .imgrow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media print { #modebtn, #pagenav, #tip { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="pagenav"><div class="in" id="pagenav-in"></div></div>
+<div id="progress"></div>
+<button id="modebtn" type="button" title="Toggle slide / one-page mode (key P)">One page (P)</button>
+<div id="tip"></div>
+<div id="stage">
+
+<!-- ====================== 0 · Title ====================== -->
+<section class="slide title-slide" data-section="0" data-title="Title" data-src="docs/ · challenge/Introduction.md">
+  <div class="big">Trust the Fill:<br>inside the models</div>
+  <div class="sub">What each method assumes, how we measured it, what we learned and where it breaks. A companion to our three-minute deck, written for learning, not for presenting.</div>
+  <div class="meta">TU Wien · Group 15 · Microscopy Hackathon 3 · 17.12.2026</div>
+  <div class="note-box blue howto">→ / ← to navigate · <b>P</b> switches to one long page · hover a chart for exact values · every number is a <b>local</b> result on up to 3,660 test cases, not an official score</div>
+</section>
+
+<!-- ====================== Contents ====================== -->
+<section class="slide" data-section="0" data-title="Contents" data-src="this deck">
+  <div class="kicker">Contents</div>
+  <h1>Nine steps from the problem to the limits</h1>
+  <div class="body">
+    <div class="toc-grid" id="toc-grid"></div>
+  </div>
+</section>
+
+<!-- ====================== 1 · Problem ====================== -->
+<section class="slide" data-section="1" data-title="The formal task" data-src="challenge/Introduction.md · docs/EVALUATION.md · docs/OFFLINE.md">
+  <div class="kicker">1 · Problem</div>
+  <h1>Inpainting with uncertainty, stated precisely</h1>
+  <div class="lead">A method sees only the pixels that survive masking. Locally we hide extra measured pixels <i>H</i>, so that errors can be computed at all.</div>
+  <div class="body">
+    <div class="two wide-left">
+      <div>
+        <ul class="dots">
+          <li><b>Image</b> <i>y</i> on a 256 × 256 grid Ω. AFM, PFM and KPFM are levelled; rows are scan lines.</li>
+          <li><b>Original gaps</b> <i>M</i>: only the scoring server knows <i>y</i> there.</li>
+          <li><b>Local test gaps</b> <i>H</i> = <i>G</i> ∩ visible: extra hidden pixels whose values we know.</li>
+          <li><b>Input</b>: <i>y</i> on Ω ∖ <i>B</i>, NaN on <i>B</i> = <i>M</i> ∪ <i>H</i>. No IDs, roles or targets.</li>
+          <li><b>Output</b>: mean <i>μ</i>(<i>p</i>) and <i>σ</i>(<i>p</i>) &gt; 0 for every <i>p</i> ∈ <i>B</i>; measured pixels stay unchanged.</li>
+          <li><b>Scoring</b>: locally only on <i>H</i>, officially only on <i>M</i>.</li>
+          <li><b>Probes</b> <i>I</i> ⊂ visible: some ensembles hide them once more, compare, then put them back.</li>
+        </ul>
+      </div>
+      <div>
+        <svg class="px" id="px-schematic" width="730" height="510" viewBox="0 0 730 510" role="img" aria-label="Schematic pixel grid with visible pixels, original gaps M, test gaps H and probe pixels I"></svg>
+        <div class="legend">
+          <span><i style="background:#e9edf0;outline:1px solid #c9d0d7"></i>visible</span>
+          <span><i style="background:#5b6672"></i>M original gap</span>
+          <span><i style="background:#006699"></i>H test gap</span>
+          <span><i style="background:#7fb2cc"></i>I probe</span>
+        </div>
+        <div class="schematic">Schematic, not real data.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="1" data-title="Data: 30 cells" data-src="challenge/Introduction.md · challenge/assets/mask_types.png · docs/finalists.md · research/Vault/Methoden.md">
+  <div class="kicker">1 · Problem</div>
+  <h1>Five datasets × six mask types = 30 cells</h1>
+  <div class="body" style="margin-top:20px">
+    <div class="strip" id="mask-strip"><img src="../../challenge/assets/mask_types.png" alt="The six mask types on the PFM example image, red is missing"></div>
+    <div class="caption" style="margin-top:6px">Challenge illustration, red = missing: complete · scan lines · random lines · lakes · blobs · dropped pixels · cutoff</div>
+    <div class="two wide-left" style="margin-top:22px">
+      <div>
+        <div class="chart-title">Original images per dataset and mask type <small>· 122 images</small></div>
+        <div class="counts" id="counts" style="margin-top:10px"></div>
+      </div>
+      <div>
+        <div class="chart-title">What a plausible fill must keep</div>
+        <ul class="dots" style="margin-top:10px">
+          <li class="small"><b>AFM height</b>: smooth heights with steps</li>
+          <li class="small"><b>PFM amplitude</b>: narrow minima at domain walls</li>
+          <li class="small"><b>Topography</b>: grains with sharp edges</li>
+          <li class="small"><b>KPFM</b>: correlated potential, interfaces</li>
+          <li class="small"><b>HAADF-STEM</b>: periodic lattice, and defects</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== 2 · Metrics ====================== -->
+<section class="slide" data-section="2" data-title="Metrics" data-src="trustfill/metrics.py · challenge/Introduction.md · docs/finalists.md">
+  <div class="kicker">2 · Metrics</div>
+  <h1>Accuracy, probabilistic accuracy and calibration</h1>
+  <div class="body">
+    <div class="two wide-left">
+      <div>
+        <div class="eq">NRMSE = √( mean<sub><i>p</i>∈<i>H</i></sub> (<i>μ<sub>p</sub></i> − <i>y<sub>p</sub></i>)² ) / <i>R</i><br><span class="lbl"><i>R</i> = max − min of the measured image</span></div>
+        <div class="eq">CRPS = <i>σ</i> [ <i>z</i>(2Φ(<i>z</i>) − 1) + 2φ(<i>z</i>) − 1/√π ], <i>z</i> = (<i>y</i> − <i>μ</i>)/<i>σ</i><br><span class="lbl">closed form for 𝒩(<i>μ</i>, <i>σ</i>²); mean over <i>H</i>, divided by <i>R</i></span></div>
+        <div class="eq">coverage<sub>90</sub> = share of <i>p</i> with |<i>y</i> − <i>μ</i>| ≤ 1.645 <i>σ</i> <span class="lbl">· target 0.90</span></div>
+        <div class="eq">calib_error = mean<sub><i>q</i></sub> | coverage<sub><i>q</i></sub> − <i>q</i> |<span class="lbl"> · <i>q</i> ∈ {50, 80, 90, 95 %}</span></div>
+        <p class="small">Also reported: NMAE, PSNR, SSIM (7 × 7 windows fully known), Pearson and unc_err_corr = correlation of <i>σ</i> and |error|. <i>σ</i> is floored at 10⁻⁶ <i>R</i>.</p>
+      </div>
+      <div>
+        <div class="chart-title" style="margin-bottom:12px">How one number is averaged</div>
+        <div class="chain">
+          <div class="st"><p><b>Case</b>: one image, one test mask <i>H</i>, one repeat; metric on <i>H</i> only</p></div>
+          <div class="ar">↓</div>
+          <div class="st"><p><b>Image</b>: mean of the 5 repeats per mask type</p></div>
+          <div class="ar">↓</div>
+          <div class="st"><p><b>Cell</b>: mean over images of one dataset × mask type</p></div>
+          <div class="ar">↓</div>
+          <div class="st final"><p><b>Overall</b>: equal-weight mean of the 30 cells</p></div>
+        </div>
+        <p class="small" style="margin-top:14px">The server averages mask types per dataset. Weighting the five datasets equally and ranking by NRMSE first are team choices.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="2" data-title="What CRPS rewards" data-src="computed from the Gaussian CRPS formula in trustfill/metrics.py (no measured data)">
+  <div class="kicker">2 · Metrics</div>
+  <h1>CRPS is forgiving near the optimum; coverage is not</h1>
+  <div class="lead">Suppose errors are Gaussian with true spread <i>s</i> and we report <i>σ</i> = <i>t</i> · <i>s</i>. Then E[CRPS] ∝ √2 · √(1 + <i>t</i>²) − <i>t</i>, minimal at <i>t</i> = 1.</div>
+  <div class="body">
+    <div class="two">
+      <div>
+        <div class="chart-title">Expected CRPS relative to the optimum <small>· computed</small></div>
+        <svg class="chart" id="ch-crps-curve" width="820" height="440" viewBox="0 0 820 440"></svg>
+      </div>
+      <div>
+        <div class="chart-title">Coverage of the nominal 90 % interval <small>· computed</small></div>
+        <svg class="chart" id="ch-cov-curve" width="820" height="440" viewBox="0 0 820 440"></svg>
+      </div>
+    </div>
+    <div class="note-box blue" style="margin-top:14px">A <i>σ</i> 25 % too small costs only <b>1.8 %</b> CRPS but drops coverage from 90 % to <b>78 %</b>. Too small a <i>σ</i> costs at most +41 % (CRPS → MAE); too large grows without bound. CRPS ranks methods; coverage shows the direction of the error.</div>
+  </div>
+</section>
+
+<!-- ====================== 3 · Protocol ====================== -->
+<section class="slide" data-section="3" data-title="Grouped 5-fold rotation" data-src="docs/EVALUATION.md · docs/OFFLINE.md · docs/provenance.md · docs/audit_tables.md">
+  <div class="kicker">3 · Evaluation protocol</div>
+  <h1>Every image is predicted once, never by a model that saw it</h1>
+  <div class="body">
+    <div class="two">
+      <div>
+        <div class="chart-title">Roles of the groups A–E per rotation</div>
+        <div class="folds" id="folds" style="margin-top:12px"></div>
+        <div class="legend" style="margin-top:12px"><span><i style="background:#e4e8ec"></i>T train: fit weights, members</span><span><i style="background:#7fb2cc"></i>C calibration: σ only</span><span><i style="background:#003d5c"></i>V validation: compare</span></div>
+        <p class="small" style="margin-top:6px">Validation fold <i>k</i>, calibration (<i>k</i> + 1) mod 5, the other three train: about 60 / 20 / 20 by group. Groups are never split to hit the percentages.</p>
+      </div>
+      <div>
+        <div class="chart-title">122 images in 94 provenance groups</div>
+        <div class="seg" id="groups-seg"></div>
+        <div class="legend" id="groups-legend"></div>
+        <div class="stats" style="--n:2;margin-top:18px">
+          <div class="stat"><div class="num">3,660</div><div class="txt">cases = 122 images × 6 test masks × 5 repeats</div></div>
+          <div class="stat"><div class="num">720 / 780</div><div class="txt">cases per fold (folds 0–3 / fold 4)</div></div>
+        </div>
+        <table class="t" style="margin-top:16px">
+          <tr><th>Mode</th><th>Scope</th><th>Use</th></tr>
+          <tr><td class="m">quick</td><td>30 cases, fold 0</td><td>function test, no ranking</td></tr>
+          <tr><td class="m">standard</td><td>720 cases, fold 0</td><td>development ranking</td></tr>
+          <tr><td class="m">full</td><td>3,660, all folds</td><td>finalists, out-of-fold</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="3" data-title="Rules against leakage" data-src="docs/EVALUATION.md · AGENTS.md · docs/finalists.md · docs/audit.md">
+  <div class="kicker">3 · Evaluation protocol</div>
+  <h1>Six rules that keep the local numbers honest</h1>
+  <div class="body">
+    <div class="three">
+      <div class="card"><h3>Group, then mask</h3><p>AFM height and PFM of the same number, five KPFM pairs and AFM 4/19, 9/20 stay together. A remote-sensing study found up to ~30 % overestimation with random tile splits.</p></div>
+      <div class="card"><h3>Separate roles</h3><p>Train fits weights and members, calibration only σ, validation only compares. External data only for pretraining.</p></div>
+      <div class="card"><h3>Visible-only inputs</h3><p>Normalisation, patches and Fourier features use only pixels outside <i>M</i> ∪ <i>H</i>. Probes <i>I</i> come from the remaining visible pixels.</p></div>
+      <div class="card"><h3>Simpler wins ties</h3><p>Leave out each of the 94 groups and re-average. If the sign flips or the gap is within that span, the simpler method is preferred.</p></div>
+      <div class="card"><h3>No tuning on the server</h3><p>One official scoring per frozen finalist and dataset. Scores and error maps are never used to optimise.</p></div>
+      <div class="card"><h3>Reserved examples</h3><p>The five complete example images are never used for training, tuning or calibration.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== 4 · Single methods ====================== -->
+<section class="slide" data-section="4" data-title="Priors I: smoothness" data-src="trustfill/reference.py · examples/harmonic.py, biharmonic.py, gmrf.py, tv.py · docs/audit.md">
+  <div class="kicker">4 · Single methods</div>
+  <h1>Classical priors I: the fill should be smooth</h1>
+  <div class="body">
+    <table class="t">
+      <tr><th style="width:210px">Method</th><th style="width:620px">Model</th><th>Consequence</th><th style="width:470px">Where it fails</th></tr>
+      <tr><td class="m">axes</td><td>mean of row-wise and column-wise linear interpolation; median at cutoff</td><td>reference baseline</td><td>no structure; a cutoff becomes flat</td></tr>
+      <tr><td class="m">harmonic</td><td class="eqc">Δ<i>u</i> = 0 on <i>B</i>, <i>u</i> = <i>y</i> on visible pixels ⇔ min Σ|∇<i>u</i>|²</td><td>maximum principle: no overshoot</td><td>steps are smeared; behind a cutoff the profile flattens</td></tr>
+      <tr><td class="m">biharmonic</td><td class="eqc">Δ²<i>u</i> = 0 (13-point stencil)</td><td>C¹-smooth, reproduces ramps</td><td>overshoot next to steps; hard depth limit can leave seams</td></tr>
+      <tr><td class="m">GMRF (aniso)</td><td class="eqc"><i>p</i>(<i>u</i>) ∝ exp(−‖<i>Lu</i>‖² / 2<i>s</i>²), <i>L</i> = <i>w<sub>x</sub></i><i>G<sub>x</sub></i> + <i>w<sub>y</sub></i><i>G<sub>y</sub></i>; fill = conditional mean</td><td>own weight per scan axis; posterior σ</td><td>native σ too wide, especially on PFM</td></tr>
+      <tr><td class="m">TV</td><td class="eqc">min Σ|∇<i>u</i>| subject to <i>u</i> = <i>y</i> on visible pixels</td><td>keeps jumps (edges)</td><td>876 cases hit the iteration limit</td></tr>
+    </table>
+    <p class="small" style="margin-top:16px">All are training-free and deterministic. They differ in which derivative they penalise: first (harmonic, TV) or second (biharmonic, GMRF).</p>
+  </div>
+</section>
+
+<section class="slide" data-section="4" data-title="Priors II: sparsity, similarity, lattices" data-src="examples/wavelet.py, cs.py, fourier.py, nlm.py, patch.py · docs/wavelet.md · docs/patch.md · docs/audit.md">
+  <div class="kicker">4 · Single methods</div>
+  <h1>Classical priors II: sparsity, self-similarity, periodicity</h1>
+  <div class="body">
+    <table class="t">
+      <tr><th style="width:210px">Method</th><th style="width:680px">Model</th><th>Prior</th><th style="width:520px">What we found</th></tr>
+      <tr><td class="m">wavelet</td><td>harmonic start, then stationary wavelets (sym4, 2 levels): soft threshold 0.12 → 0.03, measurements re-inserted each step, ≤ 12 steps</td><td>sparse details</td><td>93.7 % of its gain over axes comes from the harmonic start</td></tr>
+      <tr><td class="m">DCT / CS</td><td class="eqc">min ½‖<i>P<sub>V</sub></i>(Φ⁻¹<i>α</i> − <i>y</i>)‖² + <i>λ</i>‖<i>Wα</i>‖₁ (FISTA)</td><td>sparse DCT spectrum</td><td>weak outside STEM; on STEM 0.1026 vs. 0.0884 for wavelet</td></tr>
+      <tr><td class="m">Fourier</td><td>STEM: fit lattice peaks with a slowly varying phase along the scan; otherwise multiscale Gaussian smoothing</td><td>periodic lattice</td><td>lattice accepted in 339 of 570 cases, in fold 0 only 9 of 120</td></tr>
+      <tr><td class="m">NLM</td><td>weighted mean over shifted copies whose jointly observed neighbourhoods match</td><td>self-similarity</td><td>at cutoff only 8.05 % of target pixels find a match</td></tr>
+      <tr><td class="m">PatchMatch</td><td>patch votes, then 96 smoothing steps</td><td>copyable texture</td><td>smoothing alone explains 81.8 % of its gain over axes</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="slide" data-section="4" data-title="Single methods compared" data-src="docs/audit_tables.md (Folds, Full, constant σ) · docs/strongweight.md · docs/audit.md">
+  <div class="kicker">4 · Single methods</div>
+  <h1>All smooth priors land close together</h1>
+  <div class="lead">Full, 3,660 cases, each method with its own constant σ. Harmonic is within 1.3 % of the best single method.</div>
+  <div class="body" style="margin-top:20px">
+    <div class="two">
+      <div>
+        <div class="chart-title">NRMSE <small>· lower is better</small></div>
+        <svg class="chart" id="ch-single-nrmse" width="820" height="540" viewBox="0 0 820 540"></svg>
+      </div>
+      <div>
+        <div class="chart-title">CRPS <small>· lower is better, same row order</small></div>
+        <svg class="chart" id="ch-single-crps" width="820" height="540" viewBox="0 0 820 540"></svg>
+      </div>
+    </div>
+    <p class="small" style="margin-top:4px">STEM only (570 cases, NRMSE): Fourier 0.0881 · harmonic 0.0892 · CS 0.1026. Not comparable with the 3,660-case means above.</p>
+    <details class="data page-only"><summary>Data table</summary><table class="t" id="tbl-single"></table></details>
+  </div>
+</section>
+
+<section class="slide" data-section="4" data-title="Where the error lives" data-src="docs/audit_tables.md (Wo der Restfehler liegt) · docs/audit.md">
+  <div class="kicker">4 · Single methods</div>
+  <h1>Cutoffs and lakes hold 55 % of the remaining error</h1>
+  <div class="lead">Share of strongweight's NRMSE per cell (colour) and the best single method in that cell (label).</div>
+  <div class="body" style="margin-top:20px">
+    <div class="two wide-left">
+      <div>
+        <svg class="chart" id="ch-heat" width="920" height="460" viewBox="0 0 920 460"></svg>
+        <p class="small" style="margin-top:10px">Best single per cell: GMRF 17 · wavelet 8 · Fourier 4 · NLM 1. Strongweight beats the best single method in 18 of 30 cells.</p>
+      </div>
+      <div>
+        <div class="chart-title">Share by mask type <small>· sum of five cells</small></div>
+        <svg class="chart" id="ch-maskshare" width="700" height="330" viewBox="0 0 700 330"></svg>
+        <p class="small" style="margin-top:8px">STEM cutoff is the largest cell (8.62 %), yet strongweight trails wavelet there by only 0.000039 in the overall mean.</p>
+      </div>
+    </div>
+    <details class="data page-only"><summary>Data table (30 cells)</summary><table class="t" id="tbl-heat"></table></details>
+  </div>
+</section>
+
+<!-- ====================== 5 · Combining ====================== -->
+<section class="slide" data-section="5" data-title="Ways to combine" data-src="docs/audit_tables.md (Folds) · docs/finalists.md · docs/gmrfpair.md · docs/finalmix.md">
+  <div class="kicker">5 · Combining methods</div>
+  <h1>Weights from the image itself beat weights learned on Train</h1>
+  <div class="body" style="margin-top:16px">
+    <div class="two wide-left">
+      <div>
+        <div class="chart-title">Full NRMSE, 3,660 cases <small>· lower is better · axis starts at 0.054</small></div>
+        <div class="legend"><span><i class="dot" style="background:#9aa5b1"></i>single or control</span><span><i class="dot" style="background:#7fb2cc"></i>learned on Train</span><span><i class="dot" style="background:#006699"></i>per-image self-check</span></div>
+        <svg class="chart" id="ch-combine" width="920" height="680" viewBox="0 0 920 680"></svg>
+      </div>
+      <div>
+        <h3>Reading the ladder</h3>
+        <ul class="dots">
+          <li class="small"><b>Lookup</b> picks one method per cell, the <b>selector</b> forecasts each image's error: both end up level with harmonic.</li>
+          <li class="small"><b>Fixed</b> and <b>pixel</b> weights learned on Train help, but less than checking each image.</li>
+          <li class="small"><b>strongweight</b> hides probe pixels in the image itself and weights members by their errors there.</li>
+          <li class="small"><b>regionweight</b> and <b>regionprobe</b> add depth regions and more probes.</li>
+          <li class="small">The <b>cascade</b> patch → harmonic fallback stays behind harmonic.</li>
+        </ul>
+      </div>
+    </div>
+    <details class="data page-only"><summary>Data table</summary><table class="t" id="tbl-combine"></table></details>
+  </div>
+</section>
+
+<section class="slide" data-section="5" data-title="strongweight" data-src="docs/strongweight.md · docs/selfweight.md · configs/strongweight.json">
+  <div class="kicker">5 · Combining methods</div>
+  <h1>strongweight: each image grades its own candidates</h1>
+  <div class="body">
+    <svg class="diagram" id="dg-strong" width="1728" height="310" viewBox="0 0 1728 310" role="img" aria-label="strongweight pipeline">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5562"/></marker></defs>
+      <g><rect class="box" x="0" y="30" width="290" height="230" rx="14"/>
+        <text class="t-main" x="24" y="86">1 · Hide probes</text>
+        <text class="t-sub" x="24" y="130">two masks <tspan font-style="italic">I</tspan> from</text>
+        <text class="t-sub" x="24" y="164">visible pixels</text></g>
+      <path class="wire" d="M290,145 H340" marker-end="url(#ah)"/>
+      <g><rect class="box" x="342" y="30" width="350" height="230" rx="14"/>
+        <text class="t-main" x="366" y="86">2 · Fill <tspan font-style="italic">B</tspan> ∪ <tspan font-style="italic">I</tspan></text>
+        <text class="t-sub" x="366" y="130">harmonic, biharmonic,</text>
+        <text class="t-sub" x="366" y="164">NLM (+ Fourier on STEM)</text></g>
+      <path class="wire" d="M692,145 H742" marker-end="url(#ah)"/>
+      <g><rect class="box" x="744" y="30" width="300" height="230" rx="14"/>
+        <text class="t-main" x="768" y="86">3 · Errors on <tspan font-style="italic">I</tspan></text>
+        <text class="t-sub" x="768" y="130"><tspan font-style="italic">G</tspan> = <tspan font-style="italic">E Eᵀ</tspan>, errors</text>
+        <text class="t-sub" x="768" y="164">divided by range</text></g>
+      <path class="wire" d="M1044,145 H1094" marker-end="url(#ah)"/>
+      <g><rect class="box soft" x="1096" y="30" width="380" height="230" rx="14"/>
+        <text class="t-main" x="1120" y="86">4 · Weights</text>
+        <text class="t-sub" x="1120" y="130">min <tspan font-style="italic">wᵀGw</tspan>/<tspan font-style="italic">d</tspan> + <tspan font-style="italic">λ</tspan>‖<tspan font-style="italic">w</tspan> − 1/<tspan font-style="italic">K</tspan>‖²</text>
+        <text class="t-sub" x="1120" y="164"><tspan font-style="italic">w</tspan> ≥ 0, Σ<tspan font-style="italic">w</tspan> = 1, <tspan font-style="italic">λ</tspan> = 0.02</text></g>
+      <path class="wire" d="M1476,145 H1526" marker-end="url(#ah)"/>
+      <g><rect class="box strong" x="1528" y="30" width="200" height="230" rx="14"/>
+        <text class="t-main t-white" x="1550" y="86">5 · Fill</text>
+        <text class="t-sub t-white" x="1550" y="130"><tspan font-style="italic">μ</tspan> = Σ<tspan font-style="italic">ₖ wₖ mₖ</tspan></text>
+        <text class="t-sub t-white" x="1550" y="164">probes back</text></g>
+    </svg>
+    <ol class="flow page-narrow">
+      <li><b>Hide probes:</b> two masks <i>I</i> from the visible pixels.</li>
+      <li><b>Fill <i>B</i> ∪ <i>I</i>:</b> harmonic, biharmonic, NLM (+ Fourier on STEM).</li>
+      <li><b>Errors on <i>I</i>:</b> <i>G</i> = <i>E Eᵀ</i>, errors divided by the range.</li>
+      <li><b>Weights:</b> min <i>wᵀGw</i>/<i>d</i> + <i>λ</i>‖<i>w</i> − 1/<i>K</i>‖², <i>w</i> ≥ 0, Σ<i>w</i> = 1, <i>λ</i> = 0.02.</li>
+      <li><b>Fill:</b> <i>μ</i> = Σ<sub><i>k</i></sub> <i>w<sub>k</sub> m<sub>k</sub></i>, probes put back.</li>
+    </ol>
+    <div class="two" style="margin-top:10px">
+      <div>
+        <div class="chart-title">NRMSE reduction vs. harmonic <small>· Full, ×10⁻³</small></div>
+        <svg class="chart" id="ch-strong" width="820" height="200" viewBox="0 0 820 200"></svg>
+      </div>
+      <div>
+        <ul class="dots" style="margin-top:6px">
+          <li class="small"><b>Hard choice</b> of the best member already gives <b>78.7 %</b> of the gain; equal weights only 27.8 %.</li>
+          <li class="small">441 of 3,660 cases end with a single positive weight.</li>
+          <li class="small">About 33 × the inference time of harmonic.</li>
+          <li class="small">Loses to harmonic on AFM-height and STEM cutoffs.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="5" data-title="regionweight" data-src="docs/regionweight.md · examples/regionweight.py">
+  <div class="kicker">5 · Combining methods</div>
+  <h1>regionweight: let the weights change with depth</h1>
+  <div class="eq" style="margin-top:14px"><i>ŷ</i>(<i>p</i>) = Σ<sub><i>r</i></sub> <i>π<sub>r</sub></i>(<i>p</i>) Σ<sub><i>j</i></sub> <i>w<sub>rj</sub></i> <i>m<sub>j</sub></i>(<i>p</i>) <span class="lbl">· 3 soft regions <i>r</i>, 5 members <i>m<sub>j</sub></i>, each <i>w<sub>r</sub></i> on the simplex, fitted on probes</span></div>
+  <div class="body" style="margin-top:12px">
+    <div class="two">
+      <div>
+        <div class="chart-title">Region membership π(<i>d</i>) <small>· definition, not data</small></div>
+        <svg class="chart" id="ch-member" width="820" height="390" viewBox="0 0 820 390"></svg>
+        <p class="small" style="margin-top: calc(var(--k) * 12px)">Linear in log(1 + <i>d</i>) between centres 1, 4, 12 px (cutoff: 4, 16, 48 rows behind the last measured row).</p>
+      </div>
+      <div>
+        <div class="chart-title">Where the missing pixels sit <small>· soft mass on <i>H</i>, Train 0</small></div>
+        <div class="legend"><span><i style="background:#7fb2cc"></i>near</span><span><i style="background:#2f7fae"></i>middle</span><span><i style="background:#003d5c"></i>deep</span></div>
+        <svg class="chart" id="ch-mass" width="820" height="320" viewBox="0 0 820 320"></svg>
+        <p class="small">Weights differ by 7.94 percentage points between images of a cell, by 2.96 between regions of one image.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="5" data-title="Gain decomposition" data-src="docs/ regionweight, regionprobe, holeweight, nearweight, nearprobe, cascade, finalmix (.md)">
+  <div class="kicker">5 · Combining methods</div>
+  <h1>Where the ensemble gain comes from, and what did not help</h1>
+  <div class="body">
+    <div class="two">
+      <div>
+        <div class="chart-title">NRMSE gain beyond strongweight, step by step <small>· ×10⁻⁴</small></div>
+        <svg class="chart" id="ch-steps" width="820" height="290" viewBox="0 0 820 290"></svg>
+        <p class="small">0.056302 → 0.055868 → 0.055662 → 0.055503 → 0.055501. Each step is measured after the previous one, so the order matters.</p>
+        <div class="note-box" style="margin-top:12px">Members are highly dependent: the error correlation of harmonic and wavelet on Train 0 was 0.977. A large weight does not prove an isolated benefit.</div>
+      </div>
+      <div>
+        <h3 class="grey">Negative or null results</h3>
+        <table class="t">
+          <tr><th>Idea</th><th>Result</th></tr>
+          <tr><td>Proximity weights (nearweight)</td><td>−0.000014 NRMSE, smaller than its group span 0.000018</td></tr>
+          <tr><td>Probe ring at the hole edge</td><td>+0.000053 NRMSE vs. random probes</td></tr>
+          <tr><td>Train-learned weights as anchor</td><td>STEM cutoff +0.005910 NRMSE (inner check)</td></tr>
+          <tr><td>Cascade patch → harmonic</td><td>worse than harmonic in every fold</td></tr>
+          <tr><td>Extra wavelet stage after a mix</td><td>0.057611 vs. 0.057076, worse in every fold</td></tr>
+          <tr><td>Oracle: depth × structure regions</td><td>&lt; 1 % over one weight per image, stopped</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== 6 · Uncertainty ====================== -->
+<section class="slide" data-section="6" data-title="Calibrating σ" data-src="trustfill/calibration.py · docs/finalists.md · docs/spread.md">
+  <div class="kicker">6 · Uncertainty</div>
+  <h1>σ is a calibrated error size, not a model output</h1>
+  <div class="body">
+    <div class="two">
+      <div>
+        <div class="eq"><i>σ</i>(<i>p</i>) = <i>ρ̂</i>(dataset, mask, bin(<i>d<sub>p</sub></i>)) · <i>R</i><sub>vis</sub></div>
+        <ul class="dots">
+          <li class="small"><i>ρ̂</i>² = mean squared error divided by the visible range, on calibration images; averaged over repeats → images → masks.</li>
+          <li class="small"><i>d<sub>p</sub></i>: Euclidean distance to the nearest visible pixel; bins &lt; 2, 4, 8, 16, 32 and ≥ 32 px.</li>
+          <li class="small"><b>constant</b>: one <i>ρ̂</i> per dataset · <b>mask</b>: per mask type · <b>distance</b>: per mask type and bin.</li>
+          <li class="small">Fewer than 2 calibration groups → fall back to mask, then dataset level. KPFM has one pair per fold.</li>
+          <li class="small">Choice: leave one calibration group out and minimise CRPS; within 0.1 % the simpler kind wins. <b>All 20 decisions: distance.</b></li>
+        </ul>
+      </div>
+      <div>
+        <div class="chart-title">CRPS by calibration kind <small>· Full, identical means</small></div>
+        <div class="legend"><span><i class="dot" style="background:#7fb2cc"></i>constant</span><span><i class="dot" style="background:#2f7fae"></i>mask</span><span><i class="dot" style="background:#003d5c"></i>distance</span></div>
+        <svg class="chart" id="ch-cal" width="820" height="290" viewBox="0 0 820 290"></svg>
+        <p class="small">The mask type alone gives 85–91 % of the CRPS gain from constant to distance. NRMSE is unchanged by construction.</p>
+      </div>
+    </div>
+    <details class="data page-only"><summary>Data table</summary><table class="t" id="tbl-cal"></table></details>
+  </div>
+</section>
+
+<section class="slide" data-section="6" data-title="Coverage vs. distance" data-src="docs/spread.md (Nach Abstand) · docs/finalists_tables.md (Scanabbrüche nach Tiefe)">
+  <div class="kicker">6 · Uncertainty</div>
+  <h1>A constant σ is too wide near data and too narrow far away</h1>
+  <div class="lead">strongweight, coverage of the nominal 90 % interval. Same means, only σ changes.</div>
+  <div class="body" style="margin-top:16px">
+    <div class="legend"><span><i class="dot" style="background:#7fb2cc"></i>constant</span><span><i class="dot" style="background:#2f7fae"></i>mask</span><span><i class="dot" style="background:#003d5c"></i>distance</span><span><i class="ref"></i>90 % target</span></div>
+    <div class="two">
+      <div>
+        <div class="chart-title">By distance to the nearest measurement <small>· all masks</small></div>
+        <svg class="chart" id="ch-covdist" width="820" height="440" viewBox="0 0 820 440"></svg>
+      </div>
+      <div>
+        <div class="chart-title">By depth behind the scan end <small>· 484 cutoffs</small></div>
+        <svg class="chart" id="ch-covdepth" width="820" height="440" viewBox="0 0 820 440"></svg>
+      </div>
+    </div>
+    <p class="small" style="margin-top: calc(var(--k) * 22px)">From row 33 on, distance raises coverage from 67.45 % to 84.35 %, but CRPS there gets slightly worse (0.079504 → 0.079999). Deep cutoffs stay overconfident.</p>
+    <details class="data page-only"><summary>Data tables</summary><table class="t" id="tbl-cov"></table></details>
+  </div>
+</section>
+
+<section class="slide" data-section="6" data-title="Disagreement and case-level calibration" data-src="docs/spreadcal.md · docs/spread.md · docs/audit.md">
+  <div class="kicker">6 · Uncertainty</div>
+  <h1>Disagreement adds little; the global 88.5 % hides two failures</h1>
+  <div class="body">
+    <div class="two">
+      <div>
+        <div class="chart-title">strongweight with six σ variants <small>· Full, identical means</small></div>
+        <svg class="chart" id="ch-spread" width="820" height="420" viewBox="0 0 820 420"></svg>
+        <p class="small">A and B add the per-pixel spread of all or of the active members to the distance σ; P permutes it within distance bins (control). D alone reaches 98.2 % of the CRPS gain from C to B.</p>
+      </div>
+      <div>
+        <div class="chart-title">Per case, strongweight with distance σ</div>
+        <div class="stats" style="--n:2;margin-top:14px">
+          <div class="stat grey"><div class="num">20.5 %</div><div class="txt">of 3,660 cases cover ≤ 80 %: too confident</div></div>
+          <div class="stat grey"><div class="num">32.2 %</div><div class="txt">of cases cover ≥ 99 %: too cautious</div></div>
+        </div>
+        <div class="note-box" style="margin-top:22px">A model-based σ is not automatically better: the native GMRF posterior σ gave CRPS 0.05929 against 0.04179 with distance calibration (isotropic GMRF, standard, 720 cases).</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== 7 · Final blend ====================== -->
+<section class="slide" data-section="7" data-title="The final blend" data-src="team summary, 17.12.2026, not yet in docs/">
+  <div class="kicker">7 · Final blend · team summary, 17.12.2026</div>
+  <h1>Three neural networks and one classical ensemble</h1>
+  <div class="body" style="margin-top:20px">
+    <svg class="diagram" id="dg-blend" width="1728" height="430" viewBox="0 0 1728 430" role="img" aria-label="Final blend of four members with weights per mask type">
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a5562"/></marker></defs>
+      <g><rect class="box" x="0" y="135" width="250" height="160" rx="14"/>
+        <text class="t-main" x="125" y="205" text-anchor="middle">Masked</text>
+        <text class="t-main" x="125" y="240" text-anchor="middle">image</text></g>
+      <path class="wire" d="M250,215 H300"/>
+      <path class="wire" d="M300,50 V380"/>
+      <path class="wire" d="M300,50 H346" marker-end="url(#ah2)"/>
+      <path class="wire" d="M300,160 H346" marker-end="url(#ah2)"/>
+      <path class="wire" d="M300,270 H346" marker-end="url(#ah2)"/>
+      <path class="wire" d="M300,380 H346" marker-end="url(#ah2)"/>
+      <g><rect class="box soft" x="348" y="4" width="660" height="92" rx="10"/>
+        <text class="t-main" x="372" y="42">LaMa</text>
+        <text class="t-sub" x="372" y="78">photos → public microscopy → challenge images</text></g>
+      <g><rect class="box soft" x="348" y="114" width="660" height="92" rx="10"/>
+        <text class="t-main" x="372" y="152">Diffusion</text>
+        <text class="t-sub" x="372" y="188">generative model, details not in the docs</text></g>
+      <g><rect class="box soft" x="348" y="224" width="660" height="92" rx="10"/>
+        <text class="t-main" x="372" y="262">Residual U-Net</text>
+        <text class="t-sub" x="372" y="298">architecture details not in the docs</text></g>
+      <g><rect class="box soft" x="348" y="334" width="660" height="92" rx="10"/>
+        <text class="t-main" x="372" y="372">Classical ensemble</text>
+        <text class="t-sub" x="372" y="408">strongweight (section 5)</text></g>
+      <path class="wire" d="M1008,50 H1060"/>
+      <path class="wire" d="M1008,160 H1060"/>
+      <path class="wire" d="M1008,270 H1060"/>
+      <path class="wire" d="M1008,380 H1060"/>
+      <path class="wire" d="M1060,50 V380"/>
+      <path class="wire" d="M1060,215 H1110" marker-end="url(#ah2)"/>
+      <g><rect class="box" x="1112" y="135" width="290" height="160" rx="14"/>
+        <text class="t-main" x="1257" y="200" text-anchor="middle">Weighted blend</text>
+        <text class="t-sub" x="1257" y="240" text-anchor="middle">weights per mask type</text></g>
+      <path class="wire" d="M1402,215 H1454" marker-end="url(#ah2)"/>
+      <g><rect class="box strong" x="1456" y="135" width="272" height="160" rx="14"/>
+        <text class="t-main t-white" x="1592" y="205" text-anchor="middle">Mean <tspan font-style="italic">μ</tspan></text>
+        <text class="t-sub t-white" x="1592" y="245" text-anchor="middle">σ: see note</text></g>
+    </svg>
+    <ol class="flow page-narrow">
+      <li><b>Masked image</b> goes to four members:
+        <b>LaMa</b> (photos → public microscopy → challenge images), <b>Diffusion</b> and <b>Residual U-Net</b> (details not in the docs), <b>Classical ensemble</b> (strongweight, section 5).</li>
+      <li><b>Weighted blend</b> with weights per mask type.</li>
+      <li><b>Mean <i>μ</i></b>; for σ see the note below.</li>
+    </ol>
+    <div class="stats" style="--n:4;margin-top:24px">
+      <div class="stat"><div class="num">74 %</div><div class="txt">LaMa's weight on lakes</div></div>
+      <div class="stat"><div class="num">62 %</div><div class="txt">LaMa's weight on scan cutoffs</div></div>
+      <div class="stat"><div class="num">72–92 %</div><div class="txt">classical ensemble + diffusion on thin gaps (lines, single pixels)</div></div>
+      <div class="stat grey"><div class="num">small</div><div class="txt">contribution of the residual U-Net</div></div>
+    </div>
+    <div class="note-box" style="margin-top:22px"><b>Not confirmed:</b> how σ is produced for the blend. The repository docs contain no calibration record for it, so we do not guess.</div>
+  </div>
+</section>
+
+<section class="slide" data-section="7" data-title="Blend vs. baselines" data-src="team summary, 17.12.2026 · docs/audit_tables.md (axes_distance) · docs/finalists.md (regionprobe)">
+  <div class="kicker">7 · Final blend · team summary, 17.12.2026</div>
+  <h1>20 % below simple interpolation, 3 % below the best classical mix</h1>
+  <div class="lead">3,660 local cases, 5 folds. Simple interpolation = axes with distance σ; best classical ensemble = regionprobe.</div>
+  <div class="body" style="margin-top:20px">
+    <div class="two">
+      <div>
+        <div class="chart-title">NRMSE <small>· lower is better</small></div>
+        <svg class="chart" id="ch-final-nrmse" width="820" height="210" viewBox="0 0 820 210"></svg>
+        <div class="chart-title" style="margin-top:16px">CRPS <small>· lower is better</small></div>
+        <svg class="chart" id="ch-final-crps" width="820" height="210" viewBox="0 0 820 210"></svg>
+      </div>
+      <div>
+        <div class="stats" style="--n:2">
+          <div class="stat"><div class="num">88.5 %</div><div class="txt">of true values inside the nominal 90 % intervals</div></div>
+          <div class="stat grey"><div class="num">41 %</div><div class="txt">coverage on one hard PFM image: overconfident</div></div>
+        </div>
+        <ul class="dots grey" style="margin-top:26px">
+          <li class="small">In both example cases LaMa alone is practically as good as the blend. The advantage is an <b>average</b> over all cases, never a property of one image.</li>
+          <li class="small">Scan cutoffs and STEM remain hardest.</li>
+          <li class="small">Team numbers are rounded and not yet reproducible from the docs. All numbers are local, not official scores.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="7" data-title="Example images" data-src="local figures in presentation/figures/ (gitignored) · team summary, 17.12.2026">
+  <div class="kicker">7 · Final blend · example</div>
+  <h1 id="ex-title">Example reconstruction (local images)</h1>
+  <div class="lead">Weights shown are those of this single case. Do not read the blend's average advantage off one image.</div>
+  <div class="body" style="margin-top:22px">
+    <div class="imgrow" id="ex-row1"></div>
+    <div class="imgrow" id="ex-row2" style="margin-top:20px"></div>
+    <p class="small" id="ex-note" style="margin-top:12px">Images stay local. Unzip the team's figures into presentation/figures/ to show them here; otherwise placeholders appear.</p>
+  </div>
+</section>
+
+<!-- ====================== 8 · Insights & limits ====================== -->
+<section class="slide" data-section="8" data-title="Insights" data-src="docs/ wavelet, patch, strongweight, regionweight, holeweight, spread, structure, audit_tables (.md)">
+  <div class="kicker">8 · Insights</div>
+  <h1>What we learned</h1>
+  <div class="body">
+    <div class="two">
+      <ul class="dots">
+        <li class="small"><b>Smoothness is most of the story.</b> 93.7 % of wavelet's gain is its harmonic start; smoothing explains 81.8 % of PatchMatch's gain.</li>
+        <li class="small"><b>Choosing beats blending.</b> A hard per-image choice gives 78.7 % of strongweight's gain over harmonic.</li>
+        <li class="small"><b>The image knows best.</b> Probe-based weights beat Train-learned ones (0.055662 vs. 0.056808 NRMSE).</li>
+        <li class="small"><b>Members before regions.</b> Changing the member set gave 67.8 % of regionweight's gain, depth regions 32.2 % (59 % of that on lakes).</li>
+        <li class="small"><b>More probes, not more geometry.</b> Going from 2 to 4 probes explains 98.8 % of holeweight's gain.</li>
+      </ul>
+      <ul class="dots">
+        <li class="small"><b>Distance is the key σ feature.</b> It won all 20 calibration decisions; the mask type alone gives 85–91 % of the CRPS gain.</li>
+        <li class="small"><b>CRPS is flat near the optimum.</b> Judge σ by coverage per distance and per case, not by CRPS alone.</li>
+        <li class="small"><b>Pixels are not structure.</b> In 34 of 2,037 NRMSE wins over harmonic, strongweight worsened a structure measure; all 34 were cutoffs.</li>
+        <li class="small"><b>The error is concentrated.</b> Cutoffs (34.95 %) and lakes (20.34 %) hold most of the remaining NRMSE.</li>
+        <li class="small"><b>Large gaps need learned priors.</b> In the team blend LaMa gets 74 % on lakes and 62 % on cutoffs.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="8" data-title="Limitations" data-src="docs/finalists.md · docs/provenance.md · docs/regionweight.md · docs/finalists_tables.md · docs/fourier.md">
+  <div class="kicker">8 · Limitations</div>
+  <h1>Why these numbers are weaker than they look</h1>
+  <div class="body">
+    <div class="two">
+      <ul class="dots grey">
+        <li class="small"><b>Selection bias.</b> Many comparisons on the same images (#61 alone tried 48 settings, #39 tried 24); later ideas came from earlier results. Group spans do not capture this.</li>
+        <li class="small"><b>STEM provenance.</b> 19 tiles from only 2 frames (15 + 4); at least 11 of 19 validation tiles share a frame with Train and Calibration.</li>
+        <li class="small"><b>Fold 0 is atypical</b> for STEM: lattice fits in only 9 of 120 cases.</li>
+        <li class="small"><b>Spans are not confidence intervals.</b> Leaving out a group re-averages but does not refit.</li>
+      </ul>
+      <ul class="dots grey">
+        <li class="small"><b>Artificial gaps.</b> We score on gaps <i>H</i> in measured areas, normalised by the range before <i>H</i>; the real gaps <i>M</i> may behave differently.</li>
+        <li class="small"><b>σ transfer.</b> On the originals only <i>M</i> is hidden, so the visible range grows (mean +9.40 % over 610 cutoffs) and σ with it.</li>
+        <li class="small"><b>KPFM</b> has one calibration pair per fold, so its 300 cases use a constant σ.</li>
+        <li class="small"><b>Local ≠ official.</b> The final-blend numbers come from a team summary; its σ method is unconfirmed.</li>
+      </ul>
+    </div>
+    <div class="note-box blue" style="margin-top:18px"><b>Open questions:</b> how the blend's σ is calibrated · whether deep-cutoff coverage can reach 90 % · a frame-level STEM split · structure-aware metrics for walls, grains and lattices.</div>
+  </div>
+</section>
+
+<!-- ====================== 9 · Glossary ====================== -->
+<section class="slide" data-section="9" data-title="Glossary" data-src="docs/EVALUATION.md · docs/OFFLINE.md · this deck">
+  <div class="kicker">9 · Glossary</div>
+  <h1>Terms used in this deck</h1>
+  <div class="body">
+    <dl class="gl" id="glossary"></dl>
+  </div>
+</section>
+
+</div>
+
+<!-- Local, gitignored example figures (optional). Defines window.TRUSTFILL_FIGURES if present. -->
+<script src="../figures/figures.js"></script>
+<script>
+(function () {
+  "use strict";
+  var COL = { ctx: "#9aa5b1", learn: "#7fb2cc", self: "#006699", final: "#003d5c", C: "#7fb2cc", M: "#2f7fae", D: "#003d5c" };
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+  function svgSet(id, html) { var el = document.getElementById(id); el.innerHTML = html; return el; }
+
+  /* ================= DATA (every value from the cited doc) ================= */
+  // docs/finalists.md ("Was wird abgegeben?"): original images per dataset x mask type
+  var MASKS = ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"];
+  var MASKS_SHORT = ["scan lines", "random lines", "lakes", "blobs", "single pixels", "cutoff"];
+  var DATASETS = ["AFM height", "PFM amplitude", "Topography", "KPFM", "STEM"];
+  var COUNTS = [[4,4,4,3,3,3],[4,4,4,3,3,3],[9,9,9,8,8,8],[2,2,2,2,1,1],[4,3,3,3,3,3]];
+
+  // docs/audit_tables.md, Folds, Full (3,660 cases), constant calibration: [NRMSE, CRPS]
+  var SINGLE = [
+    { n: "wavelet", v: [0.059252, 0.037683], hl: true },
+    { n: "harmonic", v: [0.060021, 0.037980], hl: true },
+    { n: "PatchMatch", v: [0.062294, 0.039975] },
+    { n: "smoothing (control)", v: [0.062635, 0.040655] },
+    { n: "GMRF aniso", v: [0.063281, 0.041407] },
+    { n: "NLM", v: [0.064021, 0.041456] },
+    { n: "biharmonic", v: [0.064528, 0.042003] },
+    { n: "TV", v: [0.066029, 0.041488] },
+    { n: "axes (reference)", v: [0.066813, 0.043166] },
+    { n: "linear (columns)", v: [0.081666, 0.050209] },
+    { n: "median", v: [0.133443, 0.077906] }
+  ];
+
+  // docs/audit_tables.md, "Wo der Restfehler liegt": dataset, mask, cases, best single, its NRMSE, SW NRMSE, share %
+  var CELLS = [
+    ["STEM","cutoff",95,"wavelet",0.144393,0.145554,8.62],["KPFM","cutoff",50,"wavelet",0.121641,0.120063,7.11],
+    ["Topography","cutoff",255,"wavelet",0.120991,0.119642,7.08],["PFM amplitude","cutoff",105,"wavelet",0.110304,0.109211,6.47],
+    ["AFM height","cutoff",105,"wavelet",0.094911,0.095849,5.67],["KPFM","lakes",50,"GMRF",0.090097,0.087658,5.19],
+    ["PFM amplitude","lakes",105,"wavelet",0.078994,0.077635,4.60],["STEM","lakes",95,"Fourier",0.079995,0.076076,4.50],
+    ["STEM","scan_lines",95,"Fourier",0.072357,0.072289,4.28],["Topography","lakes",255,"GMRF",0.072527,0.071709,4.25],
+    ["STEM","random_lines",95,"Fourier",0.071878,0.071423,4.23],["STEM","blobs",95,"NLM",0.072601,0.070687,4.18],
+    ["STEM","dropped_pixels",95,"Fourier",0.069763,0.069083,4.09],["PFM amplitude","blobs",105,"GMRF",0.057268,0.054440,3.22],
+    ["KPFM","scan_lines",50,"wavelet",0.053296,0.052868,3.13],["PFM amplitude","scan_lines",105,"GMRF",0.048982,0.047708,2.82],
+    ["KPFM","blobs",50,"GMRF",0.045490,0.046476,2.75],["PFM amplitude","random_lines",105,"GMRF",0.044855,0.043327,2.57],
+    ["KPFM","random_lines",50,"wavelet",0.042064,0.040609,2.40],["PFM amplitude","dropped_pixels",105,"GMRF",0.033789,0.033986,2.01],
+    ["AFM height","lakes",105,"GMRF",0.031349,0.030427,1.80],["Topography","scan_lines",255,"GMRF",0.028679,0.028521,1.69],
+    ["Topography","blobs",255,"GMRF",0.027356,0.028416,1.68],["KPFM","dropped_pixels",50,"GMRF",0.027212,0.027278,1.61],
+    ["Topography","random_lines",255,"GMRF",0.018331,0.018482,1.09],["AFM height","blobs",105,"GMRF",0.012000,0.012692,0.75],
+    ["AFM height","scan_lines",105,"GMRF",0.010735,0.011063,0.65],["Topography","dropped_pixels",255,"GMRF",0.009577,0.010423,0.62],
+    ["AFM height","random_lines",105,"GMRF",0.009087,0.009419,0.56],["AFM height","dropped_pixels",105,"GMRF",0.005190,0.006048,0.36]
+  ];
+
+  // Full NRMSE of combinations: docs/audit_tables.md (Folds), docs/finalists.md, docs/gmrfpair.md
+  var COMBINE = [
+    { n: "axes (reference)", v: 0.066813, k: "ctx" },
+    { n: "harmonic", v: 0.060021, k: "ctx" },
+    { n: "wavelet", v: 0.059252, k: "ctx" },
+    { n: "cascade patch → harmonic", v: 0.060246, k: "ctx" },
+    { n: "lookup per cell", v: 0.060350, k: "learn" },
+    { n: "selector per image", v: 0.060022, k: "learn" },
+    { n: "pixel weights (network)", v: 0.058245, k: "learn" },
+    { n: "fixed weights", v: 0.057541, k: "learn" },
+    { n: "fixed + GMRF, wavelet", v: 0.057076, k: "learn" },
+    { n: "SW members, equal mean", v: 0.058987, k: "ctx" },
+    { n: "SW hard choice", v: 0.057093, k: "self" },
+    { n: "strongweight (SW)", v: 0.056302, k: "self" },
+    { n: "SW + fitted GMRF share", v: 0.056017, k: "learn" },
+    { n: "regionweight", v: 0.055662, k: "self" },
+    { n: "regionprobe", v: 0.055503, k: "self" }
+  ];
+  var COMBINE_SRC = {
+    "SW + fitted GMRF share": "gmrfpair, docs/gmrfpair.md",
+    "fixed + GMRF, wavelet": "finalmix B, docs/finalmix.md",
+    "regionweight": "docs/regionweight.md: three depth regions, 2 probes",
+    "regionprobe": "docs/regionprobe.md: three depth regions, 4 probes"
+  };
+
+  // docs/strongweight.md: NRMSE reduction vs harmonic (0.060021)
+  var STRONG = [
+    { n: "equal mean", v: 0.060021 - 0.058987, share: 27.8 },
+    { n: "hard choice", v: 0.060021 - 0.057093, share: 78.7 },
+    { n: "soft mix (SW)", v: 0.060021 - 0.056302, share: 100 }
+  ];
+  // docs/regionweight.md (soft mass on H, Train 0): near, middle, deep in % (0 = "< 0.1 %")
+  var MASS = [["single pixels",99.5,0.5,0.0],["random lines",90.2,9.8,0.0],["scan lines",82.3,17.0,0.6],["blobs",64.2,34.9,0.8],["lakes",25.5,46.2,28.3],["cutoff",11.1,26.0,62.9]];
+  // gain steps, NRMSE x 1e-4: docs/regionweight.md, docs/regionprobe.md, docs/holeweight.md
+  var STEPS = [
+    { n: "member set", d: "new member set, one weight per image", v: 4.337, src: "docs/regionweight.md: 0.0004337" },
+    { n: "depth regions", d: "three soft depth regions", v: 2.059, src: "docs/regionweight.md: 0.0002059" },
+    { n: "4 probes", d: "four instead of two probes", v: 1.592, src: "docs/regionprobe.md: 0.0001592" },
+    { n: "hole groups", d: "weights per hole group", v: 0.0187, src: "docs/holeweight.md: 0.05550327 → 0.05550140" }
+  ];
+  // calibration CRPS (docs/spread.md): constant, mask, distance
+  var CAL = [["axes",0.043166,0.040647,0.040400],["harmonic",0.037980,0.036117,0.035791],["strongweight",0.036240,0.033999,0.033620]];
+  // coverage by distance, strongweight (docs/spread.md): C, M, D
+  var COVDIST = { x: ["< 2", "2–4", "4–8", "8–16", "16–32", "≥ 32"], C: [97.44,94.93,90.72,81.63,74.33,67.61], M: [93.28,89.05,85.58,79.03,77.70,82.78], D: [89.96,89.28,87.14,81.49,80.61,84.51] };
+  // coverage by cutoff depth, strongweight (docs/finalists_tables.md), same 484 cutoffs
+  var COVDEPTH = { x: ["1–4", "5–8", "9–16", "17–32", "≥ 33"], C: [91.55,81.33,74.75,70.75,67.45], M: [96.07,91.25,88.20,85.31,82.62], D: [89.42,86.30,86.10,85.17,84.35] };
+  // σ variants for strongweight (docs/spreadcal.md): CRPS, coverage %
+  var SPREAD = [["C constant",0.036240,91.77],["M mask",0.033999,88.96],["D distance",0.033620,88.53],["A + spread, all",0.033580,89.54],["B + spread, active",0.033572,89.27],["P permuted (control)",0.033638,89.38]];
+  // team summary 17.12.2026 and docs
+  var FINAL = [
+    { n: "simple interpolation", v: [0.0668, 0.0404], k: "ctx", src: "axes_distance, docs/audit_tables.md: 0.066813 / 0.040400" },
+    { n: "best classical ensemble", v: [0.0555, 0.0332], k: "self", src: "regionprobe, docs/finalists.md: 0.055503 / 0.033162" },
+    { n: "final blend", v: [0.0537, 0.0322], k: "final", src: "team summary, 17.12.2026" }
+  ];
+
+  /* ================= generic chart helpers ================= */
+  function barPath(x0, y, len, t) {
+    var r = Math.min(4, len, t / 2);
+    return "M" + x0 + "," + y + " H" + (x0 + len - r) + " A" + r + "," + r + " 0 0 1 " + (x0 + len) + "," + (y + r) +
+      " V" + (y + t - r) + " A" + r + "," + r + " 0 0 1 " + (x0 + len - r) + "," + (y + t) + " H" + x0 + " Z";
+  }
+  function niceTicks(lo, hi, n) {
+    var step = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(step))), m = step / p;
+    step = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p;
+    var out = []; for (var v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  // Horizontal bars from zero. rows: {n, v, color, tip, bold}
+  function hbar(id, rows, o) {
+    var W = o.w, lw = o.labelW, top = o.top || 6, rh = o.rowH || 46, t = Math.min(24, rh - 18);
+    var x0 = lw + 16, plotW = W - x0 - (o.valW || 130), max = o.max;
+    var s = "", ticks = o.ticks || niceTicks(0, max, 4), bottom = top + rows.length * rh;
+    ticks.forEach(function (tv) {
+      var x = x0 + tv / max * plotW;
+      s += '<line class="gridl" x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + bottom + '"/>';
+      s += '<text class="ax" x="' + x + '" y="' + (bottom + 30) + '" text-anchor="middle">' + (o.tickFmt ? o.tickFmt(tv) : tv) + '</text>';
+    });
+    s += '<line class="axisl" x1="' + x0 + '" x2="' + x0 + '" y1="' + top + '" y2="' + bottom + '"/>';
+    rows.forEach(function (r, i) {
+      var y = top + i * rh, by = y + (rh - t) / 2, len = Math.max(r.v / max * plotW, 1);
+      s += '<g data-tip="' + esc(r.tip || (r.n + ": " + r.v)) + '">';
+      s += '<rect class="hit" x="0" y="' + y + '" width="' + W + '" height="' + rh + '"/>';
+      s += '<text class="lab' + (r.bold ? " b" : "") + '" x="' + lw + '" y="' + (y + rh / 2 + 8) + '" text-anchor="end">' + esc(r.n) + '</text>';
+      s += '<path class="mk" d="' + barPath(x0, by, len, t) + '" fill="' + r.color + '"/>';
+      s += '<text class="val" x="' + (x0 + len + 10) + '" y="' + (y + rh / 2 + 8) + '">' + (o.valFmt ? o.valFmt(r.v, r) : r.v) + '</text>';
+      s += '</g>';
+    });
+    svgSet(id, s);
+  }
+  // Dot plot on a non-zero axis. rows: {n, pts:[{v,color,tip}], bold, end, endV}
+  function dots(id, rows, o) {
+    var W = o.w, lw = o.labelW, top = o.top || 6, rh = o.rowH || 42;
+    var x0 = lw + 24, x1 = W - (o.right || 30), lo = o.min, hi = o.max;
+    function X(v) { return x0 + (v - lo) / (hi - lo) * (x1 - x0); }
+    var s = "", bottom = top + rows.length * rh, ticks = o.ticks || niceTicks(lo, hi, 4);
+    ticks.forEach(function (tv) {
+      var x = X(tv);
+      s += '<line class="gridl" x1="' + x + '" x2="' + x + '" y1="' + top + '" y2="' + bottom + '"/>';
+      s += '<text class="ax" x="' + x + '" y="' + (bottom + 30) + '" text-anchor="middle">' + (o.tickFmt ? o.tickFmt(tv) : tv) + '</text>';
+    });
+    rows.forEach(function (r, i) {
+      var y = top + i * rh + rh / 2;
+      s += '<line class="gridl" x1="' + x0 + '" x2="' + x1 + '" y1="' + y + '" y2="' + y + '"/>';
+      s += '<text class="lab' + (r.bold ? " b" : "") + '" x="' + lw + '" y="' + (y + 8) + '" text-anchor="end">' + esc(r.n) + '</text>';
+      if (r.pts.length > 1) {
+        var vs = r.pts.map(function (p) { return X(p.v); });
+        s += '<line x1="' + Math.min.apply(null, vs) + '" x2="' + Math.max.apply(null, vs) + '" y1="' + y + '" y2="' + y + '" stroke="#b8c1ca" stroke-width="2"/>';
+      }
+      r.pts.forEach(function (p) {
+        s += '<g data-tip="' + esc(p.tip) + '"><circle class="hit" cx="' + X(p.v) + '" cy="' + y + '" r="16"/>' +
+          '<circle class="mk" cx="' + X(p.v) + '" cy="' + y + '" r="9" fill="' + p.color + '" stroke="#fff" stroke-width="2"/></g>';
+      });
+      if (r.end) s += '<text class="val" x="' + (X(r.endV) + 18) + '" y="' + (y + 8) + '">' + r.end + '</text>';
+    });
+    svgSet(id, s);
+  }
+  // Line chart over ordered categories with a reference line
+  function lines(id, o) {
+    var W = o.w, H = o.h, l = o.left || 90, r = o.right || 30, t = o.top || 20, b = o.bottom || 74;
+    var n = o.x.length, lo = o.min, hi = o.max;
+    function X(i) { return l + (i + 0.5) / n * (W - l - r); }
+    function Y(v) { return t + (hi - v) / (hi - lo) * (H - t - b); }
+    var s = "";
+    niceTicks(lo, hi, 4).forEach(function (tv) {
+      s += '<line class="gridl" x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(tv) + '" y2="' + Y(tv) + '"/>';
+      s += '<text class="ax" x="' + (l - 12) + '" y="' + (Y(tv) + 8) + '" text-anchor="end">' + tv + (o.unit || "") + '</text>';
+    });
+    s += '<line class="axisl" x1="' + l + '" x2="' + (W - r) + '" y1="' + (H - b) + '" y2="' + (H - b) + '"/>';
+    o.x.forEach(function (c, i) { s += '<text class="ax" x="' + X(i) + '" y="' + (H - b + 30) + '" text-anchor="middle">' + c + '</text>'; });
+    if (o.xlabel) s += '<text class="ax" x="' + ((l + W - r) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + o.xlabel + '</text>';
+    if (o.ref !== undefined) s += '<line class="refl" x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(o.ref) + '" y2="' + Y(o.ref) + '"/>';
+    o.series.forEach(function (se) {
+      var d = se.v.map(function (v, i) { return (i ? "L" : "M") + X(i) + "," + Y(v); }).join(" ");
+      s += '<path d="' + d + '" fill="none" stroke="' + se.color + '" stroke-width="' + (se.w || 2) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+    });
+    o.series.forEach(function (se) {
+      se.v.forEach(function (v, i) {
+        s += '<g data-tip="' + esc(se.name + " · " + o.x[i] + (o.xunit || "") + "\n" + (o.tipFmt ? o.tipFmt(v) : v)) + '"><circle class="hit" cx="' + X(i) + '" cy="' + Y(v) + '" r="15"/>' +
+          '<circle class="mk" cx="' + X(i) + '" cy="' + Y(v) + '" r="6" fill="' + se.color + '" stroke="#fff" stroke-width="2"/></g>';
+      });
+    });
+    svgSet(id, s);
+  }
+  function table(id, head, rows) {
+    var el = document.getElementById(id); if (!el) return;
+    el.innerHTML = "<tr>" + head.map(function (h, i) { return "<th" + (i ? ' class="num"' : "") + ">" + h + "</th>"; }).join("") + "</tr>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (c, i) { return "<td" + (i ? ' class="num"' : "") + ">" + c + "</td>"; }).join("") + "</tr>"; }).join("");
+  }
+
+  /* ================= Slide content builders ================= */
+  // Schematic pixel grid: M lake, H blob, I probes
+  (function () {
+    var N = 16, c = 28, gap = 2, oy = 4, s = "";
+    function inM(r, q) { return (r - 4) * (r - 4) / 6 + (q - 4) * (q - 4) / 9 <= 1; }
+    function inH(r, q) { return (r - 10) * (r - 10) / 8 + (q - 11) * (q - 11) / 6 <= 1; }
+    var probes = { "2,12": 1, "3,13": 1, "6,9": 1, "13,3": 1, "14,6": 1, "12,14": 1, "8,1": 1, "1,7": 1, "15,11": 1 };
+    for (var r = 0; r < N; r++) for (var q = 0; q < N; q++) {
+      var k = inM(r, q) ? "M" : inH(r, q) ? "H" : probes[r + "," + q] ? "I" : "v";
+      s += '<rect class="' + k + '" x="' + (q * (c + gap)) + '" y="' + (oy + r * (c + gap)) + '" width="' + c + '" height="' + c + '" rx="3"/>';
+    }
+    var tx = N * (c + gap) + 34, ink = "#1f2933", soft = "#4a5562";
+    var T = [[110, 26, ink, "B = M ∪ H"], [146, 24, soft, "hidden from"], [178, 24, soft, "the method"],
+             [270, 26, ink, "scored on H"], [306, 24, soft, "(locally)"],
+             [398, 26, ink, "I: probes"], [434, 24, soft, "hidden again"], [466, 24, soft, "inside ensembles"]];
+    T.forEach(function (t) { s += '<text x="' + tx + '" y="' + t[0] + '" font-size="' + t[1] + '" fill="' + t[2] + '">' + t[3] + '</text>'; });
+    svgSet("px-schematic", s);
+  })();
+
+  // counts table
+  (function () {
+    var h = '<div class="h"></div>' + MASKS_SHORT.map(function (m) { return '<div class="h">' + m.replace(" ", "<br>") + '</div>'; }).join("") + '<div class="h">sum</div>';
+    DATASETS.forEach(function (d, i) {
+      h += '<div class="rh">' + d + '</div>' + COUNTS[i].map(function (v, j) { return '<div class="c" data-tip="' + esc(d + " · " + MASKS_SHORT[j] + ": " + v + " original images") + '">' + v + '</div>'; }).join("") +
+        '<div class="tot">' + COUNTS[i].reduce(function (a, b) { return a + b; }, 0) + '</div>';
+    });
+    document.getElementById("counts").innerHTML = h;
+  })();
+
+  // CRPS and coverage curves (computed): r(t) = sqrt(2) sqrt(1+t^2) - t ; cov(t) = 2 Phi(1.645 t) - 1
+  function erf(x) { // Abramowitz-Stegun 7.1.26
+    var sg = x < 0 ? -1 : 1; x = Math.abs(x);
+    var t = 1 / (1 + 0.3275911 * x);
+    var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return sg * y;
+  }
+  function crpsRel(t) { return Math.SQRT2 * Math.sqrt(1 + t * t) - t; }
+  function cov90(t) { return erf(1.645 * t / Math.SQRT2); }
+  function curve(id, f, o) {
+    var W = 820, H = 440, l = 100, r = 30, t = 20, b = 80, lo = o.min, hi = o.max, xmax = 3;
+    function X(v) { return l + v / xmax * (W - l - r); }
+    function Y(v) { return t + (hi - v) / (hi - lo) * (H - t - b); }
+    var s = "";
+    o.yt.forEach(function (tv) {
+      s += '<line class="gridl" x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(tv) + '" y2="' + Y(tv) + '"/>';
+      s += '<text class="ax" x="' + (l - 12) + '" y="' + (Y(tv) + 8) + '" text-anchor="end">' + o.yf(tv) + '</text>';
+    });
+    [0, 0.5, 1, 1.5, 2, 2.5, 3].forEach(function (tv) {
+      s += '<text class="ax" x="' + X(tv) + '" y="' + (H - b + 30) + '" text-anchor="middle">' + tv + '</text>';
+    });
+    s += '<line class="axisl" x1="' + l + '" x2="' + (W - r) + '" y1="' + (H - b) + '" y2="' + (H - b) + '"/>';
+    s += '<text class="ax" x="' + ((l + W - r) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">t = reported σ / true error spread</text>';
+    s += '<line class="refl" x1="' + X(1) + '" x2="' + X(1) + '" y1="' + t + '" y2="' + (H - b) + '"/>';
+    if (o.ref !== undefined) s += '<line class="refl" x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(o.ref) + '" y2="' + Y(o.ref) + '"/>';
+    var d = ""; for (var i = 0; i <= 300; i++) { var tv = 0.02 + i * (xmax - 0.02) / 300; d += (i ? "L" : "M") + X(tv).toFixed(1) + "," + Y(f(tv)).toFixed(1); }
+    s += '<path d="' + d + '" fill="none" stroke="#006699" stroke-width="2.5"/>';
+    o.marks.forEach(function (m) {
+      var v = f(m), left = m < 1 || (o.leftOf && o.leftOf(m));
+      s += '<g data-tip="' + esc("t = " + m + "\n" + o.tf(v)) + '"><circle class="hit" cx="' + X(m) + '" cy="' + Y(v) + '" r="16"/><circle class="mk" cx="' + X(m) + '" cy="' + Y(v) + '" r="7" fill="#003d5c" stroke="#fff" stroke-width="2"/></g>';
+      s += '<text class="val" x="' + (X(m) + (left ? -16 : 16)) + '" y="' + (Y(v) + o.lblDy(m)) + '" text-anchor="' + (left ? "end" : "start") + '">' + o.lf(v) + '</text>';
+    });
+    svgSet(id, s);
+  }
+  curve("ch-crps-curve", crpsRel, { min: 0.95, max: 1.6, yt: [1, 1.1, 1.2, 1.3, 1.4, 1.5], yf: function (v) { return "×" + v.toFixed(1); },
+    marks: [0.75, 1, 1.5], tf: function (v) { return "E[CRPS] = ×" + v.toFixed(3) + " of the optimum"; }, lf: function (v) { return "×" + v.toFixed(3); },
+    lblDy: function (m) { return m === 1 ? 36 : -16; } });
+  curve("ch-cov-curve", cov90, { min: 0, max: 1, yt: [0, 0.25, 0.5, 0.75, 1], yf: function (v) { return Math.round(v * 100) + " %"; }, ref: 0.9,
+    marks: [0.5, 0.75, 1.5], tf: function (v) { return "coverage = " + (v * 100).toFixed(1) + " %"; }, lf: function (v) { return (v * 100).toFixed(0) + " %"; },
+    leftOf: function () { return false; }, lblDy: function (m) { return m === 1.5 ? 34 : 8; } });
+
+  // fold rotation grid
+  (function () {
+    var h = '<div class="h"></div>' + ["A", "B", "C", "D", "E"].map(function (g) { return '<div class="h">' + g + '</div>'; }).join("");
+    for (var k = 0; k < 5; k++) {
+      h += '<div class="rh">fold ' + k + (k === 0 ? " · standard" : "") + '</div>';
+      for (var g = 0; g < 5; g++) {
+        var role = g === k ? "V" : g === (k + 1) % 5 ? "C" : "T";
+        h += '<div class="' + role + '" data-tip="' + esc("fold " + k + ", group " + "ABCDE"[g] + ": " + { V: "validation", C: "calibration", T: "train" }[role]) + '">' + role + '</div>';
+      }
+    }
+    document.getElementById("folds").innerHTML = h;
+  })();
+  // 94 groups segmented bar (docs/provenance.md)
+  (function () {
+    var G = [["Topography", 51, "#003d5c"], ["AFM / PFM", 19, "#006699"], ["STEM tiles", 19, "#2f7fae"], ["KPFM pairs", 5, "#7fb2cc"]];
+    document.getElementById("groups-seg").innerHTML = G.map(function (g) {
+      return '<div style="flex:' + g[1] + ';background:' + g[2] + '" data-tip="' + esc(g[0] + ": " + g[1] + " groups") + '">' + (g[1] >= 10 ? g[1] : "") + '</div>';
+    }).join("");
+    document.getElementById("groups-legend").innerHTML = G.map(function (g) { return '<span><i style="background:' + g[2] + '"></i>' + g[0] + " " + g[1] + '</span>'; }).join("");
+  })();
+
+  // single methods
+  (function () {
+    function rows(j) {
+      return SINGLE.map(function (r) {
+        return { n: r.n, v: r.v[j], color: r.hl ? COL.self : COL.ctx, bold: r.hl,
+          tip: r.n + "\nNRMSE " + r.v[0].toFixed(6) + "\nCRPS " + r.v[1].toFixed(6) + "\nFull, 3,660 cases, constant σ" };
+      });
+    }
+    var o = { w: 820, labelW: 250, rowH: 42, valW: 110, tickFmt: function (v) { return v.toFixed(2); }, valFmt: function (v) { return v.toFixed(4); } };
+    hbar("ch-single-nrmse", rows(0), Object.assign({ max: 0.14, ticks: [0, 0.05, 0.1] }, o));
+    hbar("ch-single-crps", rows(1), Object.assign({ max: 0.08, ticks: [0, 0.02, 0.04, 0.06, 0.08] }, o));
+    table("tbl-single", ["Method", "NRMSE", "CRPS (constant)"], SINGLE.map(function (r) { return [r.n, r.v[0].toFixed(6), r.v[1].toFixed(6)]; }));
+  })();
+
+  // heatmap of residual shares
+  (function () {
+    var W = 920, lw = 190, top = 70, cw = (W - lw) / 6, ch = 76, s = "";
+    var map = {}; CELLS.forEach(function (c) { map[c[0] + "|" + c[1]] = c; });
+    var maxS = 8.62;
+    function color(f) { var a = [0xd9, 0xe8, 0xf1], b = [0x00, 0x3d, 0x5c]; return "rgb(" + a.map(function (x, i) { return Math.round(x + (b[i] - x) * f); }).join(",") + ")"; }
+    MASKS_SHORT.forEach(function (m, j) {
+      var parts = m.split(" "), cx = lw + j * cw + cw / 2;
+      s += '<text class="ax" x="' + cx + '" y="' + (parts.length > 1 ? 26 : 56) + '" text-anchor="middle">' + parts[0] + '</text>';
+      if (parts.length > 1) s += '<text class="ax" x="' + cx + '" y="56" text-anchor="middle">' + parts[1] + '</text>';
+    });
+    DATASETS.forEach(function (d, i) {
+      s += '<text class="lab" x="' + (lw - 14) + '" y="' + (top + i * ch + ch / 2 + 8) + '" text-anchor="end">' + d + '</text>';
+      MASKS.forEach(function (m, j) {
+        var c = map[d + "|" + m], x = lw + j * cw, y = top + i * ch, f = Math.pow(c[6] / maxS, 0.8);
+        var dlt = c[5] - c[4];
+        var tip = d + " · " + MASKS_SHORT[j] + " (" + c[2] + " cases)\nshare of SW NRMSE " + c[6].toFixed(2) + " %\nstrongweight " + c[5].toFixed(6) +
+          "\nbest single: " + c[3] + " " + c[4].toFixed(6) + "\nSW − single " + (dlt >= 0 ? "+" : "−") + Math.abs(dlt).toFixed(6);
+        var txt = f > 0.45 ? "#ffffff" : "#1f2933";
+        s += '<g data-tip="' + esc(tip) + '"><rect class="mk" x="' + (x + 1) + '" y="' + (y + 1) + '" width="' + (cw - 2) + '" height="' + (ch - 2) + '" rx="4" fill="' + color(f) + '"/>';
+        s += '<text class="cellt" x="' + (x + cw / 2) + '" y="' + (y + 32) + '" style="fill:' + txt + '">' + c[3] + '</text>';
+        s += '<text class="cellt" x="' + (x + cw / 2) + '" y="' + (y + 62) + '" style="fill:' + txt + '">' + c[6].toFixed(1) + ' %</text></g>';
+      });
+    });
+    svgSet("ch-heat", s);
+    var sums = MASKS.map(function (m, j) { return { n: MASKS_SHORT[j], v: CELLS.filter(function (c) { return c[1] === m; }).reduce(function (a, c) { return a + c[6]; }, 0) }; });
+    sums.sort(function (a, b) { return b.v - a.v; });
+    hbar("ch-maskshare", sums.map(function (r) {
+      var hi = r.n === "cutoff" || r.n === "lakes";
+      return { n: r.n, v: r.v, color: hi ? COL.self : COL.ctx, bold: hi, tip: r.n + ": " + r.v.toFixed(2) + " % of strongweight's NRMSE\n(sum of five rounded cell shares)" };
+    }), { w: 700, labelW: 170, rowH: 44, max: 40, ticks: [0, 10, 20, 30, 40], valW: 110, tickFmt: function (v) { return v + " %"; }, valFmt: function (v) { return v.toFixed(1) + " %"; } });
+    table("tbl-heat", ["Dataset · mask", "cases", "best single", "its NRMSE", "SW NRMSE", "share"], CELLS.map(function (c) {
+      return [c[0] + " · " + c[1], c[2], c[3], c[4].toFixed(6), c[5].toFixed(6), c[6].toFixed(2) + " %"];
+    }));
+  })();
+
+  // combination ladder (dot plot)
+  dots("ch-combine", COMBINE.map(function (r) {
+    return { n: r.n, bold: r.k === "self" && r.n !== "SW hard choice", end: r.v.toFixed(4), endV: r.v,
+      pts: [{ v: r.v, color: COL[r.k], tip: r.n + "\nFull NRMSE " + r.v.toFixed(6) + "\n" + (COMBINE_SRC[r.n] || "docs/audit_tables.md") }] };
+  }), { w: 920, labelW: 320, rowH: 41, min: 0.054, max: 0.068, ticks: [0.054, 0.058, 0.062, 0.066], tickFmt: function (v) { return v.toFixed(3); }, right: 110 });
+  table("tbl-combine", ["Method", "Full NRMSE"], COMBINE.map(function (r) { return [r.n, r.v.toFixed(6)]; }));
+
+  // strongweight decomposition
+  hbar("ch-strong", STRONG.map(function (r) {
+    return { n: r.n, v: r.v * 1000, share: r.share, color: r.share === 100 ? COL.self : COL.ctx, bold: r.share === 100, tip: r.n + "\nNRMSE reduction " + r.v.toFixed(6) + "\n" + r.share + " % of the full gain" };
+  }), { w: 820, labelW: 220, rowH: 46, max: 4, ticks: [0, 1, 2, 3, 4], valW: 180, valFmt: function (v, r) { return v.toFixed(2) + " (" + Math.round(r.share) + " %)"; } });
+
+  // membership functions (definition)
+  (function () {
+    var W = 820, H = 390, l = 80, r = 30, t = 46, b = 80, c = [1, 4, 12], dmax = 40;
+    function L(d) { return Math.log(1 + d); }
+    function X(d) { return l + (L(d) - L(1)) / (L(dmax) - L(1)) * (W - l - r); }
+    function Y(v) { return t + (1 - v) * (H - t - b); }
+    function pi(k, d) {
+      var u = L(d), a = c.map(L);
+      if (u <= a[0]) return k === 0 ? 1 : 0;
+      if (u >= a[2]) return k === 2 ? 1 : 0;
+      var j = u < a[1] ? 0 : 1, f = (u - a[j]) / (a[j + 1] - a[j]);
+      return k === j ? 1 - f : k === j + 1 ? f : 0;
+    }
+    var s = "";
+    [0, 0.5, 1].forEach(function (tv) {
+      s += '<line class="gridl" x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(tv) + '" y2="' + Y(tv) + '"/>';
+      s += '<text class="ax" x="' + (l - 12) + '" y="' + (Y(tv) + 8) + '" text-anchor="end">' + tv + '</text>';
+    });
+    [1, 2, 4, 8, 12, 20, 40].forEach(function (d) { s += '<text class="ax" x="' + X(d) + '" y="' + (H - b + 30) + '" text-anchor="middle">' + d + '</text>'; });
+    s += '<line class="axisl" x1="' + l + '" x2="' + (W - r) + '" y1="' + (H - b) + '" y2="' + (H - b) + '"/>';
+    s += '<text class="ax" x="' + ((l + W - r) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">distance d to nearest measurement (px, log scale)</text>';
+    var names = ["near", "middle", "deep"], cols = [COL.C, COL.M, COL.D];
+    for (var k = 0; k < 3; k++) {
+      var d = ""; for (var i = 0; i <= 200; i++) { var dv = Math.exp(L(1) + i / 200 * (L(dmax) - L(1))) - 1; d += (i ? "L" : "M") + X(dv).toFixed(1) + "," + Y(pi(k, dv)).toFixed(1); }
+      s += '<path d="' + d + '" fill="none" stroke="' + cols[k] + '" stroke-width="3"/>';
+      s += '<g data-tip="' + esc(names[k] + " region, centre " + c[k] + " px (cutoff: " + [4, 16, 48][k] + " rows)") + '"><circle class="hit" cx="' + X(c[k]) + '" cy="' + Y(1) + '" r="16"/><circle class="mk" cx="' + X(c[k]) + '" cy="' + Y(1) + '" r="7" fill="' + cols[k] + '" stroke="#fff" stroke-width="2"/></g>';
+      s += '<text class="val" x="' + X(c[k]) + '" y="' + (Y(1) - 16) + '" text-anchor="' + (k === 0 ? "start" : "middle") + '">' + names[k] + '</text>';
+    }
+    svgSet("ch-member", s);
+  })();
+  // soft mass stacked bars (tall segmented bars)
+  (function () {
+    var W = 820, lw = 180, x0 = lw + 16, pw = W - x0 - 10, rh = 46, t = 28, top = 4, s = "", cols = [COL.C, COL.M, COL.D], nm = ["near", "middle", "deep"];
+    MASS.forEach(function (r, i) {
+      var y = top + i * rh, by = y + (rh - t) / 2, x = x0;
+      s += '<text class="lab" x="' + lw + '" y="' + (y + rh / 2 + 8) + '" text-anchor="end">' + r[0] + '</text>';
+      for (var k = 0; k < 3; k++) {
+        var w = r[k + 1] / 100 * pw;
+        if (w <= 0) continue;
+        var tip = r[0] + " · " + nm[k] + ": " + r[k + 1].toFixed(1) + " % of the soft mass";
+        s += '<g data-tip="' + esc(tip) + '"><rect class="mk" x="' + x + '" y="' + by + '" width="' + Math.max(w - 2, 0.5) + '" height="' + t + '" rx="4" fill="' + cols[k] + '"/>';
+        if (w > 86) s += '<text class="val" x="' + (x + 10) + '" y="' + (by + t / 2 + 8) + '" style="fill:' + (k === 0 ? "#1f2933" : "#ffffff") + '">' + Math.round(r[k + 1]) + ' %</text>';
+        s += '</g>';
+        x += w;
+      }
+    });
+    var yb = top + MASS.length * rh + 28;
+    s += '<text class="ax" x="' + x0 + '" y="' + yb + '">0 %</text><text class="ax" x="' + (x0 + pw) + '" y="' + yb + '" text-anchor="end">100 %</text>';
+    svgSet("ch-mass", s);
+  })();
+
+  // gain steps
+  hbar("ch-steps", STEPS.map(function (r, i) {
+    return { n: r.n, v: r.v, color: i < 3 ? COL.self : COL.ctx, tip: r.d + "\nΔ NRMSE " + (r.v / 1e4).toFixed(7) + "\n" + r.src };
+  }), { w: 820, labelW: 190, rowH: 52, max: 5, ticks: [0, 1, 2, 3, 4, 5], valW: 100, valFmt: function (v) { return v.toFixed(2); } });
+
+  // calibration CRPS dot plot
+  dots("ch-cal", CAL.map(function (r) {
+    return { n: r[0], bold: r[0] === "strongweight", pts: [["constant", r[1], COL.C], ["mask", r[2], COL.M], ["distance", r[3], COL.D]].map(function (p) {
+      return { v: p[1], color: p[2], tip: r[0] + " · " + p[0] + "\nCRPS " + p[1].toFixed(6) }; }) };
+  }), { w: 820, labelW: 190, rowH: 70, min: 0.033, max: 0.044, ticks: [0.034, 0.038, 0.042], tickFmt: function (v) { return v.toFixed(3); } });
+  table("tbl-cal", ["Mean", "CRPS constant", "CRPS mask", "CRPS distance"], CAL.map(function (r) { return [r[0], r[1].toFixed(6), r[2].toFixed(6), r[3].toFixed(6)]; }));
+
+  // coverage line charts
+  function covChart(id, data, xlabel, xunit) {
+    lines(id, { w: 820, h: 440, x: data.x, min: 60, max: 100, ref: 90, unit: " %", xlabel: xlabel, xunit: xunit, left: 100,
+      tipFmt: function (v) { return "coverage " + v.toFixed(2) + " %"; },
+      series: [{ name: "constant", color: COL.C, v: data.C }, { name: "mask", color: COL.M, v: data.M }, { name: "distance", color: COL.D, v: data.D, w: 3 }] });
+  }
+  covChart("ch-covdist", COVDIST, "distance to nearest measurement (px)", " px");
+  covChart("ch-covdepth", COVDEPTH, "rows behind the last measured row", " rows");
+  table("tbl-cov", ["Distance or depth", "constant", "mask", "distance"],
+    COVDIST.x.map(function (x, i) { return [x + " px", COVDIST.C[i] + " %", COVDIST.M[i] + " %", COVDIST.D[i] + " %"]; })
+      .concat(COVDEPTH.x.map(function (x, i) { return ["cutoff, " + x + " rows", COVDEPTH.C[i] + " %", COVDEPTH.M[i] + " %", COVDEPTH.D[i] + " %"]; })));
+
+  // spread variants: two panels sharing rows
+  (function () {
+    var W = 820, lw = 250, top = 46, rh = 54, s = "";
+    var p1 = [lw + 40, 520], p2 = [590, 790];
+    var c1 = [0.0334, 0.0364], c2 = [86, 94];
+    function X1(v) { return p1[0] + (v - c1[0]) / (c1[1] - c1[0]) * (p1[1] - p1[0]); }
+    function X2(v) { return p2[0] + (v - c2[0]) / (c2[1] - c2[0]) * (p2[1] - p2[0]); }
+    var bottom = top + SPREAD.length * rh;
+    s += '<text class="ax" x="' + ((p1[0] + p1[1]) / 2) + '" y="24" text-anchor="middle">CRPS</text>';
+    s += '<text class="ax" x="' + ((p2[0] + p2[1]) / 2) + '" y="24" text-anchor="middle">coverage</text>';
+    [0.034, 0.036].forEach(function (v) { s += '<line class="gridl" x1="' + X1(v) + '" x2="' + X1(v) + '" y1="' + top + '" y2="' + bottom + '"/><text class="ax" x="' + X1(v) + '" y="' + (bottom + 30) + '" text-anchor="middle">' + v.toFixed(3) + '</text>'; });
+    [88, 92].forEach(function (v) { s += '<line class="gridl" x1="' + X2(v) + '" x2="' + X2(v) + '" y1="' + top + '" y2="' + bottom + '"/><text class="ax" x="' + X2(v) + '" y="' + (bottom + 30) + '" text-anchor="middle">' + v + ' %</text>'; });
+    s += '<line class="refl" x1="' + X2(90) + '" x2="' + X2(90) + '" y1="' + top + '" y2="' + bottom + '"/>';
+    SPREAD.forEach(function (r, i) {
+      var y = top + i * rh + rh / 2, col = i === 0 ? COL.C : i === 1 ? COL.M : i === 2 ? COL.D : i === 5 ? COL.ctx : COL.self;
+      s += '<line class="gridl" x1="' + p1[0] + '" x2="' + p1[1] + '" y1="' + y + '" y2="' + y + '"/><line class="gridl" x1="' + p2[0] + '" x2="' + p2[1] + '" y1="' + y + '" y2="' + y + '"/>';
+      s += '<text class="lab' + (i === 4 ? " b" : "") + '" x="' + lw + '" y="' + (y + 8) + '" text-anchor="end">' + r[0] + '</text>';
+      var tip = r[0] + "\nCRPS " + r[1].toFixed(6) + "\ncoverage " + r[2].toFixed(2) + " %";
+      s += '<g data-tip="' + esc(tip) + '"><circle class="hit" cx="' + X1(r[1]) + '" cy="' + y + '" r="16"/><circle class="mk" cx="' + X1(r[1]) + '" cy="' + y + '" r="9" fill="' + col + '" stroke="#fff" stroke-width="2"/></g>';
+      s += '<g data-tip="' + esc(tip) + '"><circle class="hit" cx="' + X2(r[2]) + '" cy="' + y + '" r="16"/><circle class="mk" cx="' + X2(r[2]) + '" cy="' + y + '" r="9" fill="' + col + '" stroke="#fff" stroke-width="2"/></g>';
+    });
+    svgSet("ch-spread", s);
+  })();
+
+  // final blend bars
+  ["nrmse", "crps"].forEach(function (k, j) {
+    hbar("ch-final-" + k, FINAL.map(function (r) {
+      return { n: r.n, v: r.v[j], color: COL[r.k], bold: r.k === "final", tip: r.n + "\n" + k.toUpperCase() + " " + r.v[j] + "\n" + r.src };
+    }), { w: 820, labelW: 290, rowH: 48, max: j ? 0.05 : 0.08, ticks: j ? [0, 0.01, 0.02, 0.03, 0.04, 0.05] : [0, 0.02, 0.04, 0.06, 0.08], valW: 100,
+      tickFmt: function (v) { return v.toFixed(2); }, valFmt: function (v) { return v.toFixed(4); } });
+  });
+
+  // example images (optional local figures)
+  (function () {
+    var F = window.TRUSTFILL_FIGURES || null, R = F && F.result, U = F && F.uncertainty;
+    function cell(name, src, weight) {
+      var d = document.createElement("div"); d.className = "imgcell";
+      var fig = document.createElement("figure"); fig.className = "img";
+      if (src) { var im = new Image(); im.src = "../" + src; im.alt = name; fig.appendChild(im); }
+      else { fig.classList.add("placeholder"); fig.textContent = "local image"; }
+      d.appendChild(fig);
+      var nm = document.createElement("div"); nm.className = "nm"; nm.textContent = name; d.appendChild(nm);
+      if (typeof weight === "number") { var w = document.createElement("div"); w.className = "w"; w.textContent = "weight " + Math.round(weight * 100) + " %"; d.appendChild(w); }
+      return d;
+    }
+    var r1 = document.getElementById("ex-row1"), r2 = document.getElementById("ex-row2");
+    r1.appendChild(cell("Masked input", R && R.input));
+    r1.appendChild(cell("Final blend μ", R && R.mix));
+    r1.appendChild(cell("σ map", U && U.sigma));
+    r1.appendChild(cell("|error| / σ", U && U.ratio));
+    var mem = (R && R.members) || [{ name: "LaMa" }, { name: "Residual U-Net" }, { name: "Diffusion" }, { name: "Classical mix" }];
+    mem.slice(0, 4).forEach(function (m) { r2.appendChild(cell(m.name, m.src, m.weight)); });
+    if (R && R.title) {
+      document.getElementById("ex-title").textContent = "Example: " + R.title + " (local images)";
+      document.getElementById("ex-note").textContent = "Images from presentation/figures/ (local, not committed). |error| / σ well above 2 means σ is too small there.";
+    }
+  })();
+
+  // glossary
+  (function () {
+    var G = [
+      ["M", "original gaps; their values are known only to the server"],
+      ["H", "extra hidden measured pixels, the local ground truth"],
+      ["B = M ∪ H", "all pixels the method must fill"],
+      ["I (probe)", "visible pixels hidden once more for a self-check, then restored"],
+      ["Cell", "one dataset × mask type; 30 cells, weighted equally"],
+      ["Case", "one image, one test mask, one repeat; 3,660 in Full"],
+      ["Fold", "one of five group partitions; validation k, calibration (k+1) mod 5"],
+      ["Provenance group", "images that may share a sample or session; 94 in total"],
+      ["OOF", "out-of-fold: predicted by a model that never saw the image"],
+      ["Quick / Standard / Full", "30 / 720 / 3,660 validation cases"],
+      ["NRMSE", "root mean squared error on H divided by the image range"],
+      ["CRPS", "continuous ranked probability score of 𝒩(μ, σ²), divided by the range"],
+      ["coverage_90", "share of pixels within μ ± 1.645 σ; target 0.90"],
+      ["calib_error", "mean |empirical − nominal| coverage at 50/80/90/95 %"],
+      ["constant / mask / distance", "σ per dataset, per mask type, or per mask type and distance bin"],
+      ["Group span", "range of a difference when each group is left out once"],
+      ["axes", "row and column interpolation baseline; median at cutoff"],
+      ["harmonic", "Laplace fill, Δu = 0"],
+      ["GMRF", "Gaussian Markov random field; here a direction-aware smoothness prior"],
+      ["SWT", "stationary (undecimated) wavelet transform"],
+      ["NLM", "non-local means: average of similar neighbourhoods"],
+      ["SW, strongweight", "per-image mix weighted by errors on two probes"],
+      ["regionweight / regionprobe", "SW idea with three depth regions; 2 or 4 probes"],
+      ["LaMa", "large-mask inpainting network with Fourier convolutions"],
+      ["Residual U-Net", "convolutional encoder–decoder with skip connections; its exact setup is not in the docs"],
+      ["Diffusion", "generative model that fills by iterative denoising; its exact setup is not in the docs"]
+    ];
+    document.getElementById("glossary").innerHTML = G.map(function (g) { return "<div><dt>" + g[0] + "</dt> <dd>· " + g[1] + "</dd></div>"; }).join("");
+  })();
+
+  /* ================= Deck mechanics ================= */
+  var SECTIONS = ["Start", "Problem", "Metrics", "Protocol", "Single methods", "Combining", "Uncertainty", "Final blend", "Insights & limits", "Glossary"];
+  var SECTION_DESC = ["", "inputs, outputs, masks, datasets", "NRMSE, CRPS, coverage and averaging", "grouped folds, case counts, anti-leakage rules",
+    "priors, equations, failure modes, residual error", "from lookup tables to per-image self-checks", "calibration, coverage by distance, disagreement",
+    "team blend: members, weights, results", "what we learned and what limits it", "terms used in this deck"];
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  slides.forEach(function (s, i) {
+    s.id = "s" + (i + 1);
+    if (i === 0) return;
+    var f = document.createElement("div"); f.className = "footer";
+    f.innerHTML = '<span class="src">Source: ' + s.getAttribute("data-src") + '</span><span class="pg">' + (i + 1) + " / " + slides.length + '</span>';
+    s.appendChild(f);
+  });
+  (function () {
+    var firstOf = {};
+    slides.forEach(function (s, i) { var k = +s.getAttribute("data-section"); if (!(k in firstOf)) firstOf[k] = i; });
+    var h = "";
+    for (var k = 1; k <= 9; k++) h += '<div class="toc-item" data-goto="' + firstOf[k] + '"><div class="n">' + k + '</div><div><div class="tt">' + SECTIONS[k] + '</div><div class="d">' + SECTION_DESC[k] + '</div></div></div>';
+    document.getElementById("toc-grid").innerHTML = h;
+    var nav = '<span class="t">Trust the Fill · inside the models</span>';
+    for (var j = 1; j <= 9; j++) nav += '<a href="#s' + (firstOf[j] + 1) + '" data-goto="' + firstOf[j] + '">' + j + " " + SECTIONS[j] + '</a>';
+    document.getElementById("pagenav-in").innerHTML = nav;
+  })();
+
+  var stage = document.getElementById("stage");
+  var page = /[?&]page\b/.test(location.search);
+  function fit() {
+    if (page) { stage.style.transform = "none"; return; }
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+  }
+  var current = 0;
+  function show(i) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    if (page) { slides[current].scrollIntoView({ block: "start" }); return; }
+    slides.forEach(function (s, k) { s.classList.toggle("active", k === current); });
+    document.getElementById("progress").style.width = ((current + 1) / slides.length * 100) + "%";
+    if (location.hash !== "#" + (current + 1)) history.replaceState(null, "", location.pathname + location.search + "#" + (current + 1));
+  }
+  function setMode(p) {
+    page = p;
+    document.body.classList.toggle("page", p);
+    document.documentElement.classList.toggle("page", p);
+    document.getElementById("modebtn").textContent = p ? "Slides (P)" : "One page (P)";
+    var q = location.search.replace(/[?&]page\b/, "").replace(/^&/, "?");
+    if (p) q = q ? q + "&page" : "?page";
+    history.replaceState(null, "", location.pathname + q + (p ? "" : "#" + (current + 1)));
+    fit();
+    if (!p) show(current);
+    else if (current > 0) slides[current].scrollIntoView({ block: "start" });
+  }
+  window.addEventListener("resize", fit);
+  document.addEventListener("keydown", function (e) {
+    var k = e.key;
+    if (k === "p" || k === "P") { setMode(!page); return; }
+    if (page) return;
+    if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Enter") { show(current + 1); e.preventDefault(); }
+    else if (k === "ArrowLeft" || k === "PageUp" || k === "Backspace") { show(current - 1); e.preventDefault(); }
+    else if (k === "Home") show(0);
+    else if (k === "End") show(slides.length - 1);
+  });
+  document.getElementById("modebtn").addEventListener("click", function (e) { e.stopPropagation(); setMode(!page); });
+  document.addEventListener("click", function (e) {
+    var g = e.target.closest("[data-goto]");
+    if (g) { e.preventDefault(); show(+g.getAttribute("data-goto")); }
+  });
+  var tip = document.getElementById("tip");
+  document.addEventListener("mousemove", function (e) {
+    var t = e.target.closest && e.target.closest("[data-tip]");
+    if (!t) { tip.style.display = "none"; return; }
+    tip.textContent = t.getAttribute("data-tip");
+    tip.style.display = "block";
+    var x = e.clientX + 16, y = e.clientY + 16, r = tip.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - 16;
+    if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - 16;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  });
+
+  var m = /^#s?(\d+)$/.exec(location.hash);
+  current = m ? Math.max(0, Math.min(slides.length - 1, +m[1] - 1)) : 0;
+  setMode(page);
+  window.TRUSTFILL_DECK = { show: show, count: slides.length, isPage: function () { return page; }, setMode: setMode };
+})();
+</script>
+<script>
+  if (/[?&]check\b/.test(location.search)) document.write('<script src="check.js"><\/script>');
+</script>
+</body>
+</html>
