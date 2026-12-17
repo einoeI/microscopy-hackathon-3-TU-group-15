@@ -8,15 +8,24 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from research import midterm
 from research.equal_train import case_hash
 from research.lookup_oof import read, settings
 from research.midterm import BANDS, FIELDS
 from research.nlm_paths import _aggregate
-from research.structure import METHODS
+from research.structure import METHODS, inputs, saved_mean
+from research.structure_figures import plot
+from research.structure_metrics import height_variation, wall_pixels
+from trustfill.adapters import checked_array, make_input
+from trustfill.api import Prediction
+from trustfill.calibration import Calibrator
+from trustfill.metrics import evaluate
 from trustfill.storage import checksum, save_json
 
 PRIMARY = ("wall", "peak", "rms", "depth")
 MAIN = ("strongweight", "harmonic")
+# Protect exact fractions such as 3/20 - 2/20 against roundoff.
+LOSS_THRESHOLD = 0.05 - 1e-14
 PAIRS = [MAIN] + sorted(
     (m, r) for m in METHODS for r in ("axes", "harmonic") if m != r and (m, r) != MAIN
 )
@@ -220,8 +229,7 @@ def conflicts(rows, pair, keys=PRIMARY):
         eligible += 1
         if wins(c, pair):
             victories += 1
-            # Protect exact fractions such as 3/20 - 2/20 against roundoff.
-            if max(deltas) >= 0.05 - 1e-14:
+            if max(deltas) >= LOSS_THRESHOLD:
                 events.append((max(deltas), c))
     events.sort(key=lambda t: (t[0], t[1].case_id))
     return {
@@ -314,8 +322,99 @@ def diagnosis_tables(rows):
     return diagnostics
 
 
-def report(folder):
+def cutoff_rates(rows):
+    """Post hoc. A non-win includes ties, a loss excludes them."""
+    groups = {k: {"n": 0, "worse": 0} for k in ("win", "loss", "tie", "non_win")}
+    for row in rows:
+        if row.mask_kind != "cutoff" or (delta := difference(row, MAIN, "rms")) is None:
+            continue
+        outcome = "loss" if wins(row, MAIN[::-1]) else "tie"
+        for key in ("win",) if wins(row, MAIN) else ("non_win", outcome):
+            groups[key]["n"] += 1
+            groups[key]["worse"] += int(delta >= LOSS_THRESHOLD)
+    return groups
+
+
+def plane_check(rows, cases, runs):
+    """Retain the original RMS conflicts and pixel scores, change only levelling."""
+    _, original = conflicts(rows, MAIN, ("rms",))
+    changes, excluded = {}, {}
+    for row in original:
+        c = cases[row.case_id]
+        estimates = {m: saved_mean(row, m, runs) for m in MAIN}
+        scale = np.ptp(np.percentile(c.truth[c.holdout], [5, 95]))
+        result = height_variation(
+            c.truth, c.holdout, scale, estimates, remove_plane=True
+        )
+        if "excluded" in result:
+            excluded[c.case_id] = result["excluded"]
+            continue
+        a, b = [result["values"][m]["loss"] for m in MAIN]
+        changes[c.case_id] = {"raw": difference(row, MAIN, "rms"), "levelled": a - b}
+    return {
+        "original": len(original),
+        "retained": sum(int(x["levelled"] >= LOSS_THRESHOLD) for x in changes.values()),
+        "excluded": excluded,
+        "changes": changes,
+    }
+
+
+def pfm_coverage(c, row, detail, mean, std):
+    """Use exactly the original PFM sites, including minima absent in the estimate."""
+    m = MAIN[0]
+    wall = row.diagnostics["wall"]
+    pixels = wall_pixels(np.asarray(detail["coords"]), np.asarray(detail["reference"]))
+    if len(pixels[0]) != wall["n"] or not c.holdout[pixels].all():
+        raise ValueError(f"Different reference support for {c.case_id}")
+    error = np.abs(mean[pixels].astype(float) - c.truth[pixels])
+    constant = np.mean(error <= 1.645 * row.scores[m]["sigma"])
+    if constant != wall["values"][m]["coverage"]:
+        raise ValueError(f"Different constant coverage for {c.case_id}")
+    sigma = np.maximum(std[pixels].astype(float), 1e-6 * row.scores[m]["data_range"])
+    return constant, np.mean(error <= 1.645 * sigma)
+
+
+def distance_check(folder, rows, cases, runs, adaptive, folds):
+    """Replay #32's frozen Strongweight dispersion on the fixed 130 PFM cases."""
+    models = {
+        int(k): Calibrator.from_state(f["states"]["distance"]) for k, f in folds.items()
+    }
+    seed = settings()["seed"]
+    groups = []
+    for row in rows:
+        if "values" not in row.diagnostics.get("wall", {}):
+            continue
+        c = cases[row.case_id]
+        mean = saved_mean(row, MAIN[0], runs)
+        x = make_input(c, {}, seed)
+        std = checked_array(
+            models[c.fold].predict(x, Prediction(mean)), x, "std", sigma=True
+        )
+        metrics = evaluate(c.truth, c.holdout, mean, std)
+        if any(metrics[k] != adaptive[c.case_id][k] for k in FIELDS):
+            raise ValueError(f"Different #32 distance result for {c.case_id}")
+        detail = read(folder / "details" / (c.case_id + ".json"))
+        rates = pfm_coverage(c, row, detail, mean, std)
+        groups.append(
+            (c, row.diagnostics["wall"]["n"], [*rates, metrics["coverage_90"]])
+        )
+    result = midterm.summarize(groups, ("constant", "distance", "distance_h"))
+    result["minima"] = result.pop("pixels")
+    return result
+
+
+def report(source, root, store, wavelet, finalists):
+    folder = root / "structure"
     rows = records(folder)
+    cases, _, runs, archived, provenance = inputs(source, root, store, wavelet)
+    frozen = read(folder / "sources.json")
+    if any(frozen[k] != v for k, v in provenance.items()):
+        raise ValueError("Original measurement sources changed")
+    methods = {MAIN[0]: frozen["methods"][MAIN[0]]}
+    _, sources, (adaptive, folds, _) = midterm.distance_results(
+        finalists, cases, methods, runs, archived
+    )
+    by_id = {c.case_id: c for c in cases}
     scores, paths = score_tables(rows)
     comparisons, ids = conflict_tables(rows)
     examples = {}
@@ -334,6 +433,12 @@ def report(folder):
     save_json(
         folder / "summary.json",
         {
+            "posthoc": {
+                "cutoff_rms": cutoff_rates(rows),
+                "plane": plane_check(rows, by_id, runs),
+                "pfm": distance_check(folder, rows, by_id, runs, adaptive, folds),
+                "sources": sources,
+            },
             "scores": scores,
             "paths": paths,
             "diagnostics": diagnosis_tables(rows),
@@ -346,9 +451,11 @@ def report(folder):
             "examples": examples,
         },
     )
+    plot(folder, by_id, rows, examples, runs)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, required=True)
-    report(parser.parse_args().root / "structure")
+    for arg in ("source", "root", "store", "wavelet", "finalists"):
+        parser.add_argument("--" + arg, required=True, type=Path)
+    report(**vars(parser.parse_args()))

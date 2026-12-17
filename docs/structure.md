@@ -1,16 +1,30 @@
-# Wenn der Pixelfehler sinkt und die Rauheit verloren geht · #30
+# Strukturtreue und RMS-Höhenvariation auf H ohne Nivellierung · #30
 
-**In 34 von 163 NRMSE-Siegen bei Scanabbrüchen in AFM-Höhe und Topographie unterschätzt Strongweight die Rauheit stärker als harmonische Interpolation.** In allen 34 Fällen sinkt auch der CRPS. Der Abstand zur gemessenen RMS-Rauheit wächst jeweils um mindestens fünf Prozentpunkte des Referenzwerts. Die Fälle stammen aus 22 Bildern. Außerhalb von Scanabbrüchen finden wir im Hauptvergleich keinen Konflikt nach der festgelegten Regel.
+**In 34 von 2.037 NRMSE-Siegen (1,7 %) verschlechterte sich bei Strongweight gegenüber harmonischer Interpolation mindestens ein Strukturmaß.** Alle 34 Fälle stammen aus 22 Bildern mit simuliertem Scanabbruch. In jedem sank auch der CRPS.
 
-Das konstante σ kann solche Stellen innerhalb eines Bildes nicht markieren. An stabilen PFM-Amplitudenminima deckt das nominelle 90-%-Intervall von Strongweight nur **52,40 %** der Referenzwerte ab, auf der gesamten Prüfmaske derselben Fälle **79,73 %**. Bei STEM erfüllt kein Fall beide Stabilitätskriterien der Referenzpeaks. Aussagen über verlorene Atomsäulen bleiben damit offen.
+Für den [vorab festgelegten Hauptvergleich](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/30#issuecomment-7792691970) war in 2.421 von 3.660 Fällen mindestens ein Strukturmaß auf den zusätzlich verdeckten Messwerten H stabil bestimmbar. Die übrigen 1.239 bleiben offen. Ohne STEM gab es 34 Konflikte bei 1.991 Siegen, ohne Scanabbruch keinen bei 1.744.
 
-[Auftrag](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/30) · [Vorab festgelegte Regeln vom 17.12.2026, 02:19 UTC](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/30#issuecomment-7792691970) · [Messungen](../research/structure_metrics.py) · [Auswertung](../research/structure_report.py) · [Vertrag](EVALUATION.md)
+## Was die Pixelwerte übersehen
 
-## Wie oft widersprechen sich Pixel- und Strukturmaß?
+Die **RMS-Höhenvariation auf H ohne Nivellierung** enthält auch Neigung und großräumige Form. In allen 34 Fällen unterschätzte Strongweight sie um mindestens fünf Prozentpunkte des gemessenen RMS-Werts stärker als die harmonische Lösung. Bei `topography/topography_0032/cutoff/3` sank die NRMSE von 0,119650 auf 0,113180, die rekonstruierte Höhenvariation von 59,58 % auf 50,14 % des Messwerts.
 
-Ein Fall ist ein Bild mit einer Maskenart und einer Wiederholung. Wir vergleichen die rekonstruierten Werte mit den vorher sichtbaren Messungen auf der Zusatzmaske H. Auch alle Nachbarn, Profile und Spektralfenster müssen vollständig in H liegen. Die echte Lücke M bleibt unbekannt. Für die Merkmalschwellen verwenden wir die Differenz R zwischen dem 95. und 5. Perzentil der Referenz auf H. Bei R ≤ 0 entfällt die Diagnose. Über die Messbarkeit entscheidet allein die Referenz.
+**Nachträglicher, explorativer Vergleich.** Bei Scanabbrüchen in AFM-Höhe und Topographie trat dieser Verlust bei 34 von 163 Siegen (20,9 %) und 33 von 197 Fällen ohne Sieg (16,8 %) auf. Bei den 99 Niederlagen waren es 33 (33,3 %), bei den 98 Gleichständen keine. Der Verlust war bei Scanabbruch verbreitet (67/360). Ein besonderer Zusammenhang mit NRMSE-Siegen ist nicht belegt.
 
-Ein **Konflikt** erfordert, dass die NRMSE des ersten Verfahrens auf ganz H um mehr als 0,000001 sinkt und mindestens ein messbarer Primärverlust um ≥ 0,05 steigt. Wir zählen jeden Fall in der Vereinigung einmal. Ein Abbruch kann zusätzlich zur Tiefendiagnose ein Wandprofil oder einen Rauheitswert liefern. KPFM geht nur über die Tiefendiagnose ein. Die Schwellen sind operative Bildkriterien. Sie geben keine physikalische Toleranz des Instruments vor.
+**Nachträgliche Ebenenkorrektur.** Nach getrenntem Ebenenabzug für Messung und beide Rekonstruktionen blieben 26 der 34 Konflikte bestehen. Bei `topography/topography_0025/cutoff/1` schrumpfte die zusätzliche Abweichung von 26,08 auf 2,23 Prozentpunkte.
+
+## Wie gut decken die Pixelintervalle ab?
+
+An 4.343 stabilen PFM-Amplitudenminima in 130 Fällen erreichten die nominellen 90-%-Intervalle von Strongweight **52,40 % Abdeckung mit `constant` und 63,39 % mit `distance`**. Die [Streuung aus #32](finalists.md) wurde nachträglich verglichen. Auf ganz H derselben Fälle betrug die Abdeckung 79,73 % und 81,70 %. Konstantes σ kann gefährdete Stellen im Bild nicht markieren.
+
+Bei 458 stabil messbaren Scanabbrüchen sank die Abdeckung mit `constant` von 91,42 % in Zeilen 1–4 auf 67,15 % ab Zeile 33. Dort erreichte die RMS horizontaler Differenzen nur 2,37 % des Messwerts. Bei STEM bestand keiner der 570 Fälle die Referenzprüfung für Säulenkandidaten. Verlust, zusätzliche Peaks und Lagefehler bleiben unbestimmt.
+
+## Anhang
+
+### Messregeln und Fallzahlen
+
+[Protokoll vom 17.12.2026, 02:19 UTC](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/30#issuecomment-7792691970) · [Messcode](../research/structure_metrics.py) · [Bericht](../research/structure_report.py) · [Auswertungsvertrag](EVALUATION.md)
+
+Ein Fall umfasst Bild, Maskenart und Wiederholung. Alle Profile, Nachbarn und Fenster liegen in H. Die echten Fehlstellen bleiben unbekannt. Die Referenz entscheidet über die Messbarkeit. R ist P95 − P5 auf H und muss positiv sein. Ein Konflikt erfordert eine NRMSE-Verbesserung auf H um mehr als 10⁻⁶ und einen Anstieg eines Primärverlusts um mindestens 0,05. Mehrfach messbare Fälle zählen in der Vereinigung einmal. KPFM trägt ausschließlich zur Tiefendiagnose bei.
 
 | Primärdiagnose | Alle | Messbar | NRMSE-Siege | Konflikte | Anteil an Siegen |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -24,12 +38,10 @@ Ein **Konflikt** erfordert, dass die NRMSE des ersten Verfahrens auf ganz H um m
 | Vereinigung ohne Cutoff | 3.050 | 1.857 | 1.744 | 0 | 0,0 % |
 | Nur STEM-Cutoff | 95 | 74 | 46 | 0 | 0,0 % |
 
-**Strongweight gegen harmonische Interpolation.** Beobachtet sind 34 Konflikte unter allen 3.660 Fällen (0,93 %), unter 2.421 messbaren Fällen (1,40 %) und unter deren 2.037 NRMSE-Siegen (1,67 %). In 1.239 Fällen ist keine Primärdiagnose messbar. 0,93 % ist daher eine beobachtete Untergrenze. Alle 34 Fälle bleiben ohne STEM erhalten. Über alle Masken mit messbarer Rauheit sind es 34 von 1.861 Siegen bei 2.156 Fällen. Beschränkt man den Vergleich auf AFM-Höhe und Topographie mit Scanabbruch, steigt der Anteil auf 20,9 % (34/163).
-
 <details>
-<summary>Alle vorab festgelegten Paare gegen beide Kontrollen</summary>
+<summary>Alle Vergleiche gegen die beiden Kontrollen</summary>
 
-K / S zählt Konflikte je NRMSE-Sieg unter den messbaren Fällen. Für Fourier ist nur die Tiefendiagnose auf 74 STEM-Abbrüchen auswertbar. Null Konflikte sind auch dann möglich, wenn beide Verfahren ein Merkmal gleichermaßen verlieren.
+K / S zählt Konflikte je NRMSE-Sieg unter den messbaren Fällen. Null Konflikte sind auch möglich, wenn beide Verfahren dieselbe Struktur verlieren.
 
 | Vergleich | Alle | Messbar | NRMSE-Siege | Konflikte | Anteil an Siegen | Davon PFM | Davon RMS | Ohne STEM K / S |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -46,9 +58,11 @@ K / S zählt Konflikte je NRMSE-Sieg unter den messbaren Fällen. Für Fourier i
 
 </details>
 
-## AFM-Höhe und Topographie
+### Höhenvariation und Frequenzleistung
 
-**Beispiel `topography/topography_0032/cutoff/3`, Fold 3, 6.067 Prüfwerte.** In diesem Fall kombiniert Strongweight biharmonische Interpolation und NLM. Es rekonstruiert nur die Hälfte der gemessenen RMS-Rauheit und unterschätzt sie damit um weitere 9,43 Prozentpunkte. Gleichzeitig treffen die Pixelintervalle häufiger.
+Die RMS-Höhenvariation ist die Wurzel der mittleren quadratischen Abweichung vom Mittelwert auf H, ohne Nivellierung. Je Schachbretthälfte aus 4 × 4-Blöcken brauchen wir ≥ 64 Pixel. Die Referenz-RMS muss ≥ 0,005 R sein, die Teilwerte dürfen sich um höchstens 20 % des Gesamtwerts unterscheiden. Der Primärverlust ist der Betrag der Abweichung des Verhältnisses Rekonstruktion/Messung von 1.
+
+**Vorab festgelegte Beispielauswahl.** Gezeigt wird der untere Median nach Verlustanstieg, bei Gleichstand nach Fall-ID, zuerst im Hauptvergleich und sonst im ersten alphabetisch sortierten Paar mit Konflikt. Ohne Konflikte dient die mittlere messbare Fall-ID. Das Beispiel für die Höhenvariation ist `topography/topography_0032/cutoff/3` (Fold 3, 6.067 Prüfwerte).
 
 | Größe | Referenz | Harmonisch | Strongweight |
 | --- | ---: | ---: | ---: |
@@ -59,21 +73,23 @@ K / S zählt Konflikte je NRMSE-Sieg unter den messbaren Fällen. Für Fourier i
 | Abdeckung auf H | – | 67,53 % | 72,79 % |
 | σ in % der Bildspanne | – | 7,10 % | 6,75 % |
 
-Die folgende Aufteilung zählt ausschließlich Fälle mit messbarer RMS-Rauheit bei Scanabbruch. Die beiden Abdeckungen beziehen sich auf H der Konfliktfälle. In allen 34 liegen beide Rauheiten unter der Referenz. In 23 Fällen sind biharmonische und harmonische Interpolation und NLM aktiv, in sieben biharmonische Interpolation und NLM, in vier beide Interpolationen. Daraus lässt sich keinem Mitglied allein die Ursache zuschreiben.
+**Nachträgliche Kontrollen.** Die Aufteilung nach Scanabbruch und NRMSE-Ausgang war nicht vorab festgelegt. Bei einem Gleichstand beträgt der absolute NRMSE-Unterschied höchstens 10⁻⁶. In 97 der 98 Gleichstände waren die Mittelwertbilder identisch. „Ohne Sieg“ fasst Niederlagen und Gleichstände zusammen.
 
-| Kanal bei Cutoff | Messbar | Siege | Konflikte | Anteil an Siegen | Bilder mit Konflikt | Abdeckung Strongweight | Abdeckung harmonisch |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| AFM-Höhe | 105 | 19 | 9 | 47,4 % | 4 | 67,20 % | 64,89 % |
-| Topographie | 255 | 144 | 25 | 17,4 % | 18 | 71,51 % | 69,50 % |
-| Gemeinsam | 360 | 163 | 34 | 20,9 % | 22 | 69,35 % | 67,20 % |
+| NRMSE-Ausgang | Fälle | RMS-Fehler um ≥ 5 Prozentpunkte größer | Anteil |
+| --- | ---: | ---: | ---: |
+| Sieg | 163 | 34 | 20,9 % |
+| Ohne Sieg | 197 | 33 | 16,8 % |
+| Davon Niederlagen | 99 | 33 | 33,3 % |
+| Davon Gleichstände | 98 | 0 | 0,0 % |
 
-### Grobe Höhenunterschiede und feine Textur
+Nur für die ursprünglichen 34 Konflikte haben wir [per kleinster Quadrate](https://numpy.org/doc/stable/reference/generated/numpy.linalg.lstsq.html) jeweils eine eigene Ebene a + bx + cy auf H abgezogen. Alle 34 Referenzen bestanden auch danach die Stabilitätsprüfung mit unverändertem R. Der Bezugswert ist nun die RMS der Messung nach Ebenenabzug. Die ursprüngliche NRMSE und die Fallauswahl blieben fest. Bei AFM-Höhe blieben 4 von 9, bei Topographie 22 von 25 Konflikten bestehen.
 
-Wir messen auf H die RMS-Abweichung vom jeweiligen Mittelwert. Globale Neigung und großräumige Form bleiben enthalten. Das Maß kann auch stimmen, wenn Strukturen räumlich falsch liegen. Die Referenz muss in beiden Hälften eines Schachbretts aus 4 × 4 Pixel großen Blöcken mindestens 64 Pixel liefern. Ihre RMS muss ≥ 0,005 R sein und die beiden Teilwerte dürfen sich um höchstens 20 % des Gesamtwerts unterscheiden. Der Primärverlust ist der Betrag der Abweichung des RMS-Verhältnisses von 1.
+<details>
+<summary>RMS-Höhenvariation ohne Nivellierung, radiale Leistung und Ausschlüsse</summary>
 
-Für das radiale Leistungsspektrum verwenden wir vollständige 16 × 16-Fenster auf einem 8-Pixel-Raster. Nach Abzug des Fenstermittels folgen ein separables [Hann-Fenster](https://numpy.org/doc/stable/reference/generated/numpy.hanning.html) und die [zweidimensionale FFT](https://numpy.org/doc/stable/reference/generated/numpy.fft.fft2.html). Die quadrierten Beträge, geteilt durch die Summe der quadrierten Fenstergewichte, mitteln wir in den radialen Bändern [1, 2), [2, 4) und [4, 8] geteilt durch 16 Zyklen/Pixel. Pro Band brauchen wir mindestens vier Fenster, Leistung > 10⁻¹² R² und höchstens 50 % Unterschied relativ zum Gesamtwert zwischen den abwechselnd in Zeilenfolge aufgeteilten Fenstern. Zur Einordnung der Skalen und Fensterung siehe [Jacobs, Junge und Pastewka](https://doi.org/10.1088/2051-672X/aa51f8).
+Vollständige 16 × 16-Fenster auf Raster 8, Mittelwert abziehen, separables [Hann-Fenster](https://numpy.org/doc/stable/reference/generated/numpy.hanning.html), [2D-FFT](https://numpy.org/doc/stable/reference/generated/numpy.fft.fft2.html), quadrierte Beträge durch die Summe der quadrierten Fenstergewichte teilen. Mittlere Leistung in [1, 2), [2, 4), [4, 8] geteilt durch 16 Zyklen/Pixel. Je Band ≥ 4 Fenster, Leistung > 10⁻¹² R², Unterschied zwischen abwechselnden Fenstern in Zeilenfolge ≤ 50 % des Gesamtwerts. Fenster können überlappen. Zur Einordnung siehe [Jacobs, Junge und Pastewka](https://doi.org/10.1088/2051-672X/aa51f8).
 
-Alle Verhältnisse sind Rekonstruktion geteilt durch Referenz. Unter 1 ist das Signal gedämpft, über 1 verstärkt. „Abw.“ mittelt die absolute Abweichung von 1 **vor** der Aggregation. Die Spalten beruhen auf jeweils stabilen, teils unterschiedlichen Teilmengen.
+Verhältnisse gelten je stabiler Teilmenge. „Abw.“ mittelt die absolute Abweichung von 1 vor der Aggregation. Dämpfung und Verstärkung können sich im mittleren Verhältnis aufheben.
 
 | Kanal | Verfahren | RMS | Abw. RMS | Niedrig | Mittel | Hoch | Abw. hoch |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -88,15 +104,6 @@ Alle Verhältnisse sind Rekonstruktion geteilt durch Referenz. Unter 1 ist das S
 | Topographie | NLM | 0,8486 | 0,1598 | 0,1886 | 0,2137 | 1,4297 | 1,4731 |
 | Topographie | Strongweight | 0,8277 | 0,1735 | 0,1458 | 0,1763 | 0,8852 | 1,1079 |
 
-Bei der RMS-Rauheit schneidet Strongweight im Mittel in beiden Kanälen besser ab als die harmonische Kontrolle. Für die Topographie erzielt NLM mit 0,1598 die kleinste mittlere Abweichung. Die harmonische Kontrolle und Wavelet unterdrücken fast die gesamte hohe Frequenzleistung. Ein Mittelwert nahe 1 kann starke Unter- und Überschätzungen verbergen.
-
-**Hohe Frequenzen als separate Kontrolle.** In 17 von 167 NRMSE-Siegen unter 292 messbaren Fällen ist die absolute Abweichung des Leistungsverhältnisses bei Strongweight um mindestens 0,05 größer. Vier betreffen AFM-Höhe, 13 die Topographie. In allen 17 liegt Strongweight über der Referenz und die harmonische Lösung darunter. Die Abdeckung auf H beträgt 85,21 % gegen 81,62 %. Diese 17 gehen nicht als zusätzlicher Primärverlust in die Hauptzählung ein.
-
-In `topography/topography_0039/lakes/1` (Fold 3, fünf Fenster) sinkt die NRMSE von 0,106411 auf 0,085888 und der CRPS von 0,058363 auf 0,045216. Das Leistungsverhältnis steigt von 0,00095 auf 2,74040. Die absolute Abweichung wächst um 0,74135. Auch ähnliche Leistung allein würde keine korrekte Lage der feinen Strukturen belegen.
-
-<details>
-<summary>Messbarkeit und Ausschlüsse je Frequenzband</summary>
-
 | Kanal | Merkmal | Messbar / alle | Zu wenig Stütze | Instabil | Bilder | Fälle je Fold 0–4 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | AFM-Höhe | RMS | 628 / 630 | 0 | 2 | 21 | 120 / 120 / 120 / 118 / 150 |
@@ -108,15 +115,33 @@ In `topography/topography_0039/lakes/1` (Fold 3, fünf Fenster) sinkt die NRMSE 
 | Topographie | Mittel | 203 / 1.530 | 1.297 | 30 | 34 | 45 / 33 / 36 / 43 / 46 |
 | Topographie | Hoch | 211 / 1.530 | 1.297 | 22 | 34 | 45 / 33 / 40 / 43 / 50 |
 
-Überlappende Fenster sind voneinander abhängig. Besonders schmale Masken bieten häufig keine vier vollständigen Fenster. Die Spektralbefunde lassen sich daher nur auf die angegebenen Teilmengen beziehen.
+Separat, ohne Eingang in die Primärzählung, steigt die Abweichung der hohen Frequenzleistung bei 17 von 167 NRMSE-Siegen unter 292 messbaren Fällen um mindestens 0,05. In allen 17 liegt Strongweight über und die harmonische Lösung unter der Referenz. Bei `topography/topography_0039/lakes/1` sinkt die NRMSE von 0,106411 auf 0,085888, das Leistungsverhältnis steigt von 0,00095 auf 2,74040.
 
 </details>
 
-## PFM-Amplitude · Was bleibt von einem Wandprofil?
+### PFM-Amplitude
 
-In **130 von 630 Fällen** aus 15 Bildern finden wir 4.343 stabile Querprofile. Darunter sind 69 Scanabbrüche, 39 Fälle mit flächigen Lücken und 22 mit Zeilenlücken. In den übrigen 500 Fällen finden wir weniger als drei stabile Profile. Ein lokales Amplitudental ist ein Hinweis auf eine mögliche Domänenwand. Die beobachtete Breite hängt auch von der [räumlichen Auflösung der PFM-Messung](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.75.174109) ab. Weder die intrinsische Wandbreite noch die Polarisation lässt sich hier aus der Amplitude ableiten.
+In 130 von 630 Fällen aus 15 Bildern finden wir mindestens drei stabile Querprofile. Die übrigen 500 fallen aus. Ein Amplitudental ist ein Wandkandidat. Seine [beobachtete Breite](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.75.174109) hängt auch von der Auflösung ab.
 
-An strikten Zeilen- oder Spaltenminima bestimmen zentrale Differenzen im inneren 3 × 3 eines 5 × 5-Umfelds die Richtung des stärksten Gradienten im Strukturtensor (Kohärenz ≥ 0,5). Quer zur Wand entnehmen wir [bilinear](https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.map_coordinates.html) drei parallele Profile mit je 13 Proben von −6 bis +6 px, tangential um −1, 0 und +1 px versetzt. Jedes braucht genau ein Tal mit [Prominenz](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.find_peaks.html) ≥ 0,15 R, höchstens 1 px Abstand zur Mitte und 1 bis 7 px [Breite bei halber Prominenz](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.peak_widths.html). Die Nachbarprofile dürfen vom mittleren um höchstens 1 px und in Breite und Prominenz jeweils um einen Faktor zwischen 2/3 und 1,5 abweichen. Wir nehmen die kontrastreichsten Kandidaten zuerst, mit mindestens 4 px Abstand zwischen Zentren.
+Bei `pfm_amplitude/pfm_amplitude_0003/lakes/2` verbessert harmonische Interpolation gegenüber `axes` die NRMSE von 0,137939 auf 0,131958. Die Ausfälle steigen von sieben auf acht der acht Referenzprofile. Das zweite Profil nach Referenzkontrast zeigt den Unterschied.
+
+| Mittleres Querprofil | Lage relativ zum Zentrum | Breite | Abweichung der Breite | Kontrast / Referenz |
+| --- | ---: | ---: | ---: | ---: |
+| Messung auf H | 0 px | 4,818 px | 0 px | 100 % |
+| axes | −1 px | 3,772 px | −1,046 px | 70,93 % |
+| Harmonisch | kein Tal über der Schwelle | – | – | – |
+
+Das 90-%-Intervall (Mittelwert ± 1,645 σ) beschreibt einzelne Pixelwerte. Es liefert kein Konfidenzintervall für Wandlage oder Breite. Ausgewertet werden die nächstgelegenen Pixel der ursprünglichen Referenzminima, auch bei vollständigem Verlust. Die nachträgliche Kontrolle verändert ausschließlich σ. Die gespeicherten Strongweight-Mittelwerte und die 130 Fälle bleiben gleich.
+
+| Strongweight, 130 Fälle | An 4.343 Referenzminima | Auf ganz H |
+| --- | ---: | ---: |
+| constant | 52,40 % | 79,73 % |
+| distance (nachträglich) | 63,39 % | 81,70 % |
+
+<details>
+<summary>Profilkriterien und alle Verfahren mit konstanter Streuung</summary>
+
+Ausgehend von strikten Zeilen- oder Spaltenminima liefert der Strukturtensor im 5 × 5-Umfeld die Normale (zentrale Differenzen im inneren 3 × 3, Kohärenz ≥ 0,5). Drei [bilineare](https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.map_coordinates.html) Profile von −6 bis +6 px bei Tangentialversatz −1/0/+1 px müssen jeweils ein eindeutiges Minimum mit [Prominenz](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.find_peaks.html) ≥ 0,15 R, Abstand zur Mitte ≤ 1 px und Breite bei halber Prominenz 1–7 px aufweisen. Gegenüber dem mittleren Profil sind höchstens 1 px Versatz und Breiten- und Kontrastverhältnisse in [2/3, 1,5] zulässig. Auswahl nach absteigender Prominenz, Zentren ≥ 4 px auseinander.
 
 | Verfahren | Ausfall¹ | Fehlt | Mehrfach | Eindeutig² | Lagefehler (px) | Breitenfehler (px) | Breite / Ref. | Kontrast / Ref. |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -126,21 +151,9 @@ An strikten Zeilen- oder Spaltenminima bestimmen zentrale Differenzen im inneren
 | NLM | 94,82 % | 71,68 % | 1,11 % | 252 / 71 | 1,173 | 1,111 | 1,067 | 0,685 |
 | Strongweight | 99,62 % | 90,32 % | 0,10 % | 118 / 37 | 0,906 | 1,369 | 1,115 | 0,460 |
 
-¹ Der Primärverlust ist der Ausfallanteil im jeweils mittleren Profil. Es zählt als Ausfall, wenn ein eindeutiges Tal fehlt, die Lage um mehr als 1 px abweicht oder das Breiten- bzw. Prominenzverhältnis außerhalb [2/3, 1,5] liegt. „Fehlt“ und „Mehrfach“ sind Teilmengen.
+¹ Primärverlust ist der Ausfallanteil bei fehlendem oder mehrfachem Minimum oder Überschreitung der Lage-, Breiten- oder Kontrasttoleranz im mittleren Profil. Bei 100 % Ausfall der harmonischen Kontrolle kann der Verlust ihr gegenüber nicht weiter steigen. Gegen `axes` hat Strongweight 20 Konflikte bei 113 Siegen.
 
-² Eindeutige Minima als Anzahl Profile / Anzahl Fälle. Lage- und Breitenfehler sind absolute Beträge. Alle vier rechten Spalten gelten ausschließlich für eindeutige Minima, auch für solche außerhalb der Toleranz. Ihre Auswahl hängt vom Verfahren ab. Bei harmonischer Interpolation erfüllen selbst die zwölf eindeutigen Minima mindestens ein Ausfallkriterium. Ein zusätzlicher Verlust von fünf Prozentpunkten gegenüber dieser Kontrolle ist deshalb unmöglich. Gegen `axes` hat Strongweight 20 Konflikte bei 113 NRMSE-Siegen und harmonische Interpolation sechs bei 83.
-
-**Beispiel `pfm_amplitude/pfm_amplitude_0003/lakes/2`, Fold 3.** Die harmonische Interpolation senkt gegenüber `axes` die NRMSE von 0,137939 auf 0,131958 und den CRPS von 0,085704 auf 0,083184. Die Ausfälle steigen von sieben auf acht der acht Referenzprofile. Das zweite Profil nach Referenzkontrast zeigt den Unterschied.
-
-| Mittleres Querprofil | Lage relativ zum Zentrum | Breite | Abweichung der Breite | Kontrast / Referenz |
-| --- | ---: | ---: | ---: | ---: |
-| Messung auf H | 0 px | 4,818 px | 0 px | 100 % |
-| axes | −1 px | 3,772 px | −1,046 px | 70,93 % |
-| Harmonisch | kein Tal über der Schwelle | – | – | – |
-
-### Zeigt σ gefährdete Stellen an?
-
-In allen 18.870 geprüften Vorhersagen ist σ innerhalb von H konstant. Die nominellen 90-%-Intervalle ergeben sich aus dem Mittelwert ± 1,645 σ. Für Referenzminima verwenden wir das nächste Pixel am gemessenen Minimum, auch bei vollständigem Verlust. Die ersten beiden Abdeckungen gelten für dieselben 130 Fälle. Die letzten drei Spalten betrachten nur Fälle mit einem Ausfall, zuerst an den betroffenen Zentren, dann auf ganz H.
+² Eindeutige Profile / Fälle. Nur für diese gelten die vier rechten Spalten. Lage- und Breitenfehler sind absolute Beträge. Die drei rechten Spalten der nächsten Tabelle beziehen sich auf Fälle mit mindestens einem Ausfall.
 
 | Verfahren | H | Referenzminima | Fehlerhafte Profile | H auf diesen Fällen | Fälle mit Fehler |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -150,11 +163,11 @@ In allen 18.870 geprüften Vorhersagen ist σ innerhalb von H konstant. Die nomi
 | NLM | 79,76 % | 64,07 % | 62,88 % | 79,76 % | 130 |
 | Strongweight | 79,73 % | 52,40 % | 52,27 % | 79,73 % | 130 |
 
-σ kann bei dieser Kalibrierung keine Position im Fall höher einstufen als eine andere. Selbst an fehlgeschlagenen Profilen liegen viele einzelne Messwerte im Intervall. Ein Pixelintervall ist kein Konfidenzintervall für Wandlage, Breite oder Kontrast. Die [abstandsabhängige Kalibrierung aus #31](midterm.md) ist eine eigene Untersuchung.
+</details>
 
-## HAADF-STEM · Reicht die Referenz für eine Säulenmessung?
+### HAADF-STEM
 
-**Keiner der 570 Fälle besteht die Referenzprüfung.** Damit bleiben Verlustanteil, Anteil zusätzlicher Peaks, Lagefehler und Abdeckung an verlorenen Peaks bei allen sechs Verfahren unbestimmt, einschließlich Fourier. Die 19 Kacheln stammen aus nur zwei Frames ohne Einzelzuordnung. Eine schwächere Schwelle nach Sichtung der Ergebnisse würde die vorab festgelegte Fragestellung ändern.
+Die 19 Kacheln stammen aus zwei Frames ohne Einzelzuordnung. Auch bei den 75 Fällen mit mindestens fünf stabilen Peaks liegt der Skalen-F1 im Median bei 0,493 und höchstens bei 0,727. Die fehlende Messbarkeit gilt für alle sechs Verfahren einschließlich Fourier.
 
 | Kriterium auf den Messwerten, nacheinander | Ausgeschlossen | Verbleiben | Verbleiben je Fold 0–4 |
 | --- | ---: | ---: | ---: |
@@ -163,16 +176,14 @@ In allen 18.870 geprüften Vorhersagen ist σ innerhalb von H konstant. Die nomi
 | Mindestens fünf auf beiden Skalen lokalisierte Peaks | 163 | 75 | 2 / 12 / 15 / 20 / 26 |
 | Zusätzlich Skalen-F1 ≥ 0,75 | 75 | 0 | 0 / 0 / 0 / 0 / 0 |
 
-Unter den 75 Fällen mit mindestens fünf Peaks erreicht der Skalen-F1 im Median 0,493 und höchstens 0,727. Ein heller Peak ist hier nur ein Kandidat für eine Säule. Der [Schwerpunkt](https://atomap.org/api_documentation.html) dient der Lokalisierung, eine atomare oder chemische Identifikation ist damit nicht belegt.
-
 <details>
-<summary>Subpixelmessung, Zuordnung und kontrolliertes Gitter</summary>
+<summary>Subpixelmessung und kontrolliertes Gitter</summary>
 
-Wir fordern strikte Maxima gegenüber acht Nachbarn nach Gaußglättung mit σ von 0,7 und 1,0 px und Radius 2. Die Höhe muss mindestens das 60. Perzentil der Referenz auf H erreichen und mindestens 0,12 R über dem Median des äußeren 7 × 7-Rings liegen. Der Schwerpunkt der positiven Überschüsse im geglätteten 3 × 3 liefert Subpixelkoordinaten. Wir paaren beide Skalen bis 0,75 px und mitteln die beiden Positionen. Skalen-F1 ist die doppelte Paarzahl geteilt durch die Summe beider Peakzahlen.
+Strikte lokale Maxima gegenüber acht Nachbarn nach Gaußglättung (σ 0,7 und 1,0 px, Radius 2), Höhe ≥ P60 auf H und ≥ 0,12 R über dem Median des äußeren 7 × 7-Rings. Der [Schwerpunkt](https://atomap.org/api_documentation.html) der positiven Überschüsse im geglätteten 3 × 3 liefert Subpixelkoordinaten. Wir mitteln beide Positionen bei Skalenabstand ≤ 0,75 px. Der Skalen-F1 ist die doppelte Paarzahl geteilt durch die Summe beider Peakzahlen.
 
-Für Messung und Rekonstruktion gelten dieselben Schwellen. Die [eindeutige Zuordnung](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html) bis 1,5 px maximiert zunächst die Trefferzahl und minimiert dann die Gesamtdistanz. Ungepaarte Vorhersagen bis 1,5 px von instabilen Referenzmaxima bleiben unklar. „Verloren“ zählt je stabilem Referenzpeak, „zusätzlich“ je beurteilbarem Vorhersagepeak. Der Lagefehler mittelt die euklidischen Abstände der Treffer. Primärverlust ist 1 − F1 nach Ausschluss unklarer Vorhersagen.
+Bei Messung und Rekonstruktion gelten dieselben Schwellen. Die [eindeutige Zuordnung](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html) bis 1,5 px maximiert zunächst die Trefferzahl und minimiert dann die Gesamtdistanz. Ungepaarte Vorhersagen nahe instabilen Referenzmaxima (≤ 1,5 px) bleiben unklar. Nenner sind stabile Referenzpeaks für Verluste und beurteilbare Vorhersagepeaks für zusätzliche Peaks. Der Lagefehler mittelt die euklidischen Abstände der Treffer. Primärverlust ist 1 − F1.
 
-Das [kontrollierte Beispiel](../tests/test_structure.py) verwendet 36 Gaußspitzen im Abstand 12 px auf einer Fläche von 80 × 80 px. Das Gitter prüft die Messlogik. Es liefert keine Rangfolge für reale STEM-Aufnahmen.
+Das [kontrollierte Gitter](../tests/test_structure.py) hat 36 Gaußspitzen im Abstand 12 px. Der Sprung des hellsten Pixels verzerrt die Schwerpunktlage. Ohne Pixelgröße bleiben Längen in Pixeln.
 
 | Kontrollsignal | Verloren | Zusätzlich | Mittlerer Lagefehler |
 | --- | ---: | ---: | ---: |
@@ -181,17 +192,13 @@ Das [kontrollierte Beispiel](../tests/test_structure.py) verwendet 36 Gaußspitz
 | Eine Spitze entfernt und eine andere eingefügt | 1/36 | 1/36 | < 0,001 px bei 35 Treffern |
 | Keine Spitze | 36/36 | – | – |
 
-Die Verschiebung um 0,6 px zeigt die Verzerrung des lokalen Schwerpunkts beim Wechsel des hellsten Pixels. Nachkommastellen der Position garantieren keine entsprechende Messgenauigkeit. Ohne verlässliche Pixelgröße bleiben alle Längen in Pixeln.
-
 </details>
 
-## Scanabbruch · Mit der Tiefe verschwinden die Helligkeitsunterschiede
+### Scanabbruch
 
-Von 610 Abbrüchen enthalten 484 in allen fünf Tiefenbereichen Messpunkte auf H. Für horizontale Differenzen bestehen **458 Fälle aus 118 Bildern** die Stabilitätsprüfung in allen Bereichen. Die jeweils erste verletzte Bedingung ist bei 121 Abbrüchen die Zahl der Pixelpaare und bei 31 die Stabilität des Signals. Diese 152 Ausschlüsse beziehen sich auf alle 610 Abbrüche. Ohne STEM bleiben 384 stabile Fälle.
+Zeilen zählen ab der ersten H-Zeile, einschließlich leerer Zeilen. Von 610 Abbrüchen haben 484 H in allen Bändern. 458 aus 118 Bildern liefern zudem stabile horizontale Differenzen, davon 384 ohne STEM. Erstes Ausschlusskriterium sind bei 121 Abbrüchen zu wenige Paare und bei 31 instabile Differenzen. Jede Tiefe benötigt ≥ 32 benachbarte H-Paare je gerader und ungerader Startspalte, wahre Differenzen-RMS ≥ 0,001 R und eine Abweichung zwischen den Teilwerten ≤ 30 % der gemeinsamen RMS.
 
-Ab der ersten Zeile mit H zählen auch leere Zeilen mit. Wir verwenden benachbarte Pixelpaare derselben Zeile, beide auf H. Je Band sind mindestens 32 Paare je gerader und ungerader Startspalte nötig, eine RMS der wahren Differenzen ≥ 0,001 R und höchstens 30 % Unterschied der beiden Teilwerte relativ zur gemeinsamen RMS.
-
-**RMS-Verhältnis** misst die Stärke horizontaler Differenzen relativ zur Messung. **Relativer Fehler** ist die RMS der Differenzfehler geteilt durch die RMS der wahren Differenzen. Dieser Fehler ab Zeile 33 ist der Primärverlust. Bei einer vollständig flachen Rekonstruktion betragen Verhältnis und Fehler 0 und 1. NRMSE und Abdeckung beziehen sich je Band auf alle dortigen H-Pixel derselben Fälle.
+Strongweight auf denselben Fällen über alle Tiefen. Das Verhältnis vergleicht die RMS horizontaler Differenzen mit der Messung. Der relative Fehler teilt die RMS der Differenzfehler durch die wahre Differenzen-RMS. Ab Zeile 33 ist er der Primärverlust. Bei flacher Rekonstruktion sind Verhältnis und Fehler 0 und 1.
 
 | Tiefe in Zeilen | NRMSE | Abdeckung 90 % | RMS-Verhältnis | Relativer Fehler | NRMSE ohne STEM | Abdeckung ohne STEM | RMS-Verhältnis ohne STEM |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -201,9 +208,10 @@ Ab der ersten Zeile mit H zählen auch leere Zeilen mit. Wir verwenden benachbar
 | 17–32 | 0,116490 | 70,28 % | 0,0477 | 0,9923 | 0,112424 | 68,06 % | 0,0478 |
 | ≥ 33 | 0,130651 | 67,15 % | 0,0237 | 0,9981 | 0,120624 | 66,05 % | 0,0220 |
 
-Bei Strongweight bleibt σ im Mittel bei 7,14 % der Bildspanne. Ab Zeile 33 sinkt die Abdeckung auf 67,15 %. Die horizontalen Unterschiede erreichen nur noch 2,37 % der gemessenen RMS, ohne STEM 2,20 %. Auch die harmonische Lösung erreicht nur 2,66 %. Zwischen zwei so flachen Lösungen kann der Unterschied der relativen Fehler klein bleiben. Das erklärt, warum das Konfliktkriterium hier keinen zusätzlichen Fall erfasst.
+<details>
+<summary>Kontrollen, STEM und Abdeckung auf allen vollständig besetzten Abbrüchen</summary>
 
-**STEM ab Zeile 33, dieselben 74 von 95 Abbrüchen.** Fourier hat dort die größte Differenzen-RMS. Sein relativer Fehler bleibt nahe 1. Das reicht nicht aus, um die Lage einzelner Säulen zu beurteilen.
+In `stem/stem_0012/cutoff/2` (Fold 0, deskriptives Beispiel) trägt nur harmonische Interpolation zu Strongweight bei. Beide liefern NRMSE 0,265241 und ab Zeile 33 ein RMS-Verhältnis von 0,0174. Die erste Tabelle umfasst die 74 stabilen STEM-Abbrüche, die zweite die übrigen Verfahren auf allen 458 stabilen Abbrüchen.
 
 | STEM ab Zeile 33 | NRMSE | Abdeckung 90 % | RMS-Verhältnis | Relativer Fehler |
 | --- | ---: | ---: | ---: | ---: |
@@ -214,20 +222,8 @@ Bei Strongweight bleibt σ im Mittel bei 7,14 % der Bildspanne. Ab Zeile 33 sink
 | Strongweight | 0,170762 | 71,54 % | 0,0308 | 0,9994 |
 | Fourier | 0,194991 | 68,18 % | 0,0398 | 0,9996 |
 
-Das nach Fall-ID bestimmte Beispiel `stem/stem_0012/cutoff/2` (Fold 0) ist kein Konflikt. In Strongweight hat nur die harmonische Interpolation positives Gewicht. Beide liefern auf H dieselben Werte (NRMSE 0,265241) und ab Zeile 33 ein RMS-Verhältnis von 0,0174. Der CRPS ist wegen der unterschiedlichen Streuung verschieden.
-
-<details>
-<summary>Alle Tiefen und Kontrollen, mit und ohne Stabilitätsprüfung der Differenzen</summary>
-
-Dieselben 458 stabilen Fälle für jedes Verfahren und jede Tiefe.
-
 | Verfahren | Zeilentiefe | NRMSE | Abdeckung 90 % | RMS-Verhältnis | Relativer Fehler |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Strongweight | 1–4 | 0,060995 | 91,42 % | 0,3998 | 0,8378 |
-| Strongweight | 5–8 | 0,088915 | 80,93 % | 0,2766 | 0,9663 |
-| Strongweight | 9–16 | 0,105859 | 74,17 % | 0,0791 | 0,9807 |
-| Strongweight | 17–32 | 0,116490 | 70,28 % | 0,0477 | 0,9923 |
-| Strongweight | ≥ 33 | 0,130651 | 67,15 % | 0,0237 | 0,9981 |
 | Harmonisch | 1–4 | 0,064641 | 91,15 % | 0,3463 | 0,8569 |
 | Harmonisch | 5–8 | 0,091173 | 80,92 % | 0,1722 | 0,9489 |
 | Harmonisch | 9–16 | 0,106046 | 75,29 % | 0,1048 | 0,9788 |
@@ -249,7 +245,7 @@ Dieselben 458 stabilen Fälle für jedes Verfahren und jede Tiefe.
 | axes | 17–32 | 0,132754 | 70,65 % | 0,0000 | 1,0000 |
 | axes | ≥ 33 | 0,140591 | 70,07 % | 0,0000 | 1,0000 |
 
-NRMSE / Abdeckung auf allen 484 vollständig besetzten Abbrüchen. Strongweight erreicht ab Zeile 33 genau wie in der [Kontrolle aus #31](midterm.md) 67,45 % Abdeckung, in der Tabelle auf eine Nachkommastelle gerundet.
+NRMSE / Abdeckung auf den 484 Fällen mit H in allen fünf Bändern, wie in [#31](midterm.md).
 
 | Verfahren | 1–4 | 5–8 | 9–16 | 17–32 | ≥ 33 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -261,13 +257,11 @@ NRMSE / Abdeckung auf allen 484 vollständig besetzten Abbrüchen. Strongweight 
 
 </details>
 
-## Vergleichbarkeit und Folds
+### Folds und Kontrollen
 
-Wir verwenden die eingefrorenen [Full-Vorhersagen](../configs/midterm.json) mit `constant`, pro Verfahren, Kanal und Rotation auf Fold (k+1) mod 5 kalibriert und auf Fold k verglichen. Wir haben keine Verfahren oder Parameter ausgewählt und keine Kalibrierung verändert. Die Primärvergleiche und Schwellen standen vor diesem Durchgang fest. Basisergebnisse für Fold 0 und 1 sowie die Auswertung #31 waren schon bekannt. Fold 0 (Standard, Rotation 1) ist für STEM untypisch. Folds 2–4 enthalten Bilder aus der früheren Parameterwahl der Basismethoden. Weitere Abhängigkeiten zwischen AFM- und PFM-Aufnahmen sind möglich. Full ist beschreibend, die Fälle sind keine unabhängigen Wiederholungen eines Experiments.
+Full nutzt `constant`, kalibriert auf Fold (k+1) mod 5 für Validation k. Fold 0 ist Standard (Rotation 1) und für STEM untypisch. Basisergebnisse für Folds 0/1 waren bekannt. Folds 2–4 enthalten Bilder der Parameterwahl. Die Auswertung ist beschreibend. Wiederholungen und Kacheln sind abhängig, auch weitere AFM/PFM-Abhängigkeiten sind möglich.
 
-NRMSE und Gauß-CRPS sind durch die Bildspanne vor der Zusatzmaske normiert. Kleinere Werte sind besser. Wir mitteln erst Wiederholungen pro Bild und Maske, dann Bilder pro Kanal-Masken-Zelle, dann die 30 Zellen gleich. Bei Teilmengen zählen nur vertretene Zellen. Full führt die Bilder vor dem Zellmittel zusammen. Häufigkeiten sind einfache Fallzahlen. Bei Merkmalen mitteln wir zuerst je Fall über dessen auswertbare Stellen und lassen undefinierte Größen weg.
-
-**NRMSE / CRPS je Fold.** Die letzten drei Spalten betreffen den Primärvergleich Strongweight gegen harmonische Interpolation.
+NRMSE / normierter Gauß-CRPS nutzen die Bildspanne vor H. Wir mitteln je Fall über auswertbare Stellen, dann Wiederholungen, Bilder und die vertretenen Kanal-Masken-Zellen (bei Full alle 30) gleich. Häufigkeiten zählen Fälle. Messbarkeit, Siege und Konflikte gelten für Strongweight gegen harmonische Interpolation.
 
 | Fold | Fälle | Strongweight | Harmonisch | axes | Messbar | Siege | Konflikte |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -278,23 +272,10 @@ NRMSE und Gauß-CRPS sind durch die Bildspanne vor der Zusatzmaske normiert. Kle
 | 4 | 780 | 0,054072 / 0,035007 | 0,057751 / 0,036640 | 0,062456 / 0,041630 | 512 | 410 | 3 |
 | Full | 3.660 | 0,056302 / 0,036240 | 0,060021 / 0,037980 | 0,066813 / 0,043166 | 2.421 | 2.037 | 34 |
 
-**Archivierte Inferenzzeit in Sekunden.** Die Fehler gelten für Full. Fourier bezieht sich nur auf STEM (Standard 120, Full 570 Fälle). Alle anderen Verfahren haben 720 Fälle in Standard. Die Zeiten sind Summen gespeicherter Einzelzeiten und können durch Parallelbetrieb und unterschiedliche Messzeitpunkte verzerrt sein.
-
-| Verfahren | Fälle | NRMSE | CRPS | Standard (s) | Full (s) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| axes | 3.660 | 0,066813 | 0,043166 | 2,51 | 12,23 |
-| Harmonisch | 3.660 | 0,060021 | 0,037980 | 21,07 | 102,79 |
-| Wavelet | 3.660 | 0,059252 | 0,037683 | 112,90 | 621,69 |
-| NLM | 3.660 | 0,064021 | 0,041456 | 80,92 | 413,98 |
-| Strongweight | 3.660 | 0,056302 | 0,036240 | 719,66 | 3.439,68 |
-| Fourier | 570 | 0,088119 | 0,056677 | 5,31 | 23,68 |
-
-Ohne STEM erreicht Strongweight 0,049331 / 0,032091 gegenüber harmonisch 0,052715 / 0,033574 und `axes` 0,056866 / 0,036178. Ohne Scanabbruch sind es 0,043950 / 0,029684 gegenüber 0,048329 / 0,031696 und 0,052334 / 0,034753. Auf STEM-Cutoff allein bleibt harmonisch mit 0,144423 / 0,087244 vor Strongweight mit 0,145554 / 0,088277.
-
 <details>
-<summary>Strukturmaße und Konflikte je Fold</summary>
+<summary>Strukturmaße, Teilmengen und alle Pixelwerte</summary>
 
-Jedes Tripel zeigt Strongweight / harmonisch / `axes` auf derselben messbaren Teilmenge. Die beiden RMS-Abweichungen und der PFM-Ausfall sind Anteile. Das Gradientenverhältnis hat den Zielwert 1, der relative Fehler den Zielwert 0. Die PFM-Fallzahlen je Fold sind 23 / 34 / 11 / 26 / 36, die stabilen Abbrüche 94 / 92 / 87 / 91 / 94. Für STEM-Peaks ist kein Fold auswertbar.
+Jeweils Strongweight / harmonisch / `axes`. RMS-Abweichungen der Höhenvariation und PFM-Ausfall sind Anteile. Je Fold sind 23 / 34 / 11 / 26 / 36 PFM-Fälle und 94 / 92 / 87 / 91 / 94 Abbrüche messbar.
 
 | Fold | Abw. RMS AFM | Abw. RMS Topogr. | PFM-Ausfall | Gradienten-RMS ab 33 | Rel. Fehler ab 33 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -305,7 +286,7 @@ Jedes Tripel zeigt Strongweight / harmonisch / `axes` auf derselben messbaren Te
 | 4 | 0,143 / 0,149 / 0,224 | 0,175 / 0,228 / 0,266 | 0,996 / 1,000 / 0,827 | 0,022 / 0,019 / 0,000 | 0,998 / 0,998 / 1,000 |
 | Full | 0,121 / 0,134 / 0,213 | 0,174 / 0,224 / 0,265 | 0,996 / 1,000 / 0,865 | 0,024 / 0,027 / 0,000 | 0,998 / 0,998 / 1,000 |
 
-Anzahlen messbar / NRMSE-Siege / Konflikte im Hauptvergleich.
+Messbar / NRMSE-Siege / Konflikte.
 
 | Fold | Ohne STEM | Ohne Cutoff | STEM-Cutoff |
 | --- | ---: | ---: | ---: |
@@ -316,12 +297,7 @@ Anzahlen messbar / NRMSE-Siege / Konflikte im Hauptvergleich.
 | 4 | 496 / 397 / 3 | 393 / 359 / 0 | 16 / 13 / 0 |
 | Full | 2.347 / 1.991 / 34 | 1.857 / 1.744 / 0 | 74 / 46 / 0 |
 
-</details>
-
-<details>
-<summary>Alle Pixelwerte je Fold mit den Teilmengen und der Quick-Auswahl</summary>
-
-Die Tabelle zeigt NRMSE / CRPS. Quick nutzt die 30 ausgewählten Full-Fälle und deren unveränderte Full-Kalibrierung. Die sechs STEM-Fälle darin ermöglichen den direkten Vergleich mit Fourier. Standard entspricht Fold 0 aus Full.
+NRMSE / CRPS. Quick ist die Fallauswahl aus Full mit unveränderter Kalibrierung.
 
 | Teilmenge | Fold | Fälle | axes | Harmonisch | Wavelet | NLM | Strongweight | Fourier |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -361,9 +337,20 @@ Die Tabelle zeigt NRMSE / CRPS. Quick nutzt die 30 ausgewählten Full-Fälle und
 </details>
 
 <details>
-<summary>Sonderpfade und Rückfälle auf denselben Fällen gegen axes</summary>
+<summary>Inferenzzeit und Sonderpfade gegen axes</summary>
 
-Jede Zeile zeigt gepaarte NRMSE / CRPS. Die Pfade teilen die Fälle je Verfahren auf. Bei `axes` fasst `interpolation` den Zweig außerhalb von Scanabbrüchen zusammen. Bei NLM nutzen alle, einige oder keine H-Pixel die Patchschätzung (`supported`, `mixed`, `fallback`). Ein Rückfall mit gleichem Mittelwert kann durch die eigene Kalibrierung einen anderen CRPS haben. Bei Fourier verwenden die 231 Fälle mit kollinearen oder zu schwachen Peaks die Glättung. Bei Wavelet sind Iterationslimit und erreichte Toleranz reguläre Abbruchgründe. Kein Fall fiel wegen eines Löserfehlers auf `axes` zurück. Bei Strongweight unterscheiden wir einen oder mehrere Beiträge mit positivem Gewicht. Innere Prüfungen fehlten nie und die Gram-Matrix war nie vollständig null.
+Fehler für Full, Inferenzzeiten aus den Archiven. Parallelbetrieb und unterschiedliche Messzeitpunkte können die Zeiten verzerren. Fourier verwendet nur STEM (120 Standard-, 570 Full-Fälle).
+
+| Verfahren | Fälle | NRMSE | CRPS | Standard (s) | Full (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| axes | 3.660 | 0,066813 | 0,043166 | 2,51 | 12,23 |
+| Harmonisch | 3.660 | 0,060021 | 0,037980 | 21,07 | 102,79 |
+| Wavelet | 3.660 | 0,059252 | 0,037683 | 112,90 | 621,69 |
+| NLM | 3.660 | 0,064021 | 0,041456 | 80,92 | 413,98 |
+| Strongweight | 3.660 | 0,056302 | 0,036240 | 719,66 | 3.439,68 |
+| Fourier | 570 | 0,088119 | 0,056677 | 5,31 | 23,68 |
+
+Gepaarte NRMSE / CRPS je Pfad. [NLM](nlm.md) unterscheidet vollständige, teilweise und fehlende Stützung auf H. [Wavelet](wavelet.md#abbruch-und-rückfälle) beendet regulär nach Iterationslimit oder Toleranz. [Fourier](fourier.md) nutzt bei kollinearen oder schwachen Peaks Glättung. [Strongweight](strongweight_tables.md#pfade-im-full-lauf) hat ein oder mehrere Mitglieder mit positivem Gewicht. Gleiche Mittelwerte können durch unterschiedliche Kalibrierung andere CRPS-Werte ergeben.
 
 | Verfahren | Pfad | Fälle | NRMSE / CRPS | axes |
 | --- | --- | ---: | ---: | ---: |
@@ -381,24 +368,25 @@ Jede Zeile zeigt gepaarte NRMSE / CRPS. Die Pfade teilen die Fälle je Verfahren
 | Fourier | lattice | 339 | 0,108475 / 0,066465 | 0,126242 / 0,077751 |
 | Fourier | weak_peaks | 195 | 0,070951 / 0,051848 | 0,096477 / 0,076836 |
 
-Die [15 aktiven Kombinationen und inneren Pixelpfade](strongweight_tables.md#pfade-im-full-lauf), [Wavelet-Abbrüche](wavelet.md#abbruch-und-rückfälle), [Fourier-Rückfälle](fourier.md) und [NLM-Stützung](nlm.md) sind in den Methodenberichten genauer aufgeschlüsselt. Diese Auswertung verwendet die gespeicherten Pfade unverändert.
-
 </details>
 
-## Reproduktion
+### Lokal reproduzieren
 
-Vom Projektstamm in der [Offline-Umgebung](OFFLINE.md) mit [requirements-eval.txt](../requirements-eval.txt) arbeiten. Die Analyse nutzt ausschließlich vorhandene Bibliotheken und die Lese- und Aggregationsfunktionen aus [#31](../research/midterm.py), [#61](../research/strongweight_oof.py), [#15](../research/wavelet_report.py) und [#14](../research/nlm_paths.py). Die [frühere Profilansicht](../research/equal_profiles.py) erlaubt auch sichtbaren Kontext. Hier beschränken wir alle Messpunkte auf H. Für Interpolation, Peakerkennung, Zuordnung und Spektren reichen die oben verlinkten SciPy- und NumPy-Funktionen. Modelladapter müssen nicht ausgeführt werden.
-
-`DATA` bezeichnet die Challenge-Daten, `OUT` einen eigenen Ausgabeordner, `BANK` die [Ablage von #61](strongweight_oof.md) mit Index, unveränderten Quellverweisen und Strongweight-Lauf. `WAVE` ist der Elternordner des Full-Laufs von #15. Für die verwendeten Läufe müssen Metadaten, Splits, Kalibrierung, Ergebnisse und Vorhersagearchive vorhanden sein. Das Skript verweigert ein bereits vorhandenes `OUT/structure`.
+Die [Offline-Umgebung](OFFLINE.md) mit [requirements-eval.txt](../requirements-eval.txt) genügt. `DATA` enthält die Challenge-Daten, `OUT` ist ein eigener Ausgabeordner. `BANK` ist die [Ablage aus #61](strongweight_oof.md) mit Quellverweisen und Strongweight-Lauf. `WAVE` enthält den Full-Lauf aus #15. `FINALISTS` enthält `comparison-strongweight/{summary,cases}.json` und die zugehörige `calibration-*.json` aus [#32](finalists.md). Alle Eingaben werden nur gelesen.
 
 ```bash
 export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
 python -m trustfill prepare --source "$DATA" --root "$OUT"
 python -m pytest -q tests/test_structure.py
-python -m research.structure --source "$DATA" --root "$OUT" --store "$BANK" --wavelet "$WAVE"
-python -m research.structure_report --root "$OUT"
-python -m research.structure_figures --source "$DATA" --root "$OUT" --store "$BANK" --wavelet "$WAVE"
+args=(--source "$DATA" --root "$OUT" --store "$BANK" --wavelet "$WAVE")
+python -m research.structure "${args[@]}"
+python -m research.structure_report "${args[@]}" --finalists "$FINALISTS"
 ```
+
+Der [Messdurchgang](../research/structure.py) erfordert ein neues `OUT/structure` und prüft 18.870 Archivvorhersagen (196,11 s, 501 MiB RSS). Auf vorhandenen Fallwerten genügt der letzte Aufruf mit den gesetzten Variablen. Er prüft die ursprünglichen Quellen und die eingefrorene Kalibrierung, ergänzt `posthoc` in `summary.json` und erstellt [fünf lokale Abbildungen](../research/structure_figures.py). Keine neue Inferenz, Parameterwahl oder Serverwertung. Abbildungen, Detailwerte und der englische Textvorschlag bleiben lokal.
+
+<details>
+<summary>Archivkennungen und Prüfsummen</summary>
 
 | Verfahren | Archiv | Erzeugender Commit |
 | --- | --- | --- |
@@ -408,7 +396,7 @@ python -m research.structure_figures --source "$DATA" --root "$OUT" --store "$BA
 | Strongweight | `full-58d8efdf085e8c1f` | `9d70708` |
 | Fourier | `full-fc8c684e685625f9` | `d1f23d4` |
 
-v3-Manifest `a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615`, Seed 152026. Die Prüfsummen verwenden die sortierten Fall-IDs mit je einem abschließenden Zeilenumbruch.
+v3 `a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615`, Seed 152026. Fall-IDs sortiert mit je einem abschließenden Zeilenumbruch.
 
 | Auswahl | Fälle | SHA-256 |
 | --- | ---: | --- |
@@ -416,23 +404,6 @@ v3-Manifest `a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615`, 
 | Standard | 720 | `dc6e5098b5c0c4c7c49ae03f8f6a31af147a282cbaf52049b0a4679fa46808bf` |
 | Full | 3.660 | `2cfd5b3a51930dcbab93ed0fc7c5111ddf8386996f7f9aa517d486805471dc9f` |
 
-[Ein einziger Messdurchgang](../research/structure.py) prüfte die Paarung von Fall, Rolle, Seed, Verfahren und Kalibrierung sowie die Pixelmetriken und Tiefenprofile gegen die Archive. Für die Mitglieder der gemeinsamen Ablage prüfte er die Mittelwerte zusätzlich per SHA-256. Die 18.870 Vorhersagen benötigten zum Lesen, Prüfen und Messen 196,11 s mit 501 MiB maximalem RSS auf CPU. Die [Tabellen](../research/structure_report.py) entstehen allein aus den lokalen Messwerten. Keine neue Inferenz und kein Kontakt zum Bewertungsserver.
-
-Unter `OUT/structure` bleiben `sources.json` mit Prüfsummen, `cases.jsonl`, Profildetails, `summary.json`, `conflicts.json` und die [Abbildungen](../research/structure_figures.py) in `figures/` lokal. Die Bildvergleiche zeigen Messung, Rekonstruktionen, Profilschnitt und Abweichung auf H. Gezeigt wird der untere Median der nach Verlustanstieg und Fall-ID sortierten Konflikte, vorrangig im Hauptvergleich und sonst im ersten alphabetisch sortierten Vergleich mit Treffern. Ohne Konflikt dient die mittlere messbare Fall-ID des Hauptvergleichs als Beispiel. Bei STEM-Peaks zeigt die Grafik stattdessen die Stabilität der Referenz.
-
-<details>
-<summary>Prüfungen mit optionalen Modellbibliotheken</summary>
-
-Die [22 Tests für #30](../tests/test_structure.py) prüfen kontrollierte Geometrien, Archivkonsistenz, instabile Referenzen, die Beschränkung auf H, bedingte Mittel und die Fallzählung. Die 559 erfassten Projekttests bestanden in Teilprüfungen, darunter 65 Tests mit optionalen Modellbibliotheken.
-
-Für die vollständige Projektsuite mit optionalen Modellbibliotheken eine eigene CPU-Umgebung verwenden. Diese [zusätzlichen Pakete](../configs/structure-requirements.txt) sind für die Strukturdiagnosen entbehrlich.
-
-```bash
-python -m venv "$OUT/venv"
-"$OUT/venv/bin/python" -m pip install --no-deps --only-binary=:all: \
-  --index-url https://download.pytorch.org/whl/cpu 'torch==2.14.1+cpu'
-"$OUT/venv/bin/python" -m pip install --only-binary=:all: -r configs/structure-requirements.txt
-"$OUT/venv/bin/python" -m pytest -q
-```
+SHA-256 der eingefrorenen Kalibrierdatei aus #32 ist `60c4f4577fd2c0d5d048c1f191827fabf757670fe92854be8eb0717c86f47c5f`. Die NRMSE, der CRPS und die Abdeckung mit `distance` stimmen auf H für alle 130 Fälle mit den archivierten Werten überein.
 
 </details>

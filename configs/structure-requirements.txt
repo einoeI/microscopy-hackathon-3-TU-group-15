@@ -1,5 +1,0 @@
-# Only for the optional cross-project tests. The analysis uses requirements-eval.txt.
-# Install the CPU wheel first as shown in docs/structure.md.
--r ../requirements-eval.txt
--r finalmix-requirements.txt
-torch==2.14.1+cpu

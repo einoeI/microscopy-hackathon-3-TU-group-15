@@ -46,6 +46,16 @@ def inputs(source, root, store, wavelet):
     return cases, {c.case_id for c in quick}, runs, scores, provenance
 
 
+def saved_mean(row, name, runs):
+    """Reopen only a requested surface, bound to the original measurement."""
+    path = runs[name] / name / str(row.fold) / (row.case_id + ".npz")
+    with np.load(path, allow_pickle=False) as archive:
+        mean = archive["mean"]
+    if mean.dtype != np.float32 or oof.mean_hash(mean) != row.scores[name]["sha256"]:
+        raise ValueError(f"Different mean for {name} {row.case_id}")
+    return mean
+
+
 def route(case, name, meta):
     """One disjoint route per method and case. NLM can mix support and fallback."""
     if name == "axes":

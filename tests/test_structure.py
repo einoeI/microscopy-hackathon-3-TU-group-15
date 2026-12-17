@@ -101,7 +101,7 @@ def test_stem_shift_loss_invention_and_undefined_survivor_measures():
     assert obs["blank"]["invented"] is None and obs["blank"]["position"] is None
 
 
-def test_roughness_power_scale_invariance_and_frequency_loss():
+def test_height_variation_power_scale_invariance_and_frequency_loss():
     y, x = np.mgrid[:64, :64]
     ref = np.sin(2 * np.pi * x / 8) + np.cos(2 * np.pi * y * 5 / 16)
     smooth = np.sin(2 * np.pi * x / 8)
@@ -387,3 +387,70 @@ def test_report_distinguishes_cutoff_subset_images_and_peak_exclusions():
     assert cross_scale["n"] == 2 and cross_scale["max"] == 0.7
     assert cross_scale["median"] == pytest.approx(0.65)
     assert report.describe([], "peak")["scale_f1_at_least_five"]["max"] is None
+
+
+def test_cutoff_baseline_separates_nrmse_losses_and_ties():
+    from research.structure_report import cutoff_rates
+
+    rows = [
+        _record(str(j), error=e, mask="cutoff")
+        for j, e in enumerate((0.01, 0.03, 0.02, 0.0200005))
+    ]
+    rows[2].diagnostics["rms"]["values"]["strongweight"]["loss"] = 0.1
+    rows.append(_record("outside", mask="lakes"))
+    missing = _record("missing", mask="cutoff")
+    missing.diagnostics = {"rms": {"excluded": "unstable_rms"}}
+    assert cutoff_rates([*rows, missing]) == {
+        "win": {"n": 1, "worse": 1},
+        "loss": {"n": 1, "worse": 1},
+        "tie": {"n": 2, "worse": 1},
+        "non_win": {"n": 3, "worse": 2},
+    }
+
+
+def test_level_each_surface_independently_only_on_h_and_reject_flat_residuals():
+    y, x = np.mgrid[:80, :80]
+    h = (y >= 16) & (x >= 8) & (x < 72)
+    signal = np.sin(2 * np.pi * x / 8)
+    ref = np.where(h, x + 3 * y + signal, np.nan)
+    pred = np.where(h, -2 * x + 0.5 * signal + 19, 1e20)
+    raw = sm.height_variation(ref, h, 200, {"pred": pred})
+    check = sm.height_variation(ref, h, 100, {"pred": pred}, remove_plane=True)
+    assert raw["values"]["pred"]["ratio"] != pytest.approx(0.5)
+    assert check["values"]["pred"]["ratio"] == pytest.approx(0.5)
+    flat = sm.height_variation(x + y, h, 100, {"pred": pred}, remove_plane=True)
+    assert flat["excluded"] == "unstable_rms"
+    line = np.zeros_like(h)
+    line[0] = True
+    line = np.tile(line, (1, 4))
+    assert (
+        sm.height_variation(line, line, 1, {}, remove_plane=True)["excluded"]
+        == "degenerate_plane"
+    )
+
+
+def test_distance_uses_fixed_reference_minima_even_when_all_are_lost():
+    from research.structure_report import pfm_coverage
+
+    ref = wall()
+    c = case(ref, "pfm_amplitude")
+    blank = np.ones_like(ref)
+    diag = measure(c, strongweight=blank)["wall"]
+    assert diag["values"]["strongweight"]["loss"] == 1
+    row = _record("a")
+    row.diagnostics = {"wall": diag}
+    row.scores["strongweight"].update(sigma=0.02, data_range=1)
+    detail = diag["detail"]
+    pixels = sm.wall_pixels(np.array(detail["coords"]), np.array(detail["reference"]))
+    std = np.full_like(ref, 0.02)
+    std[pixels[0][::2], pixels[1][::2]] = 1.0
+    assert pfm_coverage(c, row, detail, blank, std) == (
+        0,
+        len(pixels[0][::2]) / diag["n"],
+    )
+    with pytest.raises(ValueError, match="Different constant coverage"):
+        pfm_coverage(c, row, detail, ref, std)
+    h = c.holdout.copy()
+    h[pixels] = False
+    with pytest.raises(ValueError, match="reference support"):
+        pfm_coverage(replace(c, holdout=h), row, detail, blank, std)

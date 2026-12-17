@@ -1,22 +1,18 @@
 """Local-only measured and reconstructed profiles from the fixed #30 illustrations."""
 
-import argparse
-from pathlib import Path
-
 import numpy as np
 from matplotlib import colormaps, rc_context
 from matplotlib.figure import Figure
 from numpy.lib.stride_tricks import sliding_window_view
 
-from research import strongweight_oof as bank
-from research.lookup_oof import dataset, mean_hash, read
+from research.lookup_oof import read
+from research.structure import saved_mean
 from research.structure_metrics import _profiles
-from research.structure_report import records
 
 INK, BLUE, ORANGE = "#162f42", "#007878", "#c34912"
 TITLES = {
     "wall": "PFM  /  Transverse wall profile",
-    "rms": "Surface height  /  RMS roughness",
+    "rms": "RMS height variation on H  /  No plane removal",
     "high": "Surface height  /  High-frequency power",
     "depth": "Scan cutoff  /  Horizontal differences from row 33",
     "peak": "STEM  /  Peak positions",
@@ -262,38 +258,13 @@ def peak_stability(rows, folder):
     fig.savefig(folder / "figures" / "stem-stability.png", dpi=150)
 
 
-def plot(source, root, store, wavelet):
-    folder = root / "structure"
+def plot(folder, cases, rows, examples, runs):
     (folder / "figures").mkdir(exist_ok=True)
-    spec = read(folder / "sources.json")["methods"]
-    sources = [
-        store,
-        wavelet,
-        store / bank.SOURCES / "lookup",
-        store / bank.SOURCES / "harmonic",
-    ]
-    cases = {c.case_id: c for c in dataset(source, root)}
-    info = {r.case_id: r for r in records(folder)}
-    peak_stability(info.values(), folder)
-    for key, sample in read(folder / "summary.json")["examples"].items():
+    peak_stability(rows, folder)
+    info = {r.case_id: r for r in rows}
+    for key, sample in examples.items():
         cid = sample["case_id"]
-        case, row = cases[cid], info[cid]
-        means = {}
-        for m in sample["pair"]:
-            path = Path(spec[m]["run"]) / m / str(case.fold) / (cid + ".npz")
-            (file,) = {(s / path).resolve() for s in sources if (s / path).is_file()}
-            with np.load(file, allow_pickle=False) as archive:
-                means[m] = archive["mean"]
-            if mean_hash(means[m]) != row.scores[m]["sha256"]:
-                raise ValueError(
-                    f"Illustration no longer matches the measured mean: {cid}"
-                )
+        row = info[cid]
+        means = {m: saved_mean(row, m, runs) for m in sample["pair"]}
         with rc_context({"font.family": "DejaVu Sans", "font.size": 10}):
-            draw(key, sample, case, row, means, folder)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    for arg in ("source", "root", "store", "wavelet"):
-        parser.add_argument("--" + arg, required=True, type=Path)
-    plot(**vars(parser.parse_args()))
+            draw(key, sample, cases[cid], row, means, folder)

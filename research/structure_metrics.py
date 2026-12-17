@@ -107,13 +107,18 @@ def wall_sites(z, h, scale):
     return sites
 
 
+def wall_pixels(coords, reference):
+    """Nearest pixels at the original reference minima for both calibrations."""
+    centers = coords[np.arange(len(coords)), 6 + reference[:, 0].astype(int)]
+    return tuple(np.rint(centers).astype(int).T)
+
+
 def walls(z, h, scale, estimates, sigma):
     sites = wall_sites(z, h, scale)
     if len(sites) < 3:
         return {"n": len(sites), "excluded": "too_few_walls"}
     coords, truth = (np.stack(t) for t in zip(*sites, strict=True))
-    centers = coords[np.arange(len(sites)), 6 + truth[:, 0].astype(int)]
-    y, x = np.rint(centers).astype(int).T
+    y, x = wall_pixels(coords, truth)
     values = {}
     detail = {"coords": coords.tolist(), "reference": truth.tolist()}
     for name, image in estimates.items():
@@ -229,16 +234,31 @@ def peaks(z, h, scale, estimates, sigma):
     return dict(summary, values=values, detail=detail)
 
 
-def roughness(z, h, scale, estimates):
+def height_variation(z, h, scale, estimates, *, remove_plane=False):
+    """RMS height variation on H. Plane removal is a post-hoc check only."""
     y, x = np.nonzero(h)
     odd = ((y // 4 + x // 4) % 2).astype(bool)
     if min(odd.sum(), (~odd).sum()) < 64:
         return {"n": len(y), "excluded": "too_small"}
-    ref = z[h].std()
-    delta = abs(z[h][odd].std() - z[h][~odd].std())
+    observed = z[h].astype(float, copy=False)
+    predicted = {
+        name: image[h].astype(float, copy=False) for name, image in estimates.items()
+    }
+    if remove_plane:
+        # Same pixels, independent least-squares coefficients for each surface.
+        design = np.column_stack((np.ones(len(x)), x, y))
+        heights = np.column_stack([observed, *predicted.values()])
+        coeff, _, rank, _ = np.linalg.lstsq(design, heights, rcond=None)
+        if rank < 3:
+            return {"n": len(y), "excluded": "degenerate_plane"}
+        residuals = (heights - design @ coeff).T
+        observed = residuals[0]
+        predicted = dict(zip(predicted, residuals[1:], strict=True))
+    ref = observed.std()
+    delta = abs(observed[odd].std() - observed[~odd].std())
     if ref < 0.005 * scale or delta > 0.2 * ref:
         return {"n": len(y), "excluded": "unstable_rms"}
-    ratios = {name: image[h].std() / ref for name, image in estimates.items()}
+    ratios = {name: values.std() / ref for name, values in predicted.items()}
     return {
         "n": len(y),
         "reference": ref,
@@ -336,7 +356,7 @@ def measurements(case, means, sigma):
     elif case.dataset == "stem":
         result["peak"] = peaks(z, h, scale, estimates, sigma) if scale > 0 else None
     elif case.dataset in ("afm_height", "topography"):
-        result["rms"] = roughness(z, h, scale, estimates) if scale > 0 else None
+        result["rms"] = height_variation(z, h, scale, estimates) if scale > 0 else None
         result.update(
             spectra(z, h, scale, estimates) if scale > 0 else dict.fromkeys(SPECTRA)
         )
