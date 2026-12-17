@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "manifest": "a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615",
+  "seed": 152026,
+  "ranking": "configs/ranking.json",
+  "ranking_sha256": "56fde15c66391453e99a9ba8da0ba481fc4385d41d31956d2fd1c4dc03c515dd",
+  "calibrations": ["constant", "mask", "distance"],
+  "relative_crps_tolerance": 0.001,
+  "controls": ["axes", "patch_smooth"],
+  "methods": {
+    "axes": {
+      "commit": "7873e16c76e9953a286440802b4f125b9e77ef59",
+      "config": "configs/lookup_candidates.json"
+    },
+    "patch_smooth": {
+      "commit": "a744b2b489aff94ce5fad8242efa297215307f4e",
+      "config": "configs/lookup_candidates.json"
+    },
+    "harmonic": {
+      "commit": "f0fd88e369cb7833091ca7598f7c3dfb3e2e2669",
+      "config": "configs/harmonic.json",
+      "entry": "harmonic_constant"
+    },
+    "wavelet": {
+      "commit": "eb2c6f72f6cb631301f1f656423e6ee489e730f5",
+      "config": "configs/wavelet.json"
+    },
+    "fixedweight": {
+      "commit": "38a387d9831edaeb3b6b633c332493e9447a6747",
+      "config": "configs/fixedweight.json",
+      "checkpoint": "fixedweight/{stage}/{fold}/model.pt",
+      "quick": ["2e53d643a52904c49d1cd8063b47156646a0738f90c0e7c092f990507c6655ce"],
+      "full": [
+        "05f0439f4c14b71bd68d3a4126ebb2eefad002ed7123b9f59a962123fd0a6742",
+        "59e191e87c754fdf4a99de0d3898730d16d21a5e36f78992293a0969ea8b29a6",
+        "00cf1cbaced64626bd710fdad30b867b5893a279bfb913294361e4e90b3e3e42",
+        "2448360e889e8ebf3fe63e10d02bb0507786354deda401aa4ea6f06134c39652",
+        "df4be711a937b6ca2ceac5f2032006fc4f68d6decea484d41be5ed8df4b3c831"
+      ]
+    }
+  },
+  "pending": {
+    "finalmix": {"issue": 69, "variant": "B"},
+    "janbase": {"issue": 11},
+    "gp": {"issue": 12},
+    "kalman": {"issue": 13},
+    "resunet": {"issue": 43},
+    "lama": {"issue": 49}
+  }
+}

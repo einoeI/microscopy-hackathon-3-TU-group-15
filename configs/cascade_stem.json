@@ -1,0 +1,54 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "harmonic": {
+      "predict": "examples.harmonic:predict",
+      "params": {"max_residual": 1e-6},
+      "calibration": "constant"
+    },
+    "patch_smooth": {
+      "predict": "examples.patch_control:smooth",
+      "params": {"blend_steps": 96},
+      "calibration": "constant"
+    },
+    "fourier": {
+      "predict": "examples.fourier:predict",
+      "params": {"max_peaks": 12, "phase_sigma": 4.0},
+      "calibration": "constant"
+    },
+    "lattice": {
+      "predict": "examples.cascade:trend",
+      "params": {"max_peaks": 12, "phase_sigma": 4.0},
+      "calibration": "constant"
+    },
+    "gaussian": {"predict": "examples.cascade:trend", "calibration": "constant"},
+    "cascade_lattice": {
+      "factory": "examples.cascade:build",
+      "params": {"kind": "residual", "stages": ["lattice", "harmonic"]},
+      "sources": ["configs/cascade_stem.json", "configs/harmonic.json", "examples/fourier.py", "examples/harmonic.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    },
+    "cascade_gaussian": {
+      "factory": "examples.cascade:build",
+      "params": {"kind": "residual", "stages": ["gaussian", "harmonic"]},
+      "sources": ["configs/cascade_stem.json", "configs/harmonic.json", "examples/fourier.py", "examples/harmonic.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    },
+    "equal_lattice": {
+      "factory": "examples.equal:build",
+      "params": {"candidates": {"lattice": "configs/cascade_stem.json", "harmonic": "configs/harmonic.json"}},
+      "sources": ["configs/cascade_stem.json", "configs/harmonic.json", "examples/cascade.py", "examples/patch.py", "research/patch_report.py", "challenge/scoring_client.py", "examples/fourier.py", "examples/harmonic.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    },
+    "equal_gaussian": {
+      "factory": "examples.equal:build",
+      "params": {"candidates": {"gaussian": "configs/cascade_stem.json", "harmonic": "configs/harmonic.json"}},
+      "sources": ["configs/cascade_stem.json", "configs/harmonic.json", "examples/cascade.py", "examples/patch.py", "research/patch_report.py", "challenge/scoring_client.py", "examples/fourier.py", "examples/harmonic.py", "trustfill/reference.py"],
+      "calibration": "constant"
+    }
+  }
+}

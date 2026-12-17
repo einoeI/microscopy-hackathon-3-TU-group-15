@@ -1,0 +1,25 @@
+{
+  "manifest": "a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615",
+  "seed": 152026,
+  "minimum_groups": 4,
+  "candidates": ["axes", "patch_smooth", "nlm", "patch", "fourier"],
+  "commits": {
+    "axes": "7873e16c76e9953a286440802b4f125b9e77ef59",
+    "patch_smooth": "a744b2b489aff94ce5fad8242efa297215307f4e",
+    "nlm": "4628cd307ee96ba726d8680d130e615c49b65475",
+    "patch": "a744b2b489aff94ce5fad8242efa297215307f4e",
+    "fourier": "df848774b6dfe4c0a33023d3942da9e806df7943"
+  },
+  "method": {
+    "factory": "examples.lookup:build",
+    "calibration": "constant",
+    "provenance": "Issue #37, grouped Train only, frozen single-image adapters, NRMSE. See adjacent training.json.",
+    "sources": [
+      "configs/lookup.json",
+      "configs/lookup_candidates.json",
+      "configs/fourier.json",
+      "research/lookup_oof.py",
+      "research/lookup_fit.py"
+    ]
+  }
+}

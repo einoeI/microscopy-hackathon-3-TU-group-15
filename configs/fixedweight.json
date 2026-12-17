@@ -1,0 +1,49 @@
+{
+  "levels": ["global", "channel", "cell"],
+  "ridge": [0.001, 0.01, 0.05, 0.2],
+  "shrink_to_channel": 4,
+  "minimum_groups": 4,
+  "stem_frame_limit": 2,
+  "relative_tolerance": 0.001,
+  "method": {
+    "factory": "examples.fixedweight:build",
+    "calibration": "constant",
+    "provenance": "Issue #39. Three inner grouped Train folds, mean case NRMSE, simplex weights. See training.json beside model.pt.",
+    "params": {
+      "candidates": {
+        "axes": "configs/lookup_candidates.json",
+        "biharmonic": "configs/biharmonic.json",
+        "fourier": "configs/fourier.json",
+        "harmonic": "configs/harmonic.json",
+        "nlm": "configs/lookup_candidates.json",
+        "patch": "configs/lookup_candidates.json",
+        "patch_smooth": "configs/lookup_candidates.json",
+        "tv": "configs/tv.json"
+      }
+    },
+    "sources": [
+      "configs/fixedweight.json",
+      "configs/fixedweight-requirements.txt",
+      "configs/selector-requirements.txt",
+      "configs/lookup.json",
+      "configs/lookup_candidates.json",
+      "configs/biharmonic.json",
+      "configs/fourier.json",
+      "configs/harmonic.json",
+      "configs/tv.json",
+      "examples/biharmonic.py",
+      "examples/fourier.py",
+      "examples/harmonic.py",
+      "examples/nlm.py",
+      "examples/patch.py",
+      "examples/patch_control.py",
+      "examples/tv.py",
+      "research/fixedweight_fit.py",
+      "research/lookup_fit.py",
+      "research/lookup_oof.py",
+      "research/selector_fit.py",
+      "research/strongweight_generate.py",
+      "research/strongweight_oof.py"
+    ]
+  }
+}

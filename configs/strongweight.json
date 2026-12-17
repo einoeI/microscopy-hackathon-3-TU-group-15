@@ -1,0 +1,49 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": [
+    "afm_height",
+    "pfm_amplitude",
+    "topography",
+    "kpfm",
+    "stem"
+  ],
+  "masks": [
+    "scan_lines",
+    "random_lines",
+    "lakes",
+    "blobs",
+    "dropped_pixels",
+    "cutoff"
+  ],
+  "methods": {
+    "axes": {
+      "predict": "trustfill.reference:axes",
+      "calibration": "constant"
+    },
+    "strongweight": {
+      "factory": "examples.strongweight:build",
+      "params": {
+        "rule": "mix",
+        "panel": 3,
+        "checks": 2,
+        "ridge": 0.02
+      },
+      "sources": [
+        "configs/biharmonic.json",
+        "configs/fourier.json",
+        "configs/harmonic.json",
+        "configs/lookup_candidates.json",
+        "examples/biharmonic.py",
+        "examples/equal.py",
+        "examples/fourier.py",
+        "examples/harmonic.py",
+        "examples/nlm.py",
+        "examples/selfweight.py",
+        "trustfill/masks.py",
+        "trustfill/reference.py"
+      ],
+      "calibration": "constant"
+    }
+  }
+}
