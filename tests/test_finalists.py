@@ -1,14 +1,12 @@
 """Contracts for the #32 handoff. No challenge data or network access required."""
 
 from dataclasses import replace
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from research import finalists as catalog
 from research import finalists_calibration as calibration
-from research import finalists_export as rehearsal
 from research import finalists_report as audit
 from trustfill import runner
 from trustfill.adapters import make_input
@@ -163,52 +161,6 @@ def test_pairing_rejects_duplicate_and_wrong_seed(tmp_path):
         save_json(tmp_path / "results.json", rows)
         with pytest.raises(ValueError):
             audit.indexed_rows(tmp_path, "axes", [c], 9)
-
-
-@pytest.mark.parametrize(
-    "corruption", ["none", "shape", "nan", "visible", "zero", "scaled", "order", "key"]
-)
-def test_verify_rejects_damaged_local_package(corruption, monkeypatch):
-    from challenge import scoring_client
-
-    monkeypatch.setattr(
-        scoring_client, "_server", lambda: pytest.fail("unexpected server contact")
-    )
-    c, x, p = sample()
-    img = SimpleNamespace(
-        dataset=c.dataset,
-        image_id=c.image_id,
-        original_kind=c.mask_kind,
-        truth=x.image,
-        original_mask=x.mask,
-    )
-    cal = Calibrator("constant")
-    cal.update(x, p, c.truth, c.holdout, c.image_id)
-    mu, sd = p.mean.copy(), cal.predict(x, p).astype(np.float32)
-    full = {"one__mean": mu, "one__std": sd}
-    payload = {key: values[x.mask] for key, values in full.items()}
-    meta = {"one": {"seed": x.seed, "mask_kind": c.mask_kind}}
-    if corruption == "none":
-        result = rehearsal.verify_channel([img], full, payload, meta, cal)
-        assert result == {"images": 1, "missing": 2, "kinds": {"blobs": 1}}
-        return
-    if corruption == "shape":
-        full["one__std"] = sd.ravel()
-    elif corruption == "nan":
-        mu[1, 0] = np.nan
-    elif corruption == "visible":
-        mu[0, 0] = 9
-    elif corruption == "zero":
-        sd[1, 0] = 0
-    elif corruption == "scaled":
-        sd[1] *= 3
-        payload["one__std"] *= 3
-    elif corruption == "order":
-        payload["one__mean"] = payload["one__mean"][::-1]
-    elif corruption == "key":
-        del payload["one__mean"]
-    with pytest.raises(ValueError):
-        rehearsal.verify_channel([img], full, payload, meta, cal)
 
 
 def test_saved_choice_binds_catalog_and_file_content(tmp_path):

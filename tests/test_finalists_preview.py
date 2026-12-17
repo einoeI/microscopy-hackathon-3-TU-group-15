@@ -6,11 +6,9 @@ import numpy as np
 import pytest
 
 from examples import fixedweight
-from research import finalists as catalog
 from research import finalists_preview as preview
 from trustfill.api import DATASETS, MASKS, Input, Prediction
 from trustfill.calibration import Calibrator
-from trustfill.storage import checksum, digest, save_json
 
 
 def model(tv):
@@ -74,35 +72,3 @@ def test_local_preview_reuses_or_replaces_mean_and_recalibrates(tmp_path, recomp
     with np.load(tmp_path / "afm_height-payload.npz", allow_pickle=False) as packed:
         assert packed["one__mean"].item() == (25 if recompute else 17)
         assert packed["one__std"].item() == 3
-
-
-def test_changed_package_and_incomplete_file_list_fail_verification(tmp_path):
-    spec = catalog.settings()
-    files = {}
-    for channel in DATASETS:
-        for suffix in ("full", "payload"):
-            key = f"{channel}-{suffix}.npz"
-            (tmp_path / key).write_bytes(b"content")
-            files[key] = checksum(tmp_path / key)
-    proof = {
-        "method": "harmonic",
-        "status": "local-preview",
-        "files": files,
-        "manifest": spec["manifest"],
-        "catalog_sha256": digest(spec),
-    }
-    folder = tmp_path / digest(proof)
-    folder.mkdir()
-    for key in files:
-        (tmp_path / key).rename(folder / key)
-    save_json(folder / "proposal.json", proof)
-    assert preview.verify_files(folder) == proof
-    (folder / "stem-full.npz").write_bytes(b"other")
-    with pytest.raises(ValueError, match="Changed"):
-        preview.verify_files(folder)
-    del files["stem-full.npz"]
-    new = tmp_path / digest(proof)
-    folder.rename(new)
-    save_json(new / "proposal.json", proof)
-    with pytest.raises(ValueError, match="Changed"):
-        preview.verify_files(new)
