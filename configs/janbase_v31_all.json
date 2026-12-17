@@ -1,0 +1,38 @@
+{
+  "seed": 152026,
+  "mode": "exploratory",
+  "datasets": [
+    "afm_height",
+    "pfm_amplitude",
+    "topography",
+    "kpfm",
+    "stem"
+  ],
+  "masks": [
+    "scan_lines",
+    "random_lines",
+    "lakes",
+    "blobs",
+    "dropped_pixels",
+    "cutoff"
+  ],
+  "methods": {
+    "axes": {
+      "predict": "trustfill.reference:axes",
+      "calibration": "constant"
+    },
+    "median": {
+      "predict": "trustfill.reference:median",
+      "calibration": "constant"
+    },
+    "janbase_v31": {
+      "predict": "examples.janbase:predict",
+      "params": {
+        "experts": "fused",
+        "selfcal": 6,
+        "activity": true
+      },
+      "calibration": "scale"
+    }
+  }
+}
