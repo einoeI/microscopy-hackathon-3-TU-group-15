@@ -13,10 +13,12 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
 from research.equal_train import case_hash
-from research.lookup_oof import dataset, identity, read, settings
+from research.lookup_oof import dataset, identity, mean_hash, read, settings
 from research.nlm_paths import _aggregate
 from trustfill import runner
+from trustfill.adapters import checked_array, make_input
 from trustfill.api import DATASETS, MASKS, Prediction
+from trustfill.calibration import Calibrator
 from trustfill.metrics import evaluate
 from trustfill.outputs import _framework
 from trustfill.report import _finite
@@ -25,10 +27,11 @@ from trustfill.storage import checksum, digest, save_json
 FIELDS = ("nrmse", "crps", "coverage_90")
 FOLDS = range(5)
 BANDS = (1, 5, 9, 17, 33)
+FOCUS = "strongweight"
 
 
-def checked_rows(rows, name, expected, calibration):
-    """Match every validation pair, including its fold, seed, H and calibration."""
+def checked_rows(rows, name, expected, calibration, *, kind="constant"):
+    """Match every validation pair. Native runs also carry the per-fold calibration ID."""
     pairs = {}
     for row in rows:
         if row["method"] != name:
@@ -40,8 +43,8 @@ def checked_rows(rows, name, expected, calibration):
             or any(row[k] != v for k, v in expected[key].items())
             or row["status"] != "ok"
             or row["mode"] != "full"
-            or row["calibration"] != "constant"
-            or row["calibration_id"] != calibration[row["fold"]]
+            or row["calibration"] != kind
+            or (kind == "constant" and row["calibration_id"] != calibration[row["fold"]])
             or any(not _finite(row.get(k)) for k in FIELDS)
             or min(row["nrmse"], row["crps"]) < 0
             or not 0 <= row["coverage_90"] <= 1
@@ -137,6 +140,66 @@ def compare(cases, pairs):
     return {key: summarize(group) for key, group in groups.items()}
 
 
+def paired_distance(rows, name, original):
+    """The #32 comparison reuses the Full means and only replaces sigma."""
+    identity_keys = ("fold", "dataset", "image_id", "group_id", "mask_kind", "replicate")
+    same = (*identity_keys, "n_holdout", "data_range", "nrmse")
+    expected = {key: {k: row[k] for k in same} for key, row in original.items()}
+    return checked_rows(rows, name + "_distance", expected, None, kind="distance")
+
+
+def distance_results(folder, cases, methods, runs, scores):
+    choices = {checksum(p): p for p in folder.glob("calibration-*.json")}
+    stats, sources, focus = {}, {}, None
+    for sub in dict.fromkeys(m["distance"] for m in methods.values() if "distance" in m):
+        path = folder / sub
+        report = read(path / "summary.json")
+        if report["choice_sha256"] not in choices:
+            raise ValueError(f"{sub}: missing matching calibration file")
+        choice = read(choices[report["choice_sha256"]])
+        if (
+            report["manifest"] != settings()["manifest"]
+            or choice["manifest"] != report["manifest"]
+            or report["case_ids_sha256"] != case_hash(cases)
+        ):
+            raise ValueError(f"{sub}: different manifest or cases")
+        rows = read(path / "cases.json")
+        sources[sub] = {
+            "choice_sha256": report["choice_sha256"],
+            "cases_sha256": checksum(path / "cases.json"),
+        }
+        for name, cfg in methods.items():
+            if cfg.get("distance") != sub:
+                continue
+            model, selected = report["models"][name], choice["methods"][name]
+            if (
+                model["run_sha256"] != checksum(runs[name] / "run.json")
+                or selected["run_sha256"] != model["run_sha256"]
+                or model["results_sha256"] != checksum(runs[name] / "results.json")
+            ):
+                raise ValueError(f"{name}: different Full source")
+            for fold in FOLDS:
+                record = selected["folds"][str(fold)]
+                if (
+                    record["calibration_fold"] != (fold + 1) % 5
+                    or record["selected"] != "distance"
+                    or record["states"]["distance"]["kind"] != "distance"
+                    or record["states"]["constant"]
+                    != read(runs[name] / name / str(fold) / "calibration.json")
+                ):
+                    raise ValueError(f"{name}: incompatible calibration for fold {fold}")
+            pairs = paired_distance(rows, name, scores[name])
+            stats[name] = compare(cases, pairs)
+            reference = report["study"]["all/all"][name + "_distance"]
+            if any(abs(stats[name]["full"][k] - reference[k]) > 1e-14 for k in FIELDS):
+                raise ValueError(f"{name}: inconsistent distance scores")
+            if name == FOCUS:
+                focus = (pairs, selected["folds"], report)
+    if focus is None:
+        raise ValueError(f"Missing distance comparison for {FOCUS}")
+    return stats, sources, focus
+
+
 def leaders(stats, methods, cell):
     ranking = sorted(
         (stats[name][cell]["nrmse"], name)
@@ -156,29 +219,36 @@ def examples(cases):
     ]
 
 
-def diagnostics(cases, run, pairs):
-    """Use only the two preselected examples and Cutoff cases with all five bands."""
+def diagnostics(cases, run, pairs, adaptive, folds):
+    """Replay the two frozen calibrations on a single mean in each paired case."""
     chosen = examples(cases)
     ids = [c.case_id for c in chosen]
-    bands, maps, ncut = defaultdict(list), {}, 0
+    models = {int(k): Calibrator.from_state(r["states"]["distance"]) for k, r in folds.items()}
+    seed = settings()["seed"]
+    bands, maps, hashes, ncut = defaultdict(list), {}, {}, 0
     excluded = {"short": 0, "missing_band": 0}
     for c in cases:
         key, h = c.case_id, c.holdout
         row = pairs[key]
-        if key not in ids and c.mask_kind != "cutoff":
-            continue
-        with np.load(run / "wavelet" / str(c.fold) / f"{key}.npz", allow_pickle=False) as z:
-            mean, std = z["mean"], z["std"]
+        with np.load(run / FOCUS / str(c.fold) / f"{key}.npz", allow_pickle=False) as z:
+            mean = z["mean"]
+            hashes[key] = mean_hash(mean)
+            if key not in ids and c.mask_kind != "cutoff":
+                continue
+            std = z["std"]
             if json.loads(str(z["row"])) != row:
                 raise ValueError(f"Unpaired prediction for {key}")
         span = row["data_range"]
         if not (np.isfinite(std[h]).all() and (std[h] > 0).all() and np.ptp(std[h]) == 0):
             raise ValueError(f"Expected constant positive sigma for {key}")
+        x = make_input(c, {}, seed)
+        distance = checked_array(models[c.fold].predict(x, Prediction(mean)), x, "std", sigma=True)
         if key in ids:
-            metrics = evaluate(c.truth, h, mean, std)
-            if any(metrics[k] != row[k] for k in (*FIELDS, "data_range")):
-                raise ValueError(f"Example metrics differ for {key}")
-            maps[c.mask_kind] = (c.truth, h, mean, std)
+            for sd, ref in ((std, row), (distance, adaptive[key])):
+                metrics = evaluate(c.truth, h, mean, sd)
+                if any(metrics[k] != ref[k] for k in (*FIELDS, "data_range")):
+                    raise ValueError(f"Example metrics differ for {key}")
+            maps[c.mask_kind] = (c.truth, h, mean, std, distance)
         if c.mask_kind == "cutoff":
             ncut += 1
             if runner.cutoff_profile(c, Prediction(mean), std, span) != row["cutoff"]:
@@ -187,34 +257,83 @@ def diagnostics(cases, run, pairs):
                 # Even a long cutoff can skip a whole band due to the original mask.
                 excluded["short" if row["cutoff"][-1]["last"] < BANDS[-1] else "missing_band"] += 1
                 continue
-            sigma = max(float(std[h][0]) / span, 1e-6)
+            depth = np.arange(len(h))[:, None] - np.nonzero(h)[0].min() + 1
             for b in row["cutoff"]:
-                bands[b["first"]].append((c, b["n"], [b["nrmse"], sigma, b["coverage_90"]]))
+                zone = h & (depth >= b["first"]) & (depth <= b["last"])
+                values = [b["nrmse"]]
+                for sd in (std, distance):
+                    metrics = evaluate(c.truth, zone, mean, sd)
+                    sigma = np.maximum(sd[zone].astype(float) / span, 1e-6).mean()
+                    values.extend((sigma, metrics["coverage_90"], metrics["crps"]))
+                bands[b["first"]].append((c, b["n"], values))
     curves = {}
     for scope in ("all", "no_stem"):
         curves[scope] = []
         for k in BANDS:
             rows = [x for x in bands[k] if scope == "all" or x[0].dataset != "stem"]
-            values = summarize(rows, ("nrmse", "sigma", "coverage_90"))
+            values = summarize(
+                rows,
+                (
+                    "nrmse",
+                    "sigma",
+                    "coverage_90",
+                    "crps",
+                    "sigma_distance",
+                    "coverage_distance",
+                    "crps_distance",
+                ),
+            )
             curves[scope].append(dict(values, first=k))
-    detail = [{k: pairs[i][k] for k in ("case_id", "n_holdout", *FIELDS)} for i in ids]
-    profile = {"examples": detail, "cutoff_cases": ncut, "excluded": excluded, "depth": curves}
+    detail = [
+        {
+            **{k: pairs[i][k] for k in ("case_id", "n_holdout", *FIELDS)},
+            "coverage_distance": adaptive[i]["coverage_90"],
+        }
+        for i in ids
+    ]
+    profile = {
+        "examples": detail,
+        "cutoff_cases": ncut,
+        "excluded": excluded,
+        "depth": curves,
+        "strongweight_means_sha256": digest(hashes),
+    }
     return profile, [maps[c.mask_kind] for c in chosen]
 
 
-def analyze(source, root, methods, roots):
+def analyze(source, root, methods, roots, finalists):
     cases = dataset(source, root)
     runs, scores, sources = collect(cases, methods, roots)
     stats = {name: compare(cases, pairs) for name, pairs in scores.items()}
     keys = [f"{d}/{m}" for d in DATASETS for m in MASKS]
     cells = {key: leaders(stats, methods, key) for key in keys}
-    detail, maps = diagnostics(cases, runs["wavelet"], scores["wavelet"])
+    distance, comparisons, (adaptive, folds, reference) = distance_results(
+        finalists, cases, methods, runs, scores
+    )
+    detail, maps = diagnostics(cases, runs[FOCUS], scores[FOCUS], adaptive, folds)
+    if detail["strongweight_means_sha256"] != reference["models"][FOCUS]["means_sha256"]:
+        raise ValueError("Strongweight means differ from the distance comparison")
+    for scope, subset in (("all", "all/all"), ("no_stem", "all/without_stem")):
+        for b in detail["depth"][scope]:
+            refs = reference["common_depth"][str(b["first"])][subset]
+            for name, cov, crps in (
+                (FOCUS, "coverage_90", "crps"),
+                (FOCUS + "_distance", "coverage_distance", "crps_distance"),
+            ):
+                ref = refs[name]
+                if b["n"] != ref["cases"] or any(
+                    abs(b[k] - ref[v]) > 1e-14
+                    for k, v in (("nrmse", "nrmse"), (cov, "coverage_90"), (crps, "crps"))
+                ):
+                    raise ValueError(f"{name}: inconsistent {scope} depth profile")
     return dict(
         manifest=settings()["manifest"],
         case_hash=case_hash(cases),
         sources=sources,
         methods=methods,
         stats=stats,
+        distance=distance,
+        comparisons=comparisons,
         inference_s={n: sum(r["inference_s"] for r in rows.values()) for n, rows in scores.items()},
         cells=cells,
         **detail,
@@ -260,25 +379,25 @@ def case_figure(data, maps):
         1,
         "Bildvergleich",
         "Wie weit tragen die letzten Messzeilen?",
-        f"PFM-Amplitude {image}   ·   Wavelet nach harmonischer Interpolation   ·   Farbe in % der Bildspanne   ·   90-%-Intervalle",
+        f"PFM-Amplitude {image}   ·   Strongweight   ·   derselbe Mittelwert für beide Streuungen   ·   Farbe in % der Bildspanne",
         "PFM-Bild mit den wenigsten ursprünglichen Fehlpixeln in Fold 1, Wiederholung 0. Fehler und Abdeckung prüfen wir nur auf H.",
     )
     signal = colormaps["viridis"].with_extremes(bad="none")
     error = colormaps["magma"].with_extremes(bad="#E6EBEE")
     mask = ListedColormap(["white", "#DF8414", INK])
     hidden = {"facecolor": "#E6EBEE", "edgecolor": "#748997", "hatch": "////"}
-    headers = ("Eingabe", "Maske", "Referenz", "Mittelwert", "|Fehler|", "Streuung σ")
-    w = 0.123
+    headers = ("Eingabe", "Maske", "Referenz", "Mittelwert", "|Fehler|", "σ fest", "σ nach Abstand")
+    w, step = 0.104, 0.112
     for j, title in enumerate(headers):
-        text(f, 0.18 + 0.131 * j + w / 2, 0.714, title, 16, INK, True, "center")
-    for (t, h, mu, sd), row, y, label in zip(
-        maps, data["examples"], (0.452, 0.205), ("Zeilenlücken", "Scanabbruch"), strict=True
+        text(f, 0.184 + step * j + w / 2, 0.704, title, 15, {5: RUST, 6: BLUE}.get(j, INK), True, "center")
+    for (t, h, mu, sd, distance), row, y, label in zip(
+        maps, data["examples"], (0.482, 0.23), ("Zeilenlücken", "Scanabbruch"), strict=True
     ):
         low, high = float(np.nanmin(t)), float(np.nanmax(t))
         scale = 100 / (high - low)
-        values = (np.where(h, np.nan, t), h + 2 * np.isnan(t), t, mu, np.abs(t - mu), sd)
+        values = (np.where(h, np.nan, t), h + 2 * np.isnan(t), t, mu, np.abs(t - mu), sd, distance)
         for j, a in enumerate(values):
-            ax = f.add_axes([0.18 + 0.131 * j, y, w, w * 16 / 9])
+            ax = f.add_axes([0.184 + step * j, y, w, w * 16 / 9])
             ax.set_axis_off()
             if j == 1:
                 ax.imshow(a, cmap=mask, vmin=0, vmax=2, interpolation="nearest")
@@ -290,10 +409,14 @@ def case_figure(data, maps):
                 err = ax.imshow(
                     np.where(h, a * scale, np.nan), cmap=error, vmin=0, vmax=30, interpolation="nearest"
                 )
-        text(f, 0.04, y + 0.186, label, 17, BLUE, True)
-        text(f, 0.04, y + 0.135, f"{count(row['n_holdout'])} Pixel in H", 14, SLATE)
-        text(f, 0.04, y + 0.084, "NRMSE " + dec(row["nrmse"], 4), 15)
-        text(f, 0.04, y + 0.033, dec(100 * row["coverage_90"]) + " % gedeckt", 15)
+        text(f, 0.04, y + 0.15, label, 17, BLUE, True)
+        text(f, 0.04, y + 0.094, f"{count(row['n_holdout'])} Pixel in H", 14, SLATE)
+        text(f, 0.04, y + 0.038, "NRMSE " + dec(row["nrmse"], 4), 15)
+        text(f, 0.734, y - 0.027, "Anteil im 90-%-Intervall", 14, SLATE, align="right")
+        for j, key, color in ((5, "coverage_90", RUST), (6, "coverage_distance", BLUE)):
+            text(
+                f, 0.184 + step * j + w / 2, y - 0.027, dec(100 * row[key]) + " %", 15, color, True, "center"
+            )
     text(f, 0.13, 0.15, "Maske", 13, INK, True)
     for x, style, label in (
         (0.04, hidden, "verdeckt"),
@@ -313,65 +436,83 @@ def case_figure(data, maps):
 
 
 def depth_figure(data):
-    all_rows, reduced = data["depth"]["all"], data["depth"]["no_stem"]
-    n = all_rows[0]["n"]
+    rows, reduced = data["depth"]["all"], data["depth"]["no_stem"][-1]
+    deep = rows[-1]
+    old, new = data["stats"][FOCUS]["full"], data["distance"][FOCUS]["full"]
     f = page(
         2,
         "Scanabbruch",
-        "Der Fehler steigt. Die Streuung ist je Bild fest kalibriert.",
-        f"Wavelet   ·   {n} von {data['cutoff_cases']} Abbrüchen mit Prüfwerten in allen fünf Tiefenbereichen   ·   alle Folds",
-        f"Alle fünf Kanäle zählen gleich. Ohne STEM ({reduced[0]['n']} Fälle) sinkt die Abdeckung von {dec(100 * reduced[0]['coverage_90'])} % auf {dec(100 * reduced[-1]['coverage_90'])} %.",
+        f"Ab Zeile 33 steigt die Abdeckung von {dec(100 * deep['coverage_90'], 2)} % auf {dec(100 * deep['coverage_distance'], 2)} %",
+        f"Strongweight   ·   Streuung je Bild fest vorgegeben → nach Abstand   ·   gleicher Mittelwert   ·   {deep['n']} von {data['cutoff_cases']} Abbrüchen",
+        f"CRPS ab Zeile 33   {dec(deep['crps'], 6)} → {dec(deep['crps_distance'], 6)}   (schlechter)       ·       Alle {count(old['n'])} Fälle   {dec(old['crps'], 6)} → {dec(new['crps'], 6)}   (besser)",
     )
     x = np.arange(len(BANDS))
     for j, title in enumerate(("Fehler und Streuung in % der Bildspanne", "Anteil im 90-%-Intervall")):
-        left = 0.085 + 0.48 * j
-        text(f, left, 0.682, title, 18, INK, True)
-        ax = f.add_axes([left, 0.238, 0.385, 0.373])
+        left = 0.079 + 0.48 * j
+        text(f, left, 0.70, title, 18, INK, True)
+        ax = f.add_axes([left, 0.254, 0.396, 0.342])
         ax.spines[:].set_visible(False)
+        ax.set_axisbelow(True)
         ax.grid(axis="y", color=RULE)
-        ax.tick_params(length=0, pad=7, colors=SLATE, labelsize=14)
+        ax.tick_params(length=0, pad=6, colors=SLATE, labelsize=14)
         ax.set_xticks(x, ["1–4", "5–8", "9–16", "17–32", "ab 33"])
-        ax.set_xlabel("Zeilen ab der ersten verdeckten Scanzeile", labelpad=11, size=14, color=INK)
-        ax.set_xlim(-0.35, 4.35)
+        ax.set_xlim(-0.49, 4.49)
         if j == 0:
             ax.set(ylim=(0, 16), yticks=range(0, 16, 5))
-            ax.axhline(100 * all_rows[0]["sigma"], color=BLUE, lw=3, ls="--")
-            ax.text(
-                4.27,
-                6.6,
-                "Mittlere Streuung σ   " + dec(100 * all_rows[0]["sigma"], 2),
-                ha="right",
-                va="top",
-                fontsize=15,
-                color=BLUE,
-                weight="bold",
-            )
-            ax.text(4.15, 11.5, "NRMSE", ha="right", va="top", fontsize=15, color=RUST, weight="bold")
-            ys = [100 * r["nrmse"] for r in all_rows]
+            for shift, key, color, label in (
+                (-0.18, "nrmse", INK, "NRMSE"),
+                (0.18, "sigma_distance", BLUE, "σ nach Abstand"),
+            ):
+                ys = [100 * r[key] for r in rows]
+                bars = ax.bar(x + shift, ys, width=0.335, color=color, label=label)
+                ax.bar_label(
+                    bars, labels=[dec(y) for y in ys], padding=-15, color="white", fontsize=11, weight="bold"
+                )
+            sigma = 100 * deep["sigma"]
+            ax.axhline(sigma, color=RUST, lw=2.8, ls="--", label="σ fest, Ø " + dec(sigma, 2))
         else:
-            ax.set(
-                ylim=(55, 102), yticks=range(60, 101, 10), yticklabels=[f"{t} %" for t in range(60, 101, 10)]
-            )
-            ax.axhline(90, color=BLUE, lw=3, ls="--")
-            ax.text(
-                4.27, 91.8, "Ziel   90 %", ha="right", va="bottom", fontsize=15, color=BLUE, weight="bold"
-            )
-            ys = [100 * r["coverage_90"] for r in all_rows]
-        ax.plot(x, ys, "o-", color=RUST, lw=3.5, ms=10, markeredgecolor="white", zorder=4)
-        for k, y in enumerate(ys):
-            down = k == 0 and j == 0
-            ax.annotate(
-                dec(y) + (" %" if j else ""),
-                (k, y),
-                xytext=(10 if j and k == 1 else 0, -20 if down else 14),
-                zorder=5,
-                bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.8},
-                textcoords="offset points",
-                ha="center",
-                color=RUST,
-                weight="bold",
-                size=15,
-            )
+            ax.set(ylim=(59, 98), yticks=range(60, 91, 10), yticklabels=[f"{t} %" for t in range(60, 91, 10)])
+            ax.axhline(90, color=INK, lw=2, ls=":", label="Ziel 90 %")
+            for key, style, color, label in (
+                ("coverage_90", "s--", RUST, "σ fest"),
+                ("coverage_distance", "o-", BLUE, "σ nach Abstand"),
+            ):
+                ys = [100 * r[key] for r in rows]
+                ax.plot(x, ys, style, color=color, lw=3, ms=10, markeredgecolor="white", label=label)
+                for k, y in enumerate(ys):
+                    above = (k == 0) == (key == "coverage_90")
+                    ax.annotate(
+                        dec(y, 2) + " %",
+                        (k, y),
+                        xytext=(0, 7 if above else -20),
+                        textcoords="offset points",
+                        ha="center",
+                        color=color,
+                        weight="bold",
+                        size=13,
+                        bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.3},
+                    )
+        ax.legend(
+            loc="lower center",
+            bbox_to_anchor=(0.5, 1.01),
+            ncol=3,
+            frameon=False,
+            fontsize=13,
+            columnspacing=1.1,
+            handlelength=1.7,
+            handletextpad=0.5,
+            labelcolor=INK,
+        )
+    text(f, 0.51, 0.18, "Zeilen ab der ersten verdeckten Scanzeile", 15, INK, True, "center")
+    text(
+        f,
+        0.51,
+        0.135,
+        f"Alle fünf Kanäle zählen gleich. Ohne STEM ({reduced['n']} Fälle) steigt die Abdeckung ab Zeile 33 von {dec(100 * reduced['coverage_90'], 2)} % auf {dec(100 * reduced['coverage_distance'], 2)} %.",
+        14,
+        SLATE,
+        align="center",
+    )
     return f
 
 
@@ -413,61 +554,70 @@ def matrix_figure(data):
 
 
 def ranking_figure(data):
-    stats, methods = data["stats"], data["methods"]
-    title = "Rekonstruktionsfehler und Qualität der Unsicherheit"
-    caption = "Sortiert nach der NRMSE über alle Folds"
-    note = "Fold 1 ist die zweite Rotation. Die Ergebnisse sind lokale Vergleiche auf bekannten Bildern."
-    if "fixedweight" in stats and "harmonic" in stats:
-        mix, base = stats["fixedweight"], stats["harmonic"]
-        gain = 100 * (1 - mix["full"]["nrmse"] / base["full"]["nrmse"])
-        title = f"Die feste Mischung senkt die NRMSE um {dec(gain)} %"
-        caption = "Gegenüber harmonischer Interpolation über alle Folds"
-        cut = mix["full/cutoff"]
-        note = (
-            f"Nur Scanabbrüche ({cut['n']} Fälle)   ·   NRMSE der festen Mischung {dec(cut['nrmse'], 4)}"
-            f"   ·   harmonisch {dec(base['full/cutoff']['nrmse'], 4)}   ·   Fold 1 ist die zweite Rotation."
-        )
+    methods, stats, distance = data["methods"], data["stats"], data["distance"]
+    base, mix = (distance[n]["full/no_stem"]["nrmse"] for n in ("harmonic", FOCUS))
     f = page(
-        4, "Rangliste", title, caption + "   ·   kleiner ist besser   ·   Bestwerte je Gruppe fett", note
+        4,
+        "Verfahrensvergleich",
+        f"Ohne STEM sinkt die NRMSE um {dec(100 * (1 - mix / base))} %",
+        "Strongweight liegt in allen fünf Folds vor harmonischer Interpolation   ·   kleinere Werte sind besser",
+        "CRPS nur bei gleicher Streuungsmethode vergleichen. Bestwerte je Block fett. Fold 1 ist die zweite Rotation.",
     )
     scopes = ("full", "full/no_stem", "1", "1/no_stem")
-    w = 0.756 / len(scopes)
+    x0, w = 0.285, 0.675 / len(scopes)
     for j, scope in enumerate(scopes):
-        x = 0.204 + w * (j + 0.5)
+        x = x0 + w * (j + 0.5)
         label = ("Alle Folds" if j < 2 else "Fold 1") + (" ohne STEM" if j % 2 else "")
-        text(f, x, 0.721, label, 16, BLUE, True, "center")
-        text(f, x, 0.678, f"{count(stats['axes'][scope]['n'])} Fälle", 14, SLATE, align="center")
+        text(f, x, 0.728, label, 15, BLUE, True, "center")
+        text(f, x, 0.691, f"{count(stats['axes'][scope]['n'])} Fälle", 13, SLATE, align="center")
         for idx, field in enumerate(("NRMSE", "CRPS")):
-            text(f, x + w * (idx - 0.5) / 2, 0.63, field, 14, SLATE, True, "center")
+            text(f, x + w * (idx - 0.5) / 2, 0.651, field, 13, SLATE, True, "center")
         if j:
-            rect(f, x - w / 2, 0.13, 0.0013, 0.608, RULE)
+            rect(f, x - w / 2, 0.125, 0.0013, 0.62, RULE)
 
-    # Break displayed ties alphabetically. Extra ensembles only add rows to this table.
-    h = 0.47 / (2 + sum(m["kind"] != "stem" for m in methods.values()))
-    y = 0.6 - h / 2
-    for kind, title, tint, color in (
-        ("single", "Einzelverfahren", MIST, BLUE),
-        ("ensemble", "Ensembles und Auswahlverfahren", "#FDF0DC", RUST),
-    ):
-        names = sorted(
-            (n for n, m in methods.items() if m["kind"] == kind),
-            key=lambda n: (round(stats[n]["full"]["nrmse"], 4), methods[n]["label"]),
-        )
-        if not names:
-            continue
-        rect(f, 0.04, y - h / 2, 0.92, h, tint)
-        text(f, 0.05, y, title, 15, color, True)
-        y -= h
-        for i, name in enumerate(names):
-            text(f, 0.05, y - h * i, methods[name]["label"], 15, INK, True)
-        for j, scope in enumerate(scopes):
-            for idx, field in enumerate(("nrmse", "crps")):
-                cx = 0.204 + w * (j + 0.25 + 0.5 * idx)
-                values = [round(stats[n][scope][field], 4) for n in names]
-                best = min(values)
-                for i, v in enumerate(values):
-                    text(f, cx, y - h * i, dec(v, 4), 15, color if v == best else INK, v == best, "center")
-        y -= h * len(names)
+    # Sort displayed ties alphabetically, never by hidden precision.
+    blocks = (
+        (distance, "Streuung nach Abstand zur nächsten Messung", BLUE, MIST),
+        (stats, "Feste Streuung je Bild", RUST, "#FDF0DC"),
+    )
+    nrows = sum(methods[n]["kind"] != "stem" for block, *_ in blocks for n in block)
+    h, top = 0.501 / (nrows + 2.4), 0.626
+    for block, title, color, tint in blocks:
+        all_names = [n for n in block if methods[n]["kind"] != "stem"]
+        rect(f, 0.04, top - 1.2 * h, 0.92, 1.2 * h, tint)
+        text(f, 0.05, top - 0.6 * h, title, 14, color, True)
+        top -= 1.2 * h
+        for kind, group in (("single", "Einzelverfahren"), ("ensemble", "Ensembles")):
+            names = sorted(
+                (n for n in all_names if methods[n]["kind"] == kind),
+                key=lambda n: (round(block[n]["full"]["nrmse"], 4), methods[n]["label"]),
+            )
+            if not names:
+                continue
+            if "lookup" in names or "selector" in names:
+                group += "\nund Auswahl"
+            text(f, 0.05, top - h * len(names) / 2, group, 13, SLATE, True)
+            if kind == "ensemble":
+                rect(f, 0.04, top, 0.92, 0.0016, RULE)
+            for i, name in enumerate(names):
+                text(f, 0.16, top - h * (i + 0.5), methods[name]["label"], 14, INK, True)
+            for j, scope in enumerate(scopes):
+                for idx, field in enumerate(("nrmse", "crps")):
+                    cx = x0 + w * (j + 0.25 + 0.5 * idx)
+                    best = min(round(block[n][scope][field], 4) for n in all_names)
+                    for i, name in enumerate(names):
+                        v = round(block[name][scope][field], 4)
+                        text(
+                            f,
+                            cx,
+                            top - h * (i + 0.5),
+                            dec(v, 4),
+                            14,
+                            color if v == best else INK,
+                            v == best,
+                            "center",
+                        )
+            top -= h * len(names)
     return f
 
 
@@ -496,8 +646,11 @@ def main():
         "--runs", type=Path, nargs="+", required=True, help="Parent directories of the Full runs"
     )
     parser.add_argument("--config", type=Path, default=Path("configs/midterm.json"))
+    parser.add_argument(
+        "--finalists", type=Path, required=True, help="Local #32 comparison and calibration files"
+    )
     args = parser.parse_args()
-    data, maps = analyze(args.source, args.root, read(args.config), args.runs)
+    data, maps = analyze(args.source, args.root, read(args.config), args.runs, args.finalists)
     out = args.root / "midterm"
     save_json(out / "summary.json", data)
     draw(out, data, maps)

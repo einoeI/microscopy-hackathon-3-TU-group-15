@@ -3,10 +3,11 @@
   "patch_smooth": {"run": "full-93368b7091a348a9", "label": "Glättung", "kind": "single"},
   "nlm":          {"run": "full-93368b7091a348a9", "label": "NLM", "kind": "single"},
   "patch":        {"run": "full-93368b7091a348a9", "label": "PatchMatch", "kind": "single"},
-  "harmonic":     {"run": "full-b39ae599e4d11d88", "label": "Harmonisch", "kind": "single"},
-  "wavelet":      {"run": "full-4a27ab215751148f", "label": "Wavelet", "kind": "single"},
+  "harmonic":     {"run": "full-b39ae599e4d11d88", "label": "Harmonisch", "kind": "single", "distance": "comparison"},
+  "wavelet":      {"run": "full-4a27ab215751148f", "label": "Wavelet", "kind": "single", "distance": "comparison"},
   "fourier":      {"run": "full-fc8c684e685625f9", "label": "Fourier", "kind": "stem"},
   "lookup":       {"run": "full-e644e48c5b747453", "label": "Lookup", "kind": "ensemble"},
   "selector":     {"run": "full-f3478d0a729b7c4e", "label": "Selektor", "kind": "ensemble"},
-  "fixedweight":  {"run": "full-089437ade7a93e20", "label": "Feste Mischung", "kind": "ensemble"}
+  "fixedweight":  {"run": "full-089437ade7a93e20", "label": "Fixedweight", "kind": "ensemble", "distance": "comparison"},
+  "strongweight": {"run": "full-58d8efdf085e8c1f", "label": "Strongweight", "kind": "ensemble", "distance": "comparison-strongweight"}
 }
