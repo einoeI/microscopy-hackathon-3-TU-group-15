@@ -92,6 +92,8 @@ def send(args):
     def private(path, flags):
         return os.open(path, flags | os.O_NOFOLLOW | os.O_SYNC, 0o600)
 
+    if args.again is not None and args.dataset == "all":
+        raise ValueError("--again ist mit --dataset all nicht zulässig. Einzelnen Datensatz wählen.")
     proof, predictions = check(args.package, args.source)
     package, method = args.package.name, proof["method"]
     if args.confirm != package[:8] or (args.again is not None and not args.again.strip()):
@@ -121,18 +123,21 @@ def send(args):
             path = args.root / f"{method}-{ds}.json"
             if path.exists():
                 path = args.root / f"{method}-{ds}-{package}-{len(rows)}.json"
+            receipt = {}
             note(ds, "started")
             try:
                 result = request(args, ds, predictions[ds])
-                validate(result, proof["channels"][ds])
                 with open(path, "xb", opener=private) as out:
-                    out.write(encode(result).encode())
+                    out.write(json.dumps(result, ensure_ascii=False).encode())
+                receipt = {"response": path.name, "response_sha256": checksum(path)}
+                note(ds, "received", **receipt)
+                validate(result, proof["channels"][ds])
                 for n, item in enumerate((result.get("maps") or []) if args.maps else []):
                     with open(path.with_suffix(f".{n}.png"), "xb", opener=private) as out:
                         out.write(base64.b64decode(item["png_base64"], validate=True))
-                note(ds, "done", response=path.name, response_sha256=checksum(path))
+                note(ds, "done", **receipt)
             except BaseException as exc:
-                note(ds, "unclear", error=repr(exc)[:500])
+                note(ds, "unclear", error=repr(exc)[:500], **receipt)
                 raise
             print(ds, "fertig", path.name, flush=True)
 
@@ -232,7 +237,7 @@ def main(argv=None):
         cmd.add_argument("--root", type=Path, required=True, help="gemeinsamer Ordner über official/")
     send_cmd.add_argument("--dataset", required=True, choices=(*DATASETS, "all"))
     send_cmd.add_argument("--confirm", required=True, help="erste acht Zeichen der Paket-ID")
-    send_cmd.add_argument("--again", metavar="GRUND", help="erneut bewerten, Begründung protokollieren")
+    send_cmd.add_argument("--again", metavar="GRUND", help="nur für einen Datensatz, Grund protokollieren")
     send_cmd.add_argument("--maps", action="store_true", help="Karten privat sichern, keine Nachoptimierung")
     report_cmd.add_argument("--local", type=Path, default=Path("runs/issue-32"))
     args = parser.parse_args(argv)

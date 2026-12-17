@@ -228,9 +228,25 @@ def test_check_reads_arrays_even_if_checksums_are_consistent(sample, defect):
 
 
 @pytest.mark.parametrize(
-    "failure", ["disconnect", "interrupt", "error", "metric", "count", "overall"]
+    "failure",
+    ["disconnect", "interrupt", "error", "metric", "count", "seventh", "overall"],
 )
-def test_all_stops_at_first_failure_and_locks_uncertain_pair(sample, failure):
+def test_all_stops_at_first_failure_and_locks_uncertain_pair(
+    sample, failure, monkeypatch
+):
+    validate = official.validate
+
+    def after_receipt(result, channel):
+        received = sample.records()[-1]
+        assert received["status"] == "received"
+        path = sample.directory / received["response"]
+        assert path.stat().st_mode & 0o777 == 0o600
+        assert checksum(path) == received["response_sha256"]
+        assert read(path) == result
+        validate(result, channel)
+
+    monkeypatch.setattr(official, "validate", after_receipt)
+
     def fail(channel, maps):
         result = reply(channel, maps)
         if len(sample.calls) == 1:
@@ -245,6 +261,8 @@ def test_all_stops_at_first_failure_and_locks_uncertain_pair(sample, failure):
             del result["by_group"]["cutoff"]["crps"]
         if failure == "count":
             result["overall"]["n"] -= 1
+        if failure == "seventh":
+            result["by_group"]["unexpected"] = result["by_group"]["blobs"]
         if failure == "overall":
             result["overall"]["nrmse"] = 0.1
         return result
@@ -255,15 +273,41 @@ def test_all_stops_at_first_failure_and_locks_uncertain_pair(sample, failure):
     ):
         sample.send()
     assert sample.calls == [(DATASETS[0], 0), (DATASETS[1], 0)]
-    assert [r["status"] for r in sample.records()] == [
-        "started",
-        "done",
-        "started",
-        "unclear",
-    ]
+    rows = sample.records()
+    assert [r["status"] for r in rows[:4]] == ["started", "received", "done", "started"]
+    assert rows[-1]["status"] == "unclear"
+    if failure in ("disconnect", "interrupt", "error"):
+        assert len(rows) == 5 and "response" not in rows[-1]
+    else:
+        assert len(rows) == 6 and rows[-2]["status"] == "received"
+        path = sample.directory / rows[-1]["response"]
+        assert path.name == rows[-2]["response"]
+        assert (
+            checksum(path) == rows[-1]["response_sha256"] == rows[-2]["response_sha256"]
+        )
     with pytest.raises(ValueError, match="Versuch"):
         sample.send(DATASETS[1])
     assert len(sample.calls) == 2
+
+
+def test_received_without_completion_blocks_and_does_not_count(sample, capsys):
+    reference(sample)
+    sample.send("stem")
+    received = sample.records()[1]
+    assert received["status"] == "received"
+    sample.log.write_text(json.dumps(received) + "\n")
+    with pytest.raises(ValueError, match="Versuch"):
+        sample.send("stem")
+    assert sample.calls == [("stem", 0)]
+    sample.report()
+    out = capsys.readouterr().out
+    assert "Bewertungen 0" in out and "Fehlt harmonic stem" in out
+
+
+def test_again_is_for_one_dataset_only(sample):
+    with pytest.raises(ValueError, match="--again.*all"):
+        sample.send("all", "--again", "Test")
+    assert not sample.calls and not sample.log.exists()
 
 
 def test_maps_are_private_never_displayed_and_repeats_preserve_original(sample):
@@ -278,8 +322,9 @@ def test_maps_are_private_never_displayed_and_repeats_preserve_original(sample):
     assert sample.log.read_bytes().startswith(first)
     assert path.read_bytes() == original and len(read(path)["maps"]) == 2
     records = sample.records()
-    assert records[-2]["reason"] == records[-1]["reason"] == "Freigabe dokumentiert"
-    assert records[1]["response"] != records[-1]["response"]
+    assert [r["status"] for r in records] == ["started", "received", "done"] * 2
+    assert all(r["reason"] == "Freigabe dokumentiert" for r in records[-3:])
+    assert records[1]["response"] == records[2]["response"] != records[-1]["response"]
     assert records[-1]["payload_sha256"] == sample.proof["files"]["stem-payload.npz"]
     assert len(list(sample.directory.glob("*.png"))) == 2
     assert all(f.stat().st_mode & 0o777 == 0o600 for f in sample.directory.iterdir())
@@ -322,7 +367,7 @@ def test_legacy_log_unfinished_attempt_and_report_by_complete_package(sample, ca
     sample.send()
     assert sample.calls == [(d, 0) for d in DATASETS]
     assert not list(sample.directory.glob("*.png"))
-    rows = sample.records()
+    rows = [r for r in sample.records() if r["status"] != "received"]
     for r in rows:
         r.pop("server", None)
         r.pop("response", None)

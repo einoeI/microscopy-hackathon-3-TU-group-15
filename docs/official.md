@@ -18,7 +18,7 @@ python -m research.official send "$P" --source "$D" --root "$R" --dataset "$DS" 
 python -m research.official report --root "$R" --local "$L"
 ```
 
-**Bei Fehler oder Abbruch** in `official/log.jsonl` nachsehen. Auch `started` ohne Abschluss und `unclear` sperren das Paar. Erst den Empfang klären. Keine automatische Wiederholung. Nur nach erneuter Absprache den einzelnen Datensatz mit `--again "konkreter Grund"` freigeben. Alle Antworten bleiben erhalten. Der Bericht verwendet den ersten erfolgreichen Versuch.
+**Bei Fehler oder Abbruch** in `official/log.jsonl` nachsehen. Die Rohantwort wird vor der Prüfung mit Prüfsumme als `received` protokolliert. `started` oder `received` ohne Abschluss und `unclear` sperren das Paar. Erst den Empfang klären. Keine automatische Wiederholung. Nur nach erneuter Absprache den einzelnen Datensatz mit `--again "konkreter Grund"` freigeben. Mit `--dataset all` ist das gesperrt. Alle Antworten bleiben erhalten. Der Bericht verwendet den ersten erfolgreichen Versuch.
 
 ## Bericht lesen
 
