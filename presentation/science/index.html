@@ -392,7 +392,7 @@
       <div>
         <div class="chart-title">Roles of the groups A–E per rotation</div>
         <div class="folds" id="folds" style="margin-top:12px"></div>
-        <div class="legend" style="margin-top:12px"><span><i style="background:#e4e8ec"></i>T train: fit weights, members</span><span><i style="background:#7fb2cc"></i>C calibration: σ only</span><span><i style="background:#003d5c"></i>V validation: compare</span></div>
+        <div class="legend" style="margin-top:12px"><span><i style="background:#e4e8ec"></i>T train: fit weights, members</span><span><i style="background:#7fb2cc"></i>C calibration: σ, blend weights</span><span><i style="background:#003d5c"></i>V validation: compare</span></div>
         <p class="small" style="margin-top:6px">Validation fold <i>k</i>, calibration (<i>k</i> + 1) mod 5, the other three train: about 60 / 20 / 20 by group. Groups are never split to hit the percentages.</p>
       </div>
       <div>
@@ -420,7 +420,7 @@
   <div class="body">
     <div class="three">
       <div class="card"><h3>Group, then mask</h3><p>AFM height and PFM of the same number, five KPFM pairs and AFM 4/19, 9/20 stay together. A remote-sensing study found up to ~30 % overestimation with random tile splits.</p></div>
-      <div class="card"><h3>Separate roles</h3><p>Train fits weights and members, calibration only σ, validation only compares. External data only for pretraining.</p></div>
+      <div class="card"><h3>Separate roles</h3><p>Train fits members and classical weights, calibration σ and the final blend weights, validation only compares. External data only for pretraining.</p></div>
       <div class="card"><h3>Visible-only inputs</h3><p>Normalisation, patches and Fourier features use only pixels outside <i>M</i> ∪ <i>H</i>. Probes <i>I</i> come from the remaining visible pixels.</p></div>
       <div class="card"><h3>Simpler wins ties</h3><p>Leave out each of the 94 groups and re-average. If the sign flips or the gap is within that span, the simpler method is preferred.</p></div>
       <div class="card"><h3>No tuning on the server</h3><p>One official scoring per frozen finalist and dataset. Scores and error maps are never used to optimise.</p></div>
@@ -701,8 +701,8 @@
 </section>
 
 <!-- ====================== 7 · Final blend ====================== -->
-<section class="slide" data-section="7" data-title="The final blend" data-src="team summary, 17.12.2026, not yet in docs/">
-  <div class="kicker">7 · Final blend · team summary, 17.12.2026</div>
+<section class="slide" data-section="7" data-title="The final blend" data-src="team (Philipp) · PRs #113–#117: docs/dlblend.md, submission.md, lama.md, resunet.md, diffusion.md (not yet merged)">
+  <div class="kicker">7 · Final blend · frozen models, PRs #113–#117</div>
   <h1>Three neural networks and one classical ensemble</h1>
   <div class="body" style="margin-top:20px">
     <svg class="diagram" id="dg-blend" width="1728" height="430" viewBox="0 0 1728 430" role="img" aria-label="Final blend of four members with weights per mask type">
@@ -718,13 +718,13 @@
       <path class="wire" d="M300,380 H346" marker-end="url(#ah2)"/>
       <g><rect class="box soft" x="348" y="4" width="660" height="92" rx="10"/>
         <text class="t-main" x="372" y="42">LaMa</text>
-        <text class="t-sub" x="372" y="78">photos → public microscopy → challenge images</text></g>
+        <text class="t-sub" x="372" y="78">photos → microscopy + simulated → Train</text></g>
       <g><rect class="box soft" x="348" y="114" width="660" height="92" rx="10"/>
         <text class="t-main" x="372" y="152">Diffusion</text>
-        <text class="t-sub" x="372" y="188">generative model, details not in the docs</text></g>
+        <text class="t-sub" x="372" y="188">3 M-parameter U-Net, mean of 8 samples</text></g>
       <g><rect class="box soft" x="348" y="224" width="660" height="92" rx="10"/>
         <text class="t-main" x="372" y="262">Residual U-Net</text>
-        <text class="t-sub" x="372" y="298">architecture details not in the docs</text></g>
+        <text class="t-sub" x="372" y="298">ResNet-34 encoder learns a correction to axes</text></g>
       <g><rect class="box soft" x="348" y="334" width="660" height="92" rx="10"/>
         <text class="t-main" x="372" y="372">Classical ensemble</text>
         <text class="t-sub" x="372" y="408">strongweight (section 5)</text></g>
@@ -740,28 +740,69 @@
       <path class="wire" d="M1402,215 H1454" marker-end="url(#ah2)"/>
       <g><rect class="box strong" x="1456" y="135" width="272" height="160" rx="14"/>
         <text class="t-main t-white" x="1592" y="205" text-anchor="middle">Mean <tspan font-style="italic">μ</tspan></text>
-        <text class="t-sub t-white" x="1592" y="245" text-anchor="middle">σ: see note</text></g>
+        <text class="t-sub t-white" x="1592" y="245" text-anchor="middle">σ by distance</text></g>
     </svg>
     <ol class="flow page-narrow">
       <li><b>Masked image</b> goes to four members:
-        <b>LaMa</b> (photos → public microscopy → challenge images), <b>Diffusion</b> and <b>Residual U-Net</b> (details not in the docs), <b>Classical ensemble</b> (strongweight, section 5).</li>
+        <b>LaMa</b> (photos → microscopy and simulated data → Train), <b>Diffusion</b> (3 M-parameter U-Net, mean of 8 samples), <b>Residual U-Net</b> (ResNet-34 encoder learns a correction to axes) and the <b>classical ensemble</b> strongweight (section 5).</li>
       <li><b>Weighted blend</b> with weights per mask type.</li>
-      <li><b>Mean <i>μ</i></b>; for σ see the note below.</li>
+      <li><b>Mean <i>μ</i></b>, with σ from the distance calibration (note below).</li>
     </ol>
     <div class="stats" style="--n:4;margin-top:24px">
       <div class="stat"><div class="num">74 %</div><div class="txt">LaMa's weight on lakes</div></div>
       <div class="stat"><div class="num">62 %</div><div class="txt">LaMa's weight on scan cutoffs</div></div>
       <div class="stat"><div class="num">72–92 %</div><div class="txt">classical ensemble + diffusion on thin gaps (lines, single pixels)</div></div>
-      <div class="stat grey"><div class="num">small</div><div class="txt">contribution of the residual U-Net</div></div>
+      <div class="stat grey"><div class="num">6–14 %</div><div class="txt">weight of the residual U-Net</div></div>
     </div>
-    <div class="note-box" style="margin-top:22px"><b>Not confirmed:</b> how σ is produced for the blend. The repository docs contain no calibration record for it, so we do not guess.</div>
+    <div class="note-box blue" style="margin-top:22px"><b>σ of the blend</b> comes from the distance calibration of section 6, not from the spread of the members: the typical error of the finished blend per dataset, mask type and distance to the nearest measurement, times the visible value range. It is estimated on the Calibration fold (<i>k</i> + 1) mod 5. KPFM gets a single σ level locally, because each fold holds only one KPFM image group.</div>
   </div>
 </section>
 
-<section class="slide" data-section="7" data-title="Blend vs. baselines" data-src="team summary, 17.12.2026 · docs/audit_tables.md (axes_distance) · docs/finalists.md (regionprobe)">
-  <div class="kicker">7 · Final blend · team summary, 17.12.2026</div>
+<section class="slide" data-section="7" data-title="The three networks" data-src="team (Philipp) · PRs #113–#115: docs/lama.md, resunet.md, diffusion.md, pretraining/README.md (not yet merged)">
+  <div class="kicker">7 · Final blend · members</div>
+  <h1>Three networks with different priors, one classical self-check</h1>
+  <div class="lead">External data is used only for pretraining. LaMa is fine-tuned only on Train of each rotation, so it has seen no validation image.</div>
+  <div class="body" style="margin-top:18px">
+    <table class="t">
+      <tr><th style="width:14%">Member</th><th style="width:30%">Model</th><th style="width:31%">Pretraining</th><th style="width:25%">Fine-tuning and output</th></tr>
+      <tr><td class="m">LaMa</td><td>large-mask inpainting network with Fourier convolutions; one network for scanning-probe data, one for STEM</td><td>photos, then AFM of MoS₂ and BaSnO₃ (Zenodo) for scanning probe; Warwick STEM (Zenodo) plus simulated graphene for STEM</td><td>Train of each rotation; one deterministic fill</td></tr>
+      <tr><td class="m">Residual U-Net</td><td>U-Net with a ResNet-34 encoder (ImageNet weights) that predicts a correction to the axes fill</td><td>10,000 steps</td><td>1,000 steps; fill = axes + correction</td></tr>
+      <tr><td class="m">Diffusion</td><td>small U-Net, 3 M parameters, trained from scratch as a denoiser</td><td>20,000 steps</td><td>5,000 steps; mean of 8 samples with 50 denoising steps each</td></tr>
+      <tr><td class="m">strongweight</td><td>classical members weighted by their errors on hidden probe pixels of the same image (section 5)</td><td>none</td><td>no training; weights per image</td></tr>
+    </table>
+    <p class="small" style="margin-top:14px">The mean of 8 diffusion samples is used as the fill. The spread of the samples is not used for σ.</p>
+  </div>
+</section>
+
+<section class="slide" data-section="7" data-title="Blend weights" data-src="team (Philipp) · PR #117: docs/dlblend.md, research/dlblend_weights.py (not yet merged)">
+  <div class="kicker">7 · Final blend · weights</div>
+  <h1>LaMa takes the large gaps, strongweight and diffusion the thin ones</h1>
+  <div class="lead">Learned weight of each member per mask type, mean over the 5 folds. Each fold learns its weights on its Calibration fold and is scored on Validation.</div>
+  <div class="body" style="margin-top:16px">
+    <div class="two wide-left">
+      <div>
+        <div class="chart-title">Blend weight per mask type <small>· mean over 5 folds, rows sum to 100 %</small></div>
+        <div class="legend"><span><i style="background:#003d5c"></i>LaMa</span><span><i style="background:#b8c1ca"></i>Residual U-Net</span><span><i style="background:#2f7fae"></i>Diffusion</span><span><i style="background:#7fb2cc"></i>strongweight</span></div>
+        <svg class="chart" id="ch-blendw" width="920" height="470" viewBox="0 0 920 470"></svg>
+      </div>
+      <div>
+        <ul class="dots">
+          <li class="small"><b>Large gaps:</b> LaMa gets 74 % on lakes and 62 % on cutoffs, where a learned prior has to invent structure far from any measurement.</li>
+          <li class="small"><b>Thin gaps:</b> strongweight and diffusion together carry 72 % on scan lines, 79 % on random lines and 92 % on single pixels.</li>
+          <li class="small"><b>Residual U-Net:</b> 6–14 % everywhere.</li>
+          <li class="small"><b>Fold 1</b> (example images): 78.9 % LaMa on PFM lakes, 74.6 % on STEM cutoffs.</li>
+        </ul>
+        <div class="note-box" style="margin-top:14px">Blend weights and σ are both fitted on the Calibration fold of each rotation. Validation is used only for scoring: the same 3,660 cases as everywhere else.</div>
+      </div>
+    </div>
+    <details class="data page-only"><summary>Data table</summary><table class="t" id="tbl-blendw"></table></details>
+  </div>
+</section>
+
+<section class="slide" data-section="7" data-title="Blend vs. baselines" data-src="team (Philipp) · PRs #113, #117 · local blend evaluation (not yet in the repo) · docs/finalists.md (regionprobe)">
+  <div class="kicker">7 · Final blend · results</div>
   <h1>20 % below simple interpolation, 3 % below the best classical mix</h1>
-  <div class="lead">3,660 local cases, 5 folds. Simple interpolation = axes with distance σ; best classical ensemble = regionprobe.</div>
+  <div class="lead">3,660 local cases, 5 folds. Simple interpolation = axes with distance σ. Best classical ensemble = regionprobe, shown for comparison only; the blend contains strongweight (0.0563 / 0.0336).</div>
   <div class="body" style="margin-top:20px">
     <div class="two">
       <div>
@@ -773,22 +814,24 @@
       <div>
         <div class="stats" style="--n:2">
           <div class="stat"><div class="num">88.5 %</div><div class="txt">of true values inside the nominal 90 % intervals</div></div>
-          <div class="stat grey"><div class="num">41 %</div><div class="txt">coverage on one hard PFM image: overconfident</div></div>
+          <div class="stat grey"><div class="num">41 %</div><div class="txt">on one PFM lakes image: a rare hard case</div></div>
         </div>
-        <ul class="dots grey" style="margin-top:26px">
-          <li class="small">In both example cases LaMa alone is practically as good as the blend. The advantage is an <b>average</b> over all cases, never a property of one image.</li>
-          <li class="small">Scan cutoffs and STEM remain hardest.</li>
-          <li class="small">Team numbers are rounded and not yet reproducible from the docs. All numbers are local, not official scores.</li>
+        <div class="chart-title" style="margin-top:20px">Coverage per case <small>· 3,660 cases, dashed = nominal 90 %</small></div>
+        <svg class="chart" id="ch-covcase" width="820" height="170" viewBox="0 0 820 170"></svg>
+        <ul class="dots grey" style="margin-top:10px">
+          <li class="small">Most cases lie above 90 %; a few hard cases pull the mean down. Only 86 cases (2.3 %) cover less than 41 %, 7 of 105 on PFM lakes.</li>
+          <li class="small">The PFM case was fixed in advance (fold 1, replicate 0, smallest image id). It is neither typical nor the worst.</li>
+          <li class="small">In both examples LaMa alone is about as good as the blend. The gain is an <b>average</b>, not a property of one image.</li>
         </ul>
       </div>
     </div>
   </div>
 </section>
 
-<section class="slide" data-section="7" data-title="Example images" data-src="local figures in presentation/figures/ (gitignored) · team summary, 17.12.2026">
+<section class="slide" data-section="7" data-title="Example images" data-src="local figures in presentation/figures/ (gitignored) · team (Philipp), PR #117 (not yet merged)">
   <div class="kicker">7 · Final blend · example</div>
   <h1 id="ex-title">Example reconstruction (local images)</h1>
-  <div class="lead">Weights shown are those of this single case. Do not read the blend's average advantage off one image.</div>
+  <div class="lead">Weights shown are the fold-1 weights for this mask type and apply to every image with that mask in fold 1. Do not read the average gain off one image.</div>
   <div class="body" style="margin-top:22px">
     <div class="imgrow" id="ex-row1"></div>
     <div class="imgrow" id="ex-row2" style="margin-top:20px"></div>
@@ -814,13 +857,13 @@
         <li class="small"><b>CRPS is flat near the optimum.</b> Judge σ by coverage per distance and per case, not by CRPS alone.</li>
         <li class="small"><b>Pixels are not structure.</b> In 34 of 2,037 NRMSE wins over harmonic, strongweight worsened a structure measure; all 34 were cutoffs.</li>
         <li class="small"><b>The error is concentrated.</b> Cutoffs (34.95 %) and lakes (20.34 %) hold most of the remaining NRMSE.</li>
-        <li class="small"><b>Large gaps need learned priors.</b> In the team blend LaMa gets 74 % on lakes and 62 % on cutoffs.</li>
+        <li class="small"><b>Large gaps need learned priors.</b> In the blend LaMa gets 74 % on lakes and 62 % on cutoffs (mean over 5 folds).</li>
       </ul>
     </div>
   </div>
 </section>
 
-<section class="slide" data-section="8" data-title="Limitations" data-src="docs/finalists.md · docs/provenance.md · docs/regionweight.md · docs/finalists_tables.md · docs/fourier.md">
+<section class="slide" data-section="8" data-title="Limitations" data-src="docs/ finalists, provenance, regionweight, finalists_tables, fourier (.md) · PRs #113–#117">
   <div class="kicker">8 · Limitations</div>
   <h1>Why these numbers are weaker than they look</h1>
   <div class="body">
@@ -835,10 +878,11 @@
         <li class="small"><b>Artificial gaps.</b> We score on gaps <i>H</i> in measured areas, normalised by the range before <i>H</i>; the real gaps <i>M</i> may behave differently.</li>
         <li class="small"><b>σ transfer.</b> On the originals only <i>M</i> is hidden, so the visible range grows (mean +9.40 % over 610 cutoffs) and σ with it.</li>
         <li class="small"><b>KPFM</b> has one calibration pair per fold, so its 300 cases use a constant σ.</li>
-        <li class="small"><b>Local ≠ official.</b> The final-blend numbers come from a team summary; its σ method is unconfirmed.</li>
+        <li class="small"><b>One fold, two jobs.</b> Blend weights and σ are both fitted on the Calibration fold.</li>
+        <li class="small"><b>Not yet merged.</b> The models are frozen, but PRs #113–#117 are open; the coverage spread comes from a local evaluation not yet in the repo.</li>
       </ul>
     </div>
-    <div class="note-box blue" style="margin-top:18px"><b>Open questions:</b> how the blend's σ is calibrated · whether deep-cutoff coverage can reach 90 % · a frame-level STEM split · structure-aware metrics for walls, grains and lattices.</div>
+    <div class="note-box blue" style="margin-top:18px"><b>Open questions:</b> whether deep-cutoff coverage can reach 90 % · how to spot rare hard cases like the 41 % PFM image · a frame-level STEM split · structure-aware metrics for walls, grains and lattices.</div>
   </div>
 </section>
 
@@ -1312,6 +1356,51 @@
       tickFmt: function (v) { return v.toFixed(2); }, valFmt: function (v) { return v.toFixed(4); } });
   });
 
+  // blend weights per mask type (team, PR #117, docs/dlblend.md): LaMa, U-Net, Diffusion, strongweight; mean over 5 folds
+  var BLENDW = [["scan lines",[0.14,0.14,0.22,0.50]],["random lines",[0.15,0.07,0.29,0.50]],["lakes",[0.74,0.06,0.09,0.11]],["blobs",[0.32,0.08,0.27,0.33]],["single pixels",[0.02,0.06,0.31,0.61]],["cutoff",[0.62,0.07,0.09,0.22]]];
+  var BW_NAMES = ["LaMa", "Residual U-Net", "Diffusion", "strongweight"], BW_COLS = ["#003d5c", "#b8c1ca", "#2f7fae", "#7fb2cc"], BW_INK = ["#ffffff", "#1f2933", "#ffffff", "#1f2933"];
+  (function () {
+    var W = 920, lw = 170, x0 = lw + 16, pw = W - x0 - 6, rh = 68, t = 44, top = 4, s = "";
+    BLENDW.forEach(function (r, i) {
+      var y = top + i * rh, by = y + (rh - t) / 2, x = x0, sum = r[1].reduce(function (a, b) { return a + b; }, 0);
+      s += '<text class="lab" x="' + lw + '" y="' + (y + rh / 2 + 8) + '" text-anchor="end">' + r[0] + '</text>';
+      r[1].forEach(function (v, k) {
+        var w = v / sum * pw;
+        var tip = r[0] + " · " + BW_NAMES[k] + ": " + Math.round(v * 100) + " %" + (k === 2 || k === 3 ? "\nstrongweight + diffusion: " + Math.round((r[1][2] + r[1][3]) * 100) + " %" : "");
+        s += '<g data-tip="' + esc(tip) + '"><rect class="mk" x="' + x.toFixed(1) + '" y="' + by + '" width="' + Math.max(w - 2, 0.5).toFixed(1) + '" height="' + t + '" rx="4" fill="' + BW_COLS[k] + '"/>';
+        if (w > 72) s += '<text class="val" x="' + (x + 10).toFixed(1) + '" y="' + (by + t / 2 + 8) + '" style="fill:' + BW_INK[k] + '">' + Math.round(v * 100) + '\u00a0%</text>';
+        s += '</g>';
+        x += w;
+      });
+    });
+    var yb = top + BLENDW.length * rh + 30;
+    s += '<text class="ax" x="' + x0 + '" y="' + yb + '">0\u00a0%</text><text class="ax" x="' + (x0 + pw) + '" y="' + yb + '" text-anchor="end">100\u00a0%</text>';
+    svgSet("ch-blendw", s);
+    var h = "<tr><th>mask type</th>" + BW_NAMES.map(function (n) { return "<th>" + n + "</th>"; }).join("") + "<th>strongweight + diffusion</th></tr>";
+    BLENDW.forEach(function (r) { h += "<tr><td>" + r[0] + "</td>" + r[1].map(function (v) { return "<td>" + v.toFixed(2) + "</td>"; }).join("") + "<td>" + Math.round((r[1][2] + r[1][3]) * 100) + "\u00a0%</td></tr>"; });
+    document.getElementById("tbl-blendw").innerHTML = h;
+  })();
+  // coverage per case, summary numbers (team, local evaluation of the blend, Full, 3,660 cases)
+  (function () {
+    var x0 = 40, span = 740, X = function (p) { return x0 + span * p / 100; }, ya = 120, s = "";
+    s += '<line x1="' + X(0) + '" y1="' + ya + '" x2="' + X(100) + '" y2="' + ya + '" stroke="#9aa5b1" stroke-width="2"/>';
+    [0, 25, 50, 75, 100].forEach(function (p) {
+      s += '<line x1="' + X(p) + '" y1="' + (ya - 6) + '" x2="' + X(p) + '" y2="' + (ya + 6) + '" stroke="#9aa5b1" stroke-width="2"/>';
+      s += '<text class="ax" x="' + X(p) + '" y="' + (ya + 38) + '" text-anchor="middle">' + p + '\u00a0%</text>';
+    });
+    s += '<line x1="' + X(90) + '" y1="70" x2="' + X(90) + '" y2="' + (ya + 14) + '" stroke="#4a5562" stroke-width="2" stroke-dasharray="6 5"/>';
+    var pts = [[26, "min 26\u00a0%", "#9aa5b1", "middle", 95, "minimum over 3,660 cases: 26 %"],
+               [41, "PFM case 41\u00a0%", "#5b6672", "start", 95, "PFM lakes example (fold 1, replicate 0): 41 %\n86 cases (2.3 %) lie below"],
+               [88.5, "mean 88.5\u00a0%", "#006699", "end", 95, "mean coverage: 88.5 %"],
+               [96, "median 96\u00a0%", "#003d5c", "end", 55, "median coverage: 96 %"]];
+    pts.forEach(function (q) {
+      var x = X(q[0]), tx = q[3] === "start" ? x - 12 : q[3] === "end" ? x + (q[0] > 90 ? 10 : -10) : x;
+      s += '<g data-tip="' + esc(q[5]) + '"><circle class="hit" cx="' + x + '" cy="' + ya + '" r="16"/><circle class="mk" cx="' + x + '" cy="' + ya + '" r="9" fill="' + q[2] + '" stroke="#fff" stroke-width="2"/></g>';
+      s += '<text class="val" x="' + tx + '" y="' + q[4] + '" text-anchor="' + q[3] + '">' + q[1] + '</text>';
+    });
+    svgSet("ch-covcase", s);
+  })();
+
   // example images (optional local figures)
   (function () {
     var F = window.TRUSTFILL_FIGURES || null, R = F && F.result, U = F && F.uncertainty;
@@ -1330,7 +1419,7 @@
     r1.appendChild(cell("Final blend μ", R && R.mix));
     r1.appendChild(cell("σ map", U && U.sigma));
     r1.appendChild(cell("|error| / σ", U && U.ratio));
-    var mem = (R && R.members) || [{ name: "LaMa" }, { name: "Residual U-Net" }, { name: "Diffusion" }, { name: "Classical mix" }];
+    var mem = (R && R.members) || [{ name: "LaMa" }, { name: "Residual U-Net" }, { name: "Diffusion" }, { name: "strongweight" }];
     mem.slice(0, 4).forEach(function (m) { r2.appendChild(cell(m.name, m.src, m.weight)); });
     if (R && R.title) {
       document.getElementById("ex-title").textContent = "Example: " + R.title + " (local images)";
@@ -1364,9 +1453,9 @@
       ["NLM", "non-local means: average of similar neighbourhoods"],
       ["SW, strongweight", "per-image mix weighted by errors on two probes"],
       ["regionweight / regionprobe", "SW idea with three depth regions; 2 or 4 probes"],
-      ["LaMa", "large-mask inpainting network with Fourier convolutions"],
-      ["Residual U-Net", "convolutional encoder–decoder with skip connections; its exact setup is not in the docs"],
-      ["Diffusion", "generative model that fills by iterative denoising; its exact setup is not in the docs"]
+      ["LaMa", "large-mask inpainting network with Fourier convolutions; pretrained on photos and microscopy data"],
+      ["Residual U-Net", "ResNet-34 encoder–decoder that learns a correction to axes"],
+      ["Diffusion", "denoising model; the fill is the mean of 8 samples"]
     ];
     document.getElementById("glossary").innerHTML = G.map(function (g) { return "<div><dt>" + g[0] + "</dt> <dd>· " + g[1] + "</dd></div>"; }).join("");
   })();
