@@ -484,11 +484,12 @@ def main(argv=None):
     print("folds", folds, flush=True)
     keys = [str(k) for k in folds]
     if args.part in ("select", "all"):
-        choices = {}
+        path = out / "choices.json"
+        choices = load_json(path) if path.exists() else {}
         for k in keys:
             choices[k] = select_fold(run, run.mode, int(k), config, out)
             print(k, choices[k]["choices"], choices[k]["curve_choices"], flush=True)
-        save_json(out / "choices.json", choices)
+            save_json(path, choices)
     if args.part in ("outer", "all"):
         choices = load_json(out / "choices.json")
         save_json(out / "outer.json", outer(run, choices, config, out, folds))
