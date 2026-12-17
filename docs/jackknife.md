@@ -1,6 +1,6 @@
 # Jackknife-Standardfehler statt Spannweite · #103
 
-**Der Jackknife-Standardfehler ersetzt die Spannweite als Fehlerbalken für die Regel aus #32.** Für regionprobe gegen regionweight ergibt die Näherung rund 2,9 SE.
+**Lokal liegt strongweight auf Full um 0,010511 NRMSE vor axes, das sind 13,9 Jackknife-Standardfehler (SE 0,000758, Spannweite 0,000571).** Ohne STEM sind es 0,007535 bei SE 0,000457, also 16,5 SE. Der SE ist hier 1,0- bis 1,5-mal so groß wie die Spannweite. Für regionprobe gegen regionweight ergibt die Näherung damit rund 3 bis 6 SE, bei lokalem Verhältnis 4,3 SE. Das gilt bis zur Nachrechnung auf den Originaldaten.
 
 [Issue #103](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/103) · [Regel aus #32](finalists.md#wer-gewinnt-nach-der-vorgeschlagenen-regel) · [Code](../research/regionweight_stats.py) · [Tests](../tests/test_jackknife.py)
 
@@ -15,7 +15,17 @@ Jede Auslassung entfernt alle Fälle einer Herkunftsgruppe aus beiden Verfahren,
 
 ## Lokale Zahlen
 
-Die Nachrechnung auf dem lokalen Full-Lauf folgt.
+Lauf `full-9e978e153b1696a1` auf `1b10a7f`, Manifest `a0640ec1…3615`, 3.660 Fälle. strongweight mit `distance`, axes mit `constant`, gleiche Mittelwerte wie in [finalists.md](finalists.md). Abstand = strongweight minus axes, negativ bevorzugt strongweight. Auswertung aus `cases.csv` in 7 s mit 109 MiB Spitzen-RSS.
+
+| Teilmenge | Kennzahl | Fälle | n | Abstand | Spannweite | SE | Abstand/SE | SE/Spannweite |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| alle 30 Zellen | NRMSE | 3.660 | 94 | −0,010511 | 0,000571 | 0,000758 | −13,9 | 1,33 |
+| alle 30 Zellen | CRPS | 3.660 | 94 | −0,009546 | 0,000476 | 0,000711 | −13,4 | 1,49 |
+| ohne STEM | NRMSE | 3.090 | 75 | −0,007535 | 0,000447 | 0,000457 | −16,5 | 1,02 |
+| ohne STEM | CRPS | 3.090 | 75 | −0,007284 | 0,000288 | 0,000337 | −21,6 | 1,17 |
+| STEM-Cutoff | NRMSE | 95 | 19 | −0,062978 | 0,016819 | 0,023587 | −2,7 | 1,40 |
+
+Die Full-Werte stimmen mit den bekannten 0,056302 / 0,066813 NRMSE und 0,033620 / 0,043166 CRPS überein. Das lokale Verhältnis von SE zu Spannweite liegt nahe dem Fall schwerer Ränder, nicht bei 1,95.
 
 ## Aufruf für die sechs Paare
 
@@ -44,7 +54,7 @@ Die Tabelle nennt je Paar und Teilmenge (`all`, `without_stem`, `without_cutoff`
 
 ## Näherung für die Finalisten
 
-**Bis zur Nachrechnung auf den Originaldaten sind das Schätzungen.** Sie skalieren die gerundeten Spannweiten aus [finalists.md](finalists.md#wer-gewinnt-nach-der-vorgeschlagenen-regel) mit dem SE/Spannweite-Verhältnis 1,95 (normalverteilt) und 1,37 (schwere Ränder). Abstand und Spannweite sind NRMSE mit allen 30 Zellen.
+**Bis zur Nachrechnung auf den Originaldaten sind das Schätzungen.** Sie skalieren die gerundeten Spannweiten aus [finalists.md](finalists.md#wer-gewinnt-nach-der-vorgeschlagenen-regel) mit dem SE/Spannweite-Verhältnis 1,95 (normalverteilt) und 1,37 (schwere Ränder, nahe dem lokalen Wert 1,33). Abstand und Spannweite sind NRMSE mit allen 30 Zellen.
 
 | Einfacher Kandidat gegen regionprobe | Abstand | Spannweite | Abstand/Spannweite | SE bei 1,95 | Abstand/SE | SE bei 1,37 | Abstand/SE |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -55,7 +65,7 @@ Die Tabelle nennt je Paar und Teilmenge (`all`, `without_stem`, `without_cutoff`
 | wavelet | 0,003749 | 0,000181 | 20,7 | 0,000353 | 10,6 | 0,000248 | 15,1 |
 | harmonic | 0,004518 | 0,000238 | 19,0 | 0,000464 | 9,7 | 0,000326 | 13,9 |
 
-- **Die Reihenfolge bleibt.** Bei normalverteilten Auslassungen liegen alle sechs Abstände über 2 SE. Am knappsten ist regionweight mit rund 2,9 SE vor jeder Auswahlverzerrung.
+- **Die Reihenfolge bleibt.** In beiden Annahmen liegen alle sechs Abstände über 2 SE. Am knappsten ist regionweight mit rund 2,9 SE vor jeder Auswahlverzerrung.
 - **Grenzfall.** Liegen die Auslassungen in zwei getrennten Haufen, kann der SE bis zu (n − 1)/(2√n) ≈ 4,8 Spannweiten erreichen. Dann blieben für regionweight nur 1,2 SE, ein Gleichstand. Erst die Nachrechnung mit dem Aufruf oben entscheidet.
 
 ## Grenzen
