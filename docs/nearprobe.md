@@ -97,6 +97,8 @@ NRMSE / CRPS mit constant. Der Runner summiert die gespeicherten Inferenzzeiten 
 
 **Ring heißt hier Kopie mit Rasterergänzung.** Passende Kopien decken bei Lakes 55 %, bei Blobs 67 % und bei zufälligen Linien 5 % der Prüffläche ab. Den Rest füllt ein zeilenweise abgeschnittenes Stück des Zufallsvorschlags. Ob der Nachteil von den Kopien oder von dieser Ergänzung kommt, lässt sich nicht trennen. Reine Formkopien hatten in fast allen Bildern zu wenig Platz.
 
+**Teilzeilen bei Scanlinien.** In 103 von 610 Fällen ergänzte der Ring nach dem pixelweisen Abstandsfilter nur Teile vorgeschlagener Zeilen. Alle fünf Rezepte schalteten den Ring für Scanlinien aus. Ob die Vorentscheidung zur Aktivierung bei ausschließlich ganzen Zeilen anders ausgefallen wäre, wurde nicht erneut geprüft.
+
 **Explorativ.** Zu Beginn waren acht vollständige Ensemblevergleiche auf denselben Fällen bekannt, je einer aus [#35](selector.md), [#37](lookup.md), [#39](fixedweight.md), [#40](pixel.md), [#61](strongweight.md), [#62](cascade.md), [#69](finalmix.md) und [#77](nearweight.md). #76 lief parallel. [#34](selfweight.md) und [#38](equal.md) nutzten überlappende Teilmengen. Die vielen Varianten erhöhen das Risiko eines Zufallsgewinns.
 
 Die Basisergebnisse in Fold 0 und 1 waren bekannt. Folds 2–4 enthalten Bilder der Parameterwahl der Basismethoden und sind nur beschreibend. Fold 0 ist untypisch für STEM. Die 19 Kacheln stammen aus nur zwei Frames ohne Einzelzuordnung. Eine Auslassung pro Herkunftsgruppe prüft daher keine Übertragung auf neue Frames. Weitere Abhängigkeiten bei AFM und PFM sind möglich. Auf den Zusatzlücken H sind Zielwerte bekannt, auf den ursprünglichen Lücken M fehlen sie. Alle Vergleiche sind lokal, ohne Aufruf des Bewertungsservers.

@@ -6,8 +6,10 @@ import csv
 import fcntl
 import json
 import os
+from collections import defaultdict
 from contextlib import ExitStack, closing
 from datetime import datetime
+from itertools import product
 from math import isclose
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,15 +18,17 @@ from unittest.mock import patch
 import numpy as np
 
 from challenge import scoring_client as ch
+from research import finalists
 from research import finalists_preview as preview
+from research.lookup_fit import id_hash
 from research.lookup_oof import read
 from trustfill import data
 from trustfill.api import DATASETS, MASKS
 from trustfill.calibration import Calibrator
-from trustfill.report import _aggregate, _finite
-from trustfill.storage import checksum, encode
+from trustfill.report import _aggregate, _finite, _image_fields
+from trustfill.storage import checksum, digest, encode
 
-ORDER = ("harmonic", "wavelet", "fixedweight", "strongweight")
+ORDER = ("harmonic", "wavelet", "fixedweight", "strongweight", "gmrfpair", "regionweight", "regionprobe")
 IMAGE_COUNT, SHAPE = 122, (256, 256)
 UNITS = ("nm", "Amplitude", "nm", "V", "Intensität")
 
@@ -142,11 +146,121 @@ def send(args):
             print(ds, "fertig", path.name, flush=True)
 
 
+def full_cells(rows, cases, ids):
+    """The ensemble archives key each case as dataset/image/mask/repeat."""
+    if len(rows) != cases or id_hash(rows) != ids:
+        raise ValueError("Fallmenge weicht vom Full-Nachweis ab")
+    groups = defaultdict(list)
+    for key, values in rows.items():
+        ds, image, mask, _ = key.split("/")
+        if (not all(_finite(values.get(k)) for k in ("nrmse", "crps", "coverage_90"))
+                or any(values.get(k) is not None and not _finite(values[k]) for k in ch.METRICS)):
+            raise ValueError("Ungültige Kennzahl im Full-Nachweis")
+        groups[ds, mask].append(dict(values, image_id=image))
+    if groups.keys() != set(product(DATASETS, MASKS)):
+        raise ValueError("Unvollständige Maskengruppen im Full-Nachweis")
+    return {key: _aggregate(_image_fields(group, ch.METRICS).values(), ch.METRICS)
+            for key, group in groups.items()}
+
+
+def ensemble_local(root, folder, proof, limits):
+    """Locate the Full comparison by both hashes, independent of the method's name."""
+    name = proof["method"]
+    path = next((p for run in root.glob("full-*/run.json")
+                 if checksum(run) == proof["source_run_sha256"]
+                 for p in run.parent.glob("*_report/comparison.json")
+                 if checksum(p) == proof["source_comparison_sha256"]), None)
+    if path is None:
+        raise ValueError(f"{name}: Full-Nachweis fehlt oder wurde verändert")
+    report = read(path)
+    full = report["runs"]["full"]
+    run = path.parent.parent
+    manifest = read(run / "run.json")["manifest"]
+    if (full.get("name", full.get("run")) != run.name or manifest != proof["manifest"]
+            or report.get("manifest", manifest) != manifest):
+        raise ValueError(f"{name}: fremder Full-Nachweis")
+    table = path.with_name("case_scores.json")
+    label = name + "_distance"
+    rows = {key: scores[label] for key, scores in read(table).items()}
+    cells = full_cells(rows, full["cases"], full["ids_sha256"])
+    if "summary" in report:
+        # The comparison signs aggregates, not the separate case table.
+        scopes = defaultdict(list)
+        for (ds, mask), values in cells.items():
+            for key in ("all", f"dataset/{ds}", f"mask/{mask}"):
+                scopes["all/" + key].append(values)
+        for key, group in scopes.items():
+            expected = report["summary"][key][label]
+            actual = _aggregate(group, ch.METRICS)
+            if any(actual[k] != expected[k] for k in ch.METRICS if k in expected):
+                raise ValueError(f"{name}: {key} weicht vom Full-Nachweis ab")
+    else:  # #79 binds the table directly via the candidate catalog.
+        spec = read(folder.parent / "entry.json")["catalog"]
+        if (digest(spec) != proof["candidate_catalog_sha256"]
+                or checksum(table) != spec["methods"][name]["case_scores_sha256"]):
+            raise ValueError(f"{name}: geänderte Falltabelle im Nachweis")
+    # #76 names both methods, #93 keys its comparisons by the other method.
+    for key, parts in report.get("paired", {}).items():
+        other = key.removeprefix(name + "-")
+        if other in ORDER and "all" in parts["all"]:
+            loo = parts["all"]["all"]
+            if loo["groups"] == loo["omissions"]:
+                limits[f"{name}-{other}"] = dict(groups=loo["groups"], min=loo["low"], max=loo["high"])
+    return cells
+
+
+def pair_local(root, folder, proof, limits):
+    """#87 binds the 30 distance cells via report.json and includes a checkpoint."""
+    name = proof["method"]
+    files = {f"{d}-{s}.npz" for d in DATASETS for s in ("full", "payload")}
+    path = root / "report.json"
+    if (digest(proof) != folder.name or proof["status"] != "local-preview"
+            or proof["manifest"] != finalists.settings()["manifest"]
+            or proof["files"].keys() != files | {"model.pt", "training.json"}
+            or any(checksum(folder / k) != v for k, v in proof["files"].items())
+            or checksum(path) != proof["report"]):
+        raise ValueError("Paket oder lokaler Nachweis für gmrfpair verändert")
+    report = read(path)
+    if report["freeze"] != proof["freeze"] or report["winner"] != name:
+        raise ValueError("Fremder Nachweis für gmrfpair")
+    groups = report["summary"]["full/all"]["groups"]
+    for key, values in report["sensitivity"]["all"].items():
+        v = values["nrmse"]
+        limits[key] = dict(groups=groups, min=[v["min"]], max=[v["max"]])
+    cells = {}
+    for d, m in product(DATASETS, MASKS):
+        row = report["summary"][f"full/cell/{d}/{m}"]["methods"][name]
+        cells[d, m] = dict(nrmse=row["nrmse"], crps=row["crps_distance"],
+                           coverage_90=row["coverage_90_distance"])
+    if not all(_finite(v) for row in cells.values() for v in row.values()):
+        raise ValueError("Ungültige Kennzahl im Full-Nachweis")
+    return cells
+
+
+def package_reference(folder, base, limits):
+    """Resolve native .../METHOD/finalist/ID and .../previews/METHOD/ID layouts."""
+    if folder.parent.name == "finalist" or folder.parent.parent.name == "previews":
+        base = folder.parent.parent.parent
+    proof = read(folder / "proposal.json")
+    name = proof["method"]
+    if (not name.isidentifier() or proof["calibration"]["kind"] != "distance"
+            or proof.get("calibration_scope", "all-five") != "all-five"):
+        raise ValueError(f"{name}: Full-Vergleich erfordert distance")
+    if name == "gmrfpair" and "report" in proof:
+        return proof, pair_local(base, folder, proof, limits)
+    proof = preview.verify_files(folder)
+    if "source_comparison_sha256" in proof:
+        return proof, ensemble_local(base, folder, proof, limits)
+    return proof, local(base, proof, limits)
+
+
 def local(base, proof, limits):
     name, keys = proof["method"], ("manifest", "choice_sha256")
-    folder = base / ("comparison-strongweight" if name == "strongweight" else "comparison")
+    folder = base / f"comparison-{name}"
+    if not folder.is_dir():
+        folder = base / "comparison"
     summary = read(folder / "summary.json")
-    if proof["calibration"]["kind"] != "distance" or any(proof[k] != summary[k] for k in keys):
+    if any(proof[k] != summary[k] for k in keys):
         raise ValueError(f"{name}: lokaler Vergleich passt nicht zum Paket")
     limits.update({k: v["all"] for k, v in summary["sensitivity"].items()})
     if (folder / "paired.json").is_file():
@@ -156,17 +270,22 @@ def local(base, proof, limits):
         rows = [r for r in csv.DictReader(stream) if r["method"] == name + "_distance"]
     cells = {(r["dataset"], r["mask_kind"]): {k: float(r[k]) for k in ch.METRICS}
              for r in rows if r["n_cases_ok"] == r["n_cases_expected"]}
-    if len(cells) != 30 or len(rows) != 30 or not all(_finite(v) for c in cells.values() for v in c.values()):
+    if (cells.keys() != set(product(DATASETS, MASKS)) or len(rows) != len(cells)
+            or not all(_finite(v) for c in cells.values() for v in c.values())):
         raise ValueError(f"{name}: lokaler Vergleich unvollständig")
     return cells
 
 
 def selection(scores, limits):
     """#32 is a local Full rule. The server does not expose per-image errors."""
+    if scores.keys() - set(ORDER):
+        return None  # No preregistered complexity order for a new participant.
     best = min(scores, key=lambda n: (scores[n]["nrmse"], ORDER.index(n),
                                       scores[n]["crps"], abs(scores[n]["coverage_90"] - 0.9)))
     for other in (n for n in ORDER[:ORDER.index(best)] if n in scores):
-        loo = limits.get(f"{best}-{other}") or limits[f"{other}-{best}"]
+        loo = limits.get(f"{best}-{other}") or limits.get(f"{other}-{best}")
+        if loo is None:
+            return None
         lo, hi = loo["min"][0], loo["max"][0]
         if loo["groups"] != 94:
             raise ValueError("Unvollständige Auslassungen")
@@ -176,9 +295,10 @@ def selection(scores, limits):
 
 
 def show(label, official, offline):
-    delta = {k: official[k] - offline[k] for k in ch.METRICS}
+    delta = {k: official[k] - offline[k] for k in ch.METRICS if offline.get(k) is not None}
     for source, values in (("offiziell", official), ("lokal_distance", offline), ("Δ", delta)):
-        print(label, source, *(f"{values[k]:.8f}" for k in ch.METRICS), sep="\t")
+        fields = (f"{values[k]:.8f}" if values.get(k) is not None else "—" for k in ch.METRICS)
+        print(label, source, *fields, sep="\t")
 
 
 def report(args):
@@ -186,13 +306,21 @@ def report(args):
     rows = history(log.read_text().splitlines()) if log.exists() else []
     scores, limits, totals = {}, {}, {}
     print(ch.SCORING_SPACE, "Δ = offiziell − lokal (Full distance). 30 gleich gewichtete Maskengruppen.")
+    print("— = im lokalen Nachweis nicht verfügbar")
     print("Datensatz/Maske", "Quelle", *ch.METRICS, sep="\t")
-    paths = sorted((args.local / "previews").glob("*/*/proposal.json"))
-    if not paths or {r["package"] for r in rows} - {p.parent.name for p in paths}:
+    selected = getattr(args, "packages", None)
+    if selected:
+        folders = [p.resolve() for p in selected]
+    else:
+        folders = sorted(p.parent for p in (args.local / "previews").glob("*/*/proposal.json"))
+    ids = {p.name for p in folders}
+    if not folders or (not selected and {r["package"] for r in rows} - ids):
         raise ValueError("Paket zu den Belegen fehlt")
-    for path in paths:
-        proof, package = preview.verify_files(path.parent), path.parent.name
-        name, reference = proof["method"], local(args.local, proof, limits)
+    if len(ids) != len(folders):
+        raise ValueError("Paket mehrfach angegeben")
+    for folder in folders:
+        proof, reference = package_reference(folder, args.local, limits)
+        name, package = proof["method"], folder.name
         status = [r["status"] for r in rows if r["package"] == package]
         print(name, package, "Bewertungen", status.count("done"), "Versuche", status.count("started"))
         cells = {}
@@ -222,7 +350,11 @@ def report(args):
     if not scores:
         return print("Keine vollständige Bewertung, keine Auswahl.")
     print("Offiziell kleinste NRMSE", min(totals, key=lambda n: totals[n]["nrmse"]))
-    print("Regel #32 lokal (94 Auslassungen, nur vollständig bewertet)", selection(scores, limits))
+    winner = selection(scores, limits)
+    if winner is None:
+        print("Regel #32 lokal nicht anwendbar, Reihenfolge oder gepaarte Auslassungen fehlen.")
+    else:
+        print("Regel #32 lokal (94 Auslassungen, nur vollständig bewertet)", winner)
 
 
 def main(argv=None):
@@ -239,7 +371,11 @@ def main(argv=None):
     send_cmd.add_argument("--confirm", required=True, help="erste acht Zeichen der Paket-ID")
     send_cmd.add_argument("--again", metavar="GRUND", help="nur für einen Datensatz, Grund protokollieren")
     send_cmd.add_argument("--maps", action="store_true", help="Karten privat sichern, keine Nachoptimierung")
-    report_cmd.add_argument("--local", type=Path, default=Path("runs/issue-32"))
+    report_cmd.add_argument("--local", type=Path, default=Path("runs/issue-32"),
+                            help="Lokaler Vergleichsordner, wenn der Paketpfad keinen Laufordner vorgibt")
+    report_cmd.add_argument("--package", dest="packages", action="append", type=Path, metavar="PFAD",
+                            help="Nur angegebene Paketordner auswerten (wiederholbar). "
+                                 "Ohne diese Option alle Vorschauen unter --local verwenden.")
     args = parser.parse_args(argv)
     if args.action == "check":
         return check(args.package, args.source)
