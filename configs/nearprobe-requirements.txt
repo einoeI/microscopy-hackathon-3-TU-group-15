@@ -1,0 +1,3 @@
+# The adapter, runs and #78 tests use requirements-eval.txt alone.
+# Include the predecessor's optional grouped-fit and wavelet test dependencies.
+-r nearweight-requirements.txt
