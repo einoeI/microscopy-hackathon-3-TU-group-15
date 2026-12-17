@@ -57,7 +57,7 @@ VARIANTS = ("distance", "power", "edges")  # simplest first
 TOLERANCE = 0.001
 KIND = "cutoff"
 DEEP = len(_DISTANCE_EDGES)  # index of the d >= 32 class in both edge lists
-ROW_BANDS = ((1, 32), (33, 64), (65, 256))
+ROW_BANDS = ((1, 32), (33, 64), (65, 256), (33, 256))
 DISTANCE_BANDS = ((0.0, 32.0), (32.0, 64.0), (64.0, np.inf))
 METRICS = ("crps", "nrmse", "coverage_90", "calib_error", "unc_err_corr")
 
