@@ -1,0 +1,42 @@
+{
+  "seed": 152026,
+  "mode": "quick",
+  "datasets": ["afm_height", "pfm_amplitude", "topography", "kpfm", "stem"],
+  "masks": ["scan_lines", "random_lines", "lakes", "blobs", "dropped_pixels", "cutoff"],
+  "methods": {
+    "axes": {"predict": "trustfill.reference:axes", "calibration": "constant"},
+    "axes_distance": {"predict": "trustfill.reference:axes", "calibration": "distance"},
+    "resunet_s1000": {
+      "train": "examples.resunet:train",
+      "factory": "examples.resunet:build",
+      "checkpoint": "runs/weights/resunet-pretrain.pt",
+      "provenance": "examples/resunet_pretrain.py, seed 152026: ResNet-34 encoders from torchvision IMAGENET1K_V1, pretrained on external data only (MoS2 Zenodo 8432222, BaSnO3 Zenodo 23348710, simulated graphene, Warwick Zenodo 3689490); no Challenge images",
+      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 8, "steps": 1000, "lr": 0.0003},
+      "calibration": "distance"
+    },
+    "resunet_s4000": {
+      "train": "examples.resunet:train",
+      "factory": "examples.resunet:build",
+      "checkpoint": "runs/weights/resunet-pretrain.pt",
+      "provenance": "examples/resunet_pretrain.py, seed 152026: ResNet-34 encoders from torchvision IMAGENET1K_V1, pretrained on external data only (MoS2 Zenodo 8432222, BaSnO3 Zenodo 23348710, simulated graphene, Warwick Zenodo 3689490); no Challenge images",
+      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 8, "steps": 4000, "lr": 0.0003},
+      "calibration": "distance"
+    },
+    "resunet_s10000": {
+      "train": "examples.resunet:train",
+      "factory": "examples.resunet:build",
+      "checkpoint": "runs/weights/resunet-pretrain.pt",
+      "provenance": "examples/resunet_pretrain.py, seed 152026: ResNet-34 encoders from torchvision IMAGENET1K_V1, pretrained on external data only (MoS2 Zenodo 8432222, BaSnO3 Zenodo 23348710, simulated graphene, Warwick Zenodo 3689490); no Challenge images",
+      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 8, "steps": 10000, "lr": 0.0003},
+      "calibration": "distance"
+    },
+    "resunet_scratch_s4000": {
+      "train": "examples.resunet:train",
+      "factory": "examples.resunet:build",
+      "checkpoint": "runs/weights/resunet-imagenet.pt",
+      "provenance": "examples/resunet_pretrain.py --steps 0: ResNet-34 encoders from torchvision IMAGENET1K_V1, no external microscopy pretraining (control for #22)",
+      "params": {"device": "cuda", "precision": "float32", "workers": 4, "batch_size": 8, "steps": 4000, "lr": 0.0003},
+      "calibration": "distance"
+    }
+  }
+}

@@ -27,6 +27,8 @@
 4. A trainiert nur auf den Challenge-Trainingsgruppen. B startet mit externem Checkpoint und wird auf denselben Gruppen mit kleinerer Lernrate angepasst. Optional den externen Checkpoint auch direkt vergleichen. Gleiche Architektur, Zielmasken, Kalibrierungs- und Validierungsfälle. Zeitaufwand separat nennen.
 5. Bei fehlendem Vorteil auf der lokalen Validierung oder schlechterer Strukturtreue A behalten. Auswirkung auf CRPS, NRMSE, Überdeckung und Gitterdefekte bzw. Kanten berichten. Vor einer Einreichung Bedingungen für externe Daten und Gewichte klären.
 
-## Verfügbarkeit
+## Verfügbarkeit und Gruppierung
 
-Der Bericht verweist auf `report.md`, `dataset_exploration/prepare_data.py` und `trustfill/masks.py`. Detailbericht und Vorbereitungsskript lagen weder auf dem geprüften `main` noch in `origin/dataset_exploration` bei `55b0abf` vor. Die [Maskengeneratoren](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/blob/881ab3ba428ca60969cfbc8d6305a4e48563f9b3/trustfill/masks.py) liegen auf einem Experiment-Branch. Vor einem Transferexperiment bei Philipp den gültigen Stand der Aufbereitung und die Filterliste einholen. Die Pipelineentwicklung kann unabhängig beginnen.
+Philipps Paket vom 16.12. enthält nun auch den Detailbericht, die Aufbereitungslogik und vier vorbereitete NPZ-Dateien. Die [Anleitung zum Import und Nachbau](../../pretraining/README.md) beschreibt beide Wege. Die Bilddaten bleiben lokal. Die Quellenangaben und Filterentscheidungen beruhen auf dem Bericht, ein Trainingseffekt wurde noch nicht gemessen.
+
+Laut Philipps `report.md` stammen die 19 Challenge-STEM-Bilder aus nur zwei Frames mit 15 bzw. vier Kacheln. Eine unabhängige Dreiteilung nach Frame ist somit unmöglich. Ein Vergleich auf einzelnen Kacheln bleibt explorativ. Für eine Prüfung auf dem jeweils anderen Frame sind die konkreten Zuordnungen nötig. Sie fehlen im Paket. Auch die 24 von 42 AFM- und PFM-Aufnahmen in einer verketteten Ähnlichkeitsgruppe sind ein Hinweis auf Abhängigkeit, kein Beweis identischer Proben. Die externen `sample_ids` lösen diese Frage nicht.
