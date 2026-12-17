@@ -218,6 +218,8 @@ Der Einzellauf auf 30 Train-Fällen dauerte für die neuen Prüflücken 33,1 s. 
 
 Die Basis ist `31f8a29` mit dem festen Stand `71aa209` aus #75 einschließlich GMRF `bab9298` aus #67. Die Vorhersagequellen blieben seit `1c71ee4` unverändert. Quick und Standard liefen auf diesem Commit, Full auf `10638fe`, die lokale Exportprobe auf `a609c4b`. Die folgenden Befehle setzen den Stand dieses PR voraus. Keine Änderung an Runner, API, Masken, Splits oder Rangfolge. Seed 152026, v3-Manifest `a0640ec1005c69fac91b12fd00832fe853f8c73673457a9ff65e99d44c8b3615`.
 
+**Herkunft des Probenindex.** Die gespeicherte Kennung (`141e2422…`) weicht von der mit dem Stand `1b10a7f` berechneten Kennung (`791b12c4…`) ab. Für [#98](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/98#issuecomment-7800042605) wurden alle 36.600 Vorhersagefelder aus den sichtbaren Daten neu berechnet (3.660 Fälle × zwei Prüfmasken × fünf Mitglieder). Sie stimmten bytegleich mit dem Archiv überein. Das Abgabepaket berechnet die inneren Prognosen ohne Zwischenspeicher (`cached=False`).
+
 Bash im Projektstamm. `PY` ist der Python-Interpreter einer eigenen [Offline-Umgebung](OFFLINE.md) mit [requirements-eval.txt](../requirements-eval.txt) und [regionweight-requirements.txt](../configs/regionweight-requirements.txt). Verwendet wurden Python 3.14.4, NumPy 2.5.5, SciPy 1.18.1, scikit-learn 1.10.0 und PyWavelets 1.10.0. `SOURCE` enthält die Challenge-Daten, `OUT` ist ein neuer lokaler Laufordner. Die übrigen Variablen zeigen auf vorhandene, nur gelesene Eingaben.
 
 | Variable | Eingabe |
