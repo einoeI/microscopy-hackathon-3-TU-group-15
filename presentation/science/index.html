@@ -342,7 +342,7 @@
     <div class="two wide-left">
       <div>
         <div class="eq">NRMSE = √( mean<sub><i>p</i>∈<i>H</i></sub> (<i>μ<sub>p</sub></i> − <i>y<sub>p</sub></i>)² ) / <i>R</i><br><span class="lbl"><i>R</i> = max − min of the measured image</span></div>
-        <div class="eq">CRPS = <i>σ</i> [ <i>z</i>(2Φ(<i>z</i>) − 1) + 2φ(<i>z</i>) − 1/√π ], <i>z</i> = (<i>y</i> − <i>μ</i>)/<i>σ</i><br><span class="lbl">closed form for 𝒩(<i>μ</i>, <i>σ</i>²); mean over <i>H</i>, divided by <i>R</i></span></div>
+        <div class="eq">CRPS = <i>σ</i> [ <i>z</i>(2Φ(<i>z</i>) − 1) + 2φ(<i>z</i>) − 1/√π ], <i>z</i> = (<i>y</i> − <i>μ</i>)/<i>σ</i><br><span class="lbl">closed form for a normal distribution N(<i>μ</i>, <i>σ</i>²); mean over <i>H</i>, divided by <i>R</i></span></div>
         <div class="eq">coverage<sub>90</sub> = share of <i>p</i> with |<i>y</i> − <i>μ</i>| ≤ 1.645 <i>σ</i> <span class="lbl">· target 0.90</span></div>
         <div class="eq">calib_error = mean<sub><i>q</i></sub> | coverage<sub><i>q</i></sub> − <i>q</i> |<span class="lbl"> · <i>q</i> ∈ {50, 80, 90, 95 %}</span></div>
         <p class="small">Also reported: NMAE, PSNR, SSIM (7 × 7 windows fully known), Pearson and unc_err_corr = correlation of <i>σ</i> and |error|. <i>σ</i> is floored at 10⁻⁶ <i>R</i>.</p>
@@ -1352,7 +1352,7 @@
       ["OOF", "out-of-fold: predicted by a model that never saw the image"],
       ["Quick / Standard / Full", "30 / 720 / 3,660 validation cases"],
       ["NRMSE", "root mean squared error on H divided by the image range"],
-      ["CRPS", "continuous ranked probability score of 𝒩(μ, σ²), divided by the range"],
+      ["CRPS", "continuous ranked probability score of a normal distribution N(μ, σ²), divided by the range"],
       ["coverage_90", "share of pixels within μ ± 1.645 σ; target 0.90"],
       ["calib_error", "mean |empirical − nominal| coverage at 50/80/90/95 %"],
       ["constant / mask / distance", "σ per dataset, per mask type, or per mask type and distance bin"],
