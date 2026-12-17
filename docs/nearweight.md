@@ -2,7 +2,9 @@
 
 [Ergebnisse nach Maske](nearweight_tables.md#außenvergleich) · [Gepaarte Differenzen](nearweight_tables.md#gruppenauslassungen) · [Rückfälle](nearweight_tables.md#pfade) · [Frühdiagnose](#frühdiagnose-für-78-und-79) · [Reproduktion](#reproduktion)
 
-**Kein belastbarer Unterschied zu strongweight.** Auf 3.660 Fällen sinkt die NRMSE um 0,00001426 (0,025 %). Die Spannweite beim Auslassen je einer der 94 Herkunftsgruppen ist mit 0,00001777 größer. Ohne STEM bleiben 0,00000302 Vorteil auf 3.090 Fällen. Bei den 75 Auslassungen reicht die Differenz von −0,00001237 bis +0,00000738. **Keine Einsatzempfehlung und kein neues Paket.**
+**Mit den Prüfmasken aus #61 zeigt nearweight keinen belastbaren Vorteil gegenüber strongweight.** Viele Prüfstellen liegen schon dicht an einer Lücke. Bei der gewählten Reichweite von 48 Pixeln konnte die Nähegewichtung daher meist wenig ändern. Wie viel Nähe bei anders verteilten Prüfstellen bringt, bleibt offen.
+
+Auf 3.660 Fällen sinkt die NRMSE um 0,00001426 (0,025 %). Die Spannweite beim Auslassen je einer der 94 Herkunftsgruppen ist mit 0,00001777 größer. Ohne STEM bleiben 0,00000302 Vorteil auf 3.090 Fällen. Bei den 75 Auslassungen reicht die Differenz von −0,00001237 bis +0,00000738. **Keine Einsatzempfehlung und kein neues Paket.**
 
 ## Woher kommt der kleine Vorsprung?
 
@@ -60,7 +62,23 @@ Calibration verwendet allein Fold (k + 1) mod 5. Die [Regel aus #32](finalists.m
 
 ## Frühdiagnose für #78 und #79
 
-**Die Nähe verbessert die Rangfolge nur geringfügig.** Auf 2.220 Train-Fällen von Fold 0 vergleichen wir die Rangfolge der inneren Fehler mit der tatsächlichen Rangfolge der Einzelverfahren auf H. [Kendall τ-b](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.kendalltau.html) steigt von 0,62214 auf 0,62345 bei ℓ48 und 0,62410 bei ℓ16. Ohne STEM steigt τ-b auf 1.890 Fällen von 0,58248 auf 0,58487 bzw. 0,58568. Bei ℓ16 trifft die harte Auswahl den besten Kandidaten in 77,89 % statt 77,65 % der Fälle nach Zellmittelung. Ihr mittlerer NRMSE-Abstand zum jeweils Besten sinkt von 0,001288 auf 0,001262.
+**Wie nah liegen die Prüfstellen schon vor der Gewichtung?** Die nachträgliche Abstandsmessung umfasst alle 2.220 Train-Fälle von Fold 0. Von 30.040.491 Prüfpixeln liegen 58,1 % direkt neben einer Lücke (g = 1) und 82,1 % höchstens sechs Pixel entfernt. Diese Anteile zählen jedes Vorkommen in den beiden [Prüfmasken](../examples/regionweight_probes.py). Die Tabelle gewichtet dagegen jeden Fall gleich.
+
+Pro Fall ist g₉₀ das 90. Perzentil der Abstände zu B = M ∪ H über beide Prüfmasken. Gezeigt sind der Median und in Klammern das 25. und 75. Perzentil von g₉₀ über die Fälle. Die letzten drei Spalten zeigen den Median von n_eff/N für N Prüfpixel pro Fall, jeweils ohne Tiefenabgleich r.
+
+| Maskenart | Fälle | g₉₀ in Pixeln [Q1–Q3] | ω = 1 | ℓ16 | ℓ48 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Scanlinien | 370 | 2,00 [1,00–2,00] | 100,00 % | 99,90 % | 99,99 % |
+| Zufallszeilen | 370 | 9,35 [2,00–16,00] | 99,94 % | 96,35 % | 99,20 % |
+| Lakes | 370 | 14,31 [2,00–36,36] | 96,62 % | 85,91 % | 93,41 % |
+| Blobs | 370 | 14,09 [2,00–27,95] | 99,47 % | 90,97 % | 97,49 % |
+| Einzelpixel | 370 | 1,41 [1,00–1,41] | 100,00 % | 99,97 % | 100,00 % |
+| Cutoff | 370 | 12,76 [2,00–27,00] | 96,15 % | 90,69 % | 95,05 % |
+| Alle | 2.220 | 2,00 [1,41–18,00] | 99,87 % | 96,86 % | 98,91 % |
+
+Die [Gewichtung](../examples/nearweight.py) gibt beiden Prüfmasken dieselbe Gesamtmasse. Bei unterschiedlicher Größe kann n_eff deshalb schon für ω = 1 unter N liegen. Vergleicht man n_eff bei ℓ48 je Fall direkt mit n_eff bei ω = 1, bleiben je nach Maskenart im Median 98,92 bis 100,00 % erhalten. Bei Scanlinien und Einzelpixeln ändert selbst ℓ16 kaum etwas. Bei Lakes, Blobs und Cutoff streuen die Abstände deutlich stärker. **Für #78 und #79 bleibt offen, ob eine gezielte Auswahl näherer Prüfstellen hilft.**
+
+**Rangfolge auf denselben Train-Fällen.** Wir vergleichen die Rangfolge der inneren Fehler mit der tatsächlichen Rangfolge der Einzelverfahren auf H. [Kendall τ-b](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.kendalltau.html) steigt von 0,62214 auf 0,62345 bei ℓ48 und 0,62410 bei ℓ16. Ohne STEM steigt τ-b auf 1.890 Fällen von 0,58248 auf 0,58487 bzw. 0,58568. Bei ℓ16 trifft die harte Auswahl den besten Kandidaten in 77,89 % statt 77,65 % der Fälle nach Zellmittelung. Ihr mittlerer NRMSE-Abstand zum jeweils Besten sinkt von 0,001288 auf 0,001262.
 
 Bei Lakes steigt τ-b für ℓ16 von 0,54379 auf 0,54871, während der Abstand zum Besten von 0,001767 auf 0,001774 wächst. Bei Cutoff sinkt τ-b von 0,45816 auf 0,45521 und mit ℓ16+r auf 0,43492. Bei Scanlinien erklärt r allein den Anstieg der Trefferquote von 84,72 % auf 89,63 %. Für die folgenden Stufen ist also die Unterscheidung zwischen Nähe und ähnlicher Tiefe wichtig. Die Diagnose liefert keinen allgemeinen Beleg für bessere Entscheidungen an großen Lücken und floss nicht in die Wahl ein.
 
@@ -68,7 +86,9 @@ Bei Lakes steigt τ-b für ℓ16 von 0,54379 auf 0,54871, während der Abstand z
 
 Diese Auswertung ist explorativ. Zu Versuchsbeginn lagen bereits **sieben Ensemble-Vergleiche mit allen 3.660 Fällen** vor. Jeweils einmal gezählt sind [#35](selector.md), [#37](lookup.md), [#39](fixedweight.md), [#40](pixel.md), [#61](strongweight.md), [#62](cascade.md) und [#69](finalmix.md). [#34](selfweight.md) und [#38](equal.md) nutzten überlappende Teilmengen. #76 lief parallel. Die Zahl der tatsächlich verglichenen Varianten ist größer.
 
-Die Basisergebnisse der Folds 0 und 1 waren bekannt. Fold 0 ist für STEM untypisch. Für Fold 0+1 zusammen liegt Δ NRMSE gegenüber #61 bei −0,00001247, mit Auslassungen zwischen −0,00002183 und +0,00001110. Die Folds 2–4 enthalten Bilder aus der Parameterwahl der Basismethoden und sind nur beschreibend. Die 19 STEM-Kacheln stammen aus nur zwei Frames ohne Einzelzuordnung. Eine Auslassung pro Kachel misst daher keine Robustheit gegenüber neuen Frames. Weitere Abhängigkeiten zwischen AFM und PFM sind möglich.
+Die Basisergebnisse der Folds 0 und 1 waren bekannt. Fold 0 ist für STEM untypisch. Für Fold 0+1 zusammen liegt die NRMSE von nearweight gegenüber #61 um 12,47 Millionstel niedriger, mit Auslassungen zwischen −21,83 und +11,10 Millionsteln. **Ohne STEM schneidet nearweight in Fold 0+1 schlechter ab.** Auf 1.200 Fällen beträgt die Differenz +24,50 Millionstel. Bei allen 29 Gruppenauslassungen bleibt der Nachteil bestehen (+14,22 bis +34,78 Millionstel).
+
+Die Folds 2–4 enthalten Bilder aus der Parameterwahl der Basismethoden und sind nur beschreibend. Die 19 STEM-Kacheln stammen aus nur zwei Frames ohne Einzelzuordnung. Eine Auslassung pro Kachel misst daher keine Robustheit gegenüber neuen Frames. Weitere Abhängigkeiten zwischen AFM und PFM sind möglich.
 
 ## Prüfungen und Aufwand
 
