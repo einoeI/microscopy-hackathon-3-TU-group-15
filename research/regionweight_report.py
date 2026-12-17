@@ -57,7 +57,13 @@ def calibrate(root, full, cases, method):
         print(method, k, result["selected"], result["inner_crps"], flush=True)
     save_json(
         full / "regionweight_report" / f"calibration-{method}.json",
-        {"run_sha256": checksum(full / "run.json"), "folds": records},
+        {
+            "run_sha256": checksum(full / "run.json"),
+            "folds": records,
+            # Keep the already computed #32 aggregate separate from every
+            # rotation. Only the per-fold states can be used on Validation.
+            "pooled_calibration": {kind: cal.state() for kind, cal in pooled.items()},
+        },
     )
 
 

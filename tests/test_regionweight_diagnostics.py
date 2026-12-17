@@ -161,3 +161,33 @@ def test_deployment_width_tie_or_single_group_flip_is_not_a_win():
     assert stats.wins(dict(group, width=[0.1, 0]))
     assert not stats.stable_without_stem(dict(group, high=[0, 0]))
     assert not stats.stable_without_stem(dict(group, omissions=3))
+
+
+def test_changed_calibration_decision_does_not_reach_validation(tmp_path, monkeypatch):
+    from research import regionweight_report as report
+    from trustfill.storage import checksum, save_json
+
+    full = tmp_path / "full"
+    save_json(full / "run.json", {"folds": list(range(5))})
+    record = {
+        "run_sha256": checksum(full / "run.json"),
+        "folds": {
+            str(k): {
+                "calibration_fold": (k + 1) % 5,
+                "selected": "constant",
+                "states": {"constant": {}, "mask": {}, "distance": {}},
+                "inner_crps": {"constant": 1.0009, "mask": 1.0, "distance": 1.0},
+            }
+            for k in range(5)
+        },
+        "pooled_calibration": {"constant": {"kind": "constant"}},
+    }
+    folder = full / "regionweight_report"
+    for name in rw.VARIANTS:
+        save_json(folder / f"calibration-{name}.json", record)
+    monkeypatch.setattr(report.finalists, "read_choices", lambda *_: {})
+    assert report.choices(full, full, None)[rw.VARIANTS[0]] == record
+    record["folds"]["2"]["selected"] = "distance"
+    save_json(folder / "calibration-regionweight.json", record)
+    with pytest.raises(ValueError, match="different calibration rule"):
+        report.choices(full, full, None)
