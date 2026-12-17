@@ -1,6 +1,6 @@
 # Vier Prüfmasken verbessern die regionale Mischung leicht · #93
 
-**4×L3 erreicht auf 3.660 Fällen 0,055503 NRMSE und 0,033162 CRPS mit `distance`.** Gegenüber [#76](regionweight.md) sinkt die NRMSE um 0,0001592 (0,29 %), mehr als die Spannweite von 0,0000280. Ohne STEM bleibt der Vorteil (0,0001385) bei allen 75 Auslassungen erhalten. Damit ist die [Einsatzregel](finalists.md#wer-gewinnt-nach-der-vorgeschlagenen-regel) erfüllt.
+**4×L3 erreicht auf 3.660 Fällen 0,055503 NRMSE und 0,033162 CRPS mit `distance`.** Gegenüber [#76](regionweight.md) sinkt die NRMSE um 0,0001592 (0,29 %), mehr als die Spannweite von 0,0000280. Ohne STEM bleibt der Vorteil (0,0001385) bei allen 75 Auslassungen erhalten. Damit ist die [Einsatzregel](finalists.md#wer-gewinnt-nach-der-vorgeschlagenen-regel) erfüllt. **Das Ergebnis ist explorativ.** Die Hypothese entstand erst aus #76 und #78 auf denselben Fällen, und die Spannweite erfasst diese Mehrfachnutzung nicht.
 
 **Schon ein Bildgewicht erzielt mit zwei zusätzlichen Prüfmasken 95,3 % des Zugewinns der regionalen Variante.** Bei vier Masken senken Regionen die NRMSE gegenüber einem Bildgewicht um weitere 0,0002134.
 
