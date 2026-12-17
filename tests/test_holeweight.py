@@ -393,3 +393,104 @@ def test_selection_averages_repeats_then_images_then_cells():
     scores = fit.select(rows)
     assert np.isclose(scores["scores"]["strongweight"], 1 + 0.5 / 30)
     assert scores["free"] == "strongweight"
+
+
+def test_archived_compares_native_manifest_even_if_legacy_table_omits_it(
+    tmp_path, monkeypatch
+):
+    from research import holeweight_compare as comparison
+    from trustfill.storage import checksum
+
+    folder = tmp_path / "regionweight_report"
+    scores = {"case": {}}
+    ids = scores.keys()
+    run = {"run": tmp_path.name, "ids_sha256": comparison.id_hash(ids)}
+    proof = {"runs": {"full": run}}
+    manifest = comparison.oof.settings()["manifest"]
+    save_json(tmp_path / "run.json", {"manifest": manifest})
+    save_json(folder / "comparison.json", proof)
+    save_json(folder / "case_scores.json", scores)
+    sha = checksum(folder / "case_scores.json")
+    monkeypatch.setitem(comparison.TABLES, "regionweight", sha)
+    assert comparison.archived(tmp_path, "regionweight", ids) == (scores, sha)
+    save_json(folder / "comparison.json", dict(proof, manifest="other"))
+    with pytest.raises(ValueError, match="incompatible archived"):
+        comparison.archived(tmp_path, "regionweight", ids)
+    save_json(folder / "comparison.json", proof)
+    save_json(tmp_path / "run.json", {"manifest": "other"})
+    with pytest.raises(ValueError, match="incompatible archived"):
+        comparison.archived(tmp_path, "regionweight", ids)
+
+
+def test_technical_preview_preserves_free_choice_and_requires_both_external_checks():
+    from research import holeweight_compare as comparison
+    from research.holeweight_finalist import technical_gate
+
+    free = ["regionweight"] * 5
+    win = {
+        "cases": 3660,
+        "groups": 94,
+        "omissions": 94,
+        "delta": [-2e-6, -1e-6],
+        "width": [1.5e-6, 1e-6],
+        "high": [-1e-6, 0],
+    }
+    # The extra check without STEM is the sign after each omission.
+    subset = dict(win, cases=3090, groups=75, omissions=75, width=[3e-6, 1e-6])
+    pairs = {
+        n: {"all": win.copy(), "without_stem": subset.copy()}
+        for n in (
+            "harmonic",
+            "wavelet",
+            "fixedweight",
+            "strongweight",
+            "regionweight",
+            "regionprobe",
+            "single",
+        )
+    }
+
+    def summary():
+        return {
+            "paired": pairs,
+            "reference": "regionprobe",
+            "decision": comparison.decision(pairs, free, "regionprobe"),
+        }
+
+    record = summary()
+    technical_gate(record, free)
+    assert record["decision"]["eligible"] is False
+    record["decision"]["eligible"] = True
+    with pytest.raises(ValueError, match="external"):
+        technical_gate(record, free)
+    pairs["harmonic"]["all"]["omissions"] -= 1
+    with pytest.raises(ValueError, match="Incomplete"):
+        technical_gate(summary(), free)
+    pairs["harmonic"]["all"] = win.copy()
+    for name in ("regionprobe", "single"):
+        pairs[name]["without_stem"]["high"] = [0, 0]
+    with pytest.raises(ValueError, match="external"):
+        technical_gate(summary(), free)
+    for name in ("regionprobe", "single"):
+        pairs[name]["without_stem"] = subset
+        pairs[name]["all"]["width"] = [2e-6, 1e-6]
+    with pytest.raises(ValueError, match="external"):
+        technical_gate(summary(), free)
+
+
+def test_separate_preview_catalog_and_live_adapter_pin_the_frozen_recipe(tmp_path):
+    from research import finalists, finalists_add, lookup_oof
+
+    entry = lookup_oof.read("configs/holeweight-finalist.json")
+    assert entry["usage"] == "technical-preview-only"
+    assert len(entry["quick"]) == 1 and len(entry["full"]) == 5
+    assert len(set(entry["quick"] + entry["full"])) == 1
+    spec = finalists_add.candidate("holeweight", entry)
+    assert set(spec["methods"]) == {"axes", "holeweight"}
+    config = fit.experiment(tmp_path, "standard", cached=False)["methods"]["holeweight"]
+    assert config["params"]["variant"] == "holeweight"
+    assert "memo" not in config["params"]
+    assert config["checkpoint"] == str(
+        tmp_path / entry["checkpoint"].replace("{stage}", "full")
+    )
+    assert finalists.settings()["methods"]["axes"] == spec["methods"]["axes"]

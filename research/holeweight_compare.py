@@ -23,6 +23,7 @@ REGIONS = {2: "regionweight", 4: "regionprobe"}
 # Frozen comparison tables, including the distance rows produced under #32.
 TABLES = {
     "regionweight": "950a0c6248d5e03dbdc00a3148e9ccd2fa4aca01a40c1696231a1c4a075a3b6d",
+    "regionprobe": "82763f710c6a595b9e0d90f63e7be1a49735552f9f43f526acb9103f61798e3e",
     "nearprobe": "7c5ee5e15d62e31aad7000252b32754a4a4e49be66139e7697fb547da5dd434e",
     "finalists": "3db37d5cb5be706c9971c5027dc0dc05adec0d9ef23902d8ee82adbb440070f3",
 }
@@ -34,8 +35,12 @@ def archived(run, method, ids):
     record = proof["runs"]["full"]
     path = folder / "case_scores.json"
     values = oof.read(path)
+    # #76 recorded its manifest in run.json only. Newer reports repeat it.
+    manifest = oof.read(run / "run.json")["manifest"]
+    recorded = proof.get("manifest", manifest if method == "regionweight" else None)
     if (
-        proof["manifest"] != oof.settings()["manifest"]
+        manifest != oof.settings()["manifest"]
+        or recorded != manifest
         or record["ids_sha256"] != id_hash(ids)
         or values.keys() != ids
         or record.get("name", record.get("run")) != run.name
