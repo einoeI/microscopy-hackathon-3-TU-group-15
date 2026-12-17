@@ -1,6 +1,6 @@
 # Presentation · Trust the Fill (#110)
 
-Three-minute HTML deck in English, 16:9, TU Wien blue. Open `index.html` in a browser, no server or network needed.
+Short HTML deck (about 2:20 min) in English, 16:9, TU Wien blue. Open `index.html` in a browser, no server or network needed.
 
 | Key | Action |
 |---|---|
@@ -14,18 +14,18 @@ Three-minute HTML deck in English, 16:9, TU Wien blue. Open `index.html` in a br
 
 ## Slides
 
-1. Title
-2. Problem and why it matters (mask types from `challenge/assets/mask_types.png`)
-3. Final model: LaMa, diffusion, residual U-Net and the classical ensemble, blended with weights per mask type
-4. Example result (STEM, cutoff): masked input · four models with weights · final result
-5. Uncertainty: how σ is calibrated, coverage, overconfident hard case
-6. Numbers and takeaways
+1. Problem (mask types from `challenge/assets/mask_types.png`)
+2. Why an ensemble: large and thin gaps need different models
+3. The four models on one STEM cut-off example, with weights
+4. Results: input, blend, truth, NRMSE, coverage and limits
+
+The deck loads `figures/figures-second.js` (STEM cut-off example).
 
 Numbers for the final blend and the best classical ensemble come from Philipp's summary (17.12.2026, 3,660 local cases, 5 folds); single methods from `docs/audit_tables.md`. Example weights and coverage come from `figures/summary.json`.
 
 ## Result images from #109
 
-Images stay local and are not committed (`presentation/figures/` is gitignored). Until they exist, slides 4 and 5 show hatched placeholders. #109 writes `presentation/figures/figures.js`:
+Images stay local and are not committed (`presentation/figures/` is gitignored). Until they exist, slides 3 and 4 show hatched placeholders. #109 writes `presentation/figures/figures.js`:
 
 ```js
 window.TRUSTFILL_FIGURES = {
