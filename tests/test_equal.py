@@ -9,6 +9,7 @@ import pytest
 
 from examples.equal import Candidate, build, load_candidates, run_candidates
 from research.equal_train import report
+from tests.helpers import assert_masked_prediction
 from trustfill.adapters import checked_prediction, resolve
 from trustfill.api import MASKS, Case, Input, Prediction
 from trustfill.runner import validate
@@ -40,7 +41,7 @@ def test_experiment_matches_standalone_predictions(path, name, members):
     assert ensemble["calibration"] == methods["axes"]["calibration"] == "constant"
     x = replace(_input(), config=ensemble["params"])
     predict = resolve(ensemble["factory"])(x.config)
-    result = predict(x)
+    result = assert_masked_prediction(predict, x, hidden=1e20)
     expected = []
     for key, file in paths.items():
         spec = methods[key]
@@ -59,10 +60,7 @@ def test_experiment_matches_standalone_predictions(path, name, members):
     np.testing.assert_array_equal(
         result.mean, np.mean(expected, axis=0, dtype=np.float64)
     )
-    np.testing.assert_array_equal(result.mean[~x.mask], x.image[~x.mask])
     assert result.std_raw is None and result.samples is None
-    poisoned = replace(x, image=np.where(x.mask, 1e20, x.image))
-    np.testing.assert_array_equal(predict(poisoned).mean, result.mean)
 
 
 def test_same_seed_fresh_mask_and_isolated_parameters():

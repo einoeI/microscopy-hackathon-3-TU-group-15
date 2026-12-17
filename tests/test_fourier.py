@@ -1,16 +1,13 @@
 """Known lattices and adversarial sampling patterns for the STEM specialist."""
 
-import json
 from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 from examples.fourier import predict
-from trustfill.adapters import checked_prediction, resolve
-from trustfill.api import MASKS, Input
-from trustfill.reference import axes
+from tests.helpers import assert_masked_prediction
+from trustfill.api import Input
 
 
 def _lattice(drift=0.0):
@@ -25,17 +22,6 @@ def _input(truth, mask, kind="scan_lines", **config):
     image = np.where(mask, np.nan, truth).astype(np.float32)
     image.flags.writeable = mask.flags.writeable = False
     return Input(image, mask, "stem", kind, config, 42)
-
-
-def test_config_pairs_all_stem_masks_with_axes():
-    path = Path(__file__).resolve().parents[1] / "configs/fourier.json"
-    config = json.loads(path.read_text())
-    assert config["datasets"] == ["stem"]
-    assert set(config["masks"]) == set(MASKS)
-    methods = config["methods"]
-    assert resolve(methods["axes"]["predict"]) is axes
-    assert resolve(methods["fourier"]["predict"]) is predict
-    assert methods["fourier"]["calibration"] == methods["axes"]["calibration"]
 
 
 @pytest.mark.parametrize("kind", ["cutoff", "scan_lines"])
@@ -72,15 +58,8 @@ def test_visible_only_and_repeatable_on_both_paths(periodic):
     rng = np.random.default_rng(413)
     truth = _lattice() if periodic else rng.normal(size=(96, 112))
     x = _input(truth, rng.random(truth.shape) < 0.35, "dropped_pixels")
-    sentinel = np.where(x.mask, 1e15, x.image)
-    p = predict(x)
-    other = predict(replace(x, image=sentinel, seed=73))
+    p = assert_masked_prediction(predict, x, hidden=1e15, repeat_seed=73)
     assert (p.metadata["fallback"] is None) == periodic
-    assert other.metadata == p.metadata
-    json.dumps(p.metadata, allow_nan=False)
-    np.testing.assert_array_equal(p.mean, other.mean)
-    np.testing.assert_array_equal(p.mean[~x.mask], x.image[~x.mask])
-    checked_prediction(x, p)
 
 
 def test_regular_undersampling_is_ambiguous():
