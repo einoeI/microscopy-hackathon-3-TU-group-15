@@ -1,8 +1,10 @@
 # Feste Gewichte mit Wavelet und GMRF · #69
 
+**strongweight bleibt mit STEM besser, ohne STEM kein belastbarer Unterschied.** Auf denselben 3.660 Fällen mit `constant` erreicht [strongweight (#61)](strongweight.md) 0,056302 / 0,036240 gegenüber 0,057076 / 0,036947 bei B (NRMSE / CRPS). Ohne STEM sind es 0,049331 / 0,032091 gegenüber 0,049310 / 0,032086 bei B.
+
 **Die erweiterte Mischung B senkt beide Fehler von #39 in allen fünf Folds.** Auf 3.660 Fällen erreicht sie **0,057076 NRMSE und 0,036947 CRPS**. Gegenüber #39 sind das 0,81 % und 0,49 % weniger, gegenüber `axes` 14,57 % und 14,41 %. Auch ohne STEM sinken beide Fehler gegenüber #39, von 0,049868 / 0,032291 auf **0,049310 / 0,032086**. Der kleine Vorsprung bleibt beim Weglassen jeder einzelnen Herkunftsgruppe erhalten. Wegen der bereits bekannten Ergebnisse vieler Ansätze auf denselben Bildern ist der Vergleich explorativ.
 
-**Die zusätzliche Wavelet-Stufe C verschlechtert beide Fehler in jedem Fold.** Die sparsame Variante B4 dagegen liegt nur 0,000052 NRMSE und 0,000040 CRPS hinter B und spart in Full 25,85 % Inferenzzeit. Für die weiteren Vergleiche spricht das für B, bei knapper Rechenzeit für B4. Auf den 122 Originalmasken benötigte B mit dem Modell von Fold 0 im Mittel 0,217 s pro Bild, B4 0,190 s.
+**Die zusätzliche Wavelet-Stufe C verschlechtert beide Fehler in jedem Fold.** Die sparsame Variante B4 dagegen liegt nur 0,000052 NRMSE und 0,000040 CRPS hinter B und spart in Full 25,85 % Inferenzzeit. Unter den Mischungen mit festen Gewichten spricht das für B, bei knapper Rechenzeit für B4. Auf den 122 Originalmasken benötigte B mit dem Modell von Fold 0 im Mittel 0,217 s pro Bild, B4 0,190 s.
 
 [Vergleich](#vergleich-auf-denselben-fällen) · [Gruppenauslassung](#empfindlichkeit-gegenüber-einzelnen-herkunftsgruppen) · [Gewichte](#wie-stark-schwanken-die-gewichte) · [Pfade](finalmix_paths.md) · [Laufzeiten](#läufe-und-prüfnachweis) · [Reproduktion](#reproduktion)
 
@@ -14,16 +16,18 @@ Alle Methoden und Kontrollen erhalten je Rotation und Kanal ihre eigene [konstan
 
 **B** (`finalmix`) erweitert den Kandidatensatz von [#39](fixedweight.md). **B4** (`finalmix4`) begrenzt die Auswahl auf vier Mitglieder je Kanal. **C** (`finalmix_refine`) wendet die unveränderte Wavelet-Schrumpfung auf den innen gewählten Start an. B war in jedem Fold dieser Start. Damit ist B zugleich die gepaarte Kontrolle für C.
 
-| Fold | Fälle | B | B4 | C | #39 | harmonic | wavelet | axes |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 720 | 0,058740 / 0,038660 | 0,058745 / 0,038661 | 0,059183 / 0,038777 | 0,059428 / 0,038949 | 0,059568 / 0,038448 | 0,058764 / 0,038163 | 0,071539 / 0,047561 |
-| 1 | 720 | 0,057905 / 0,036609 | 0,058030 / 0,036678 | 0,058383 / 0,036802 | 0,058061 / 0,036654 | 0,060851 / 0,038191 | 0,060136 / 0,037885 | 0,066604 / 0,041742 |
-| 2 | 720 | 0,053961 / 0,035187 | 0,053974 / 0,035206 | 0,054608 / 0,035361 | 0,054335 / 0,035295 | 0,057926 / 0,036916 | 0,057135 / 0,036618 | 0,062139 / 0,040065 |
-| 3 | 720 | 0,061839 / 0,038884 | 0,061958 / 0,038999 | 0,062216 / 0,038973 | 0,062479 / 0,039142 | 0,065361 / 0,040435 | 0,064425 / 0,040076 | 0,072279 / 0,045182 |
-| 4 | 780 | 0,054071 / 0,035952 | 0,054077 / 0,035954 | 0,054789 / 0,036127 | 0,054524 / 0,036146 | 0,057751 / 0,036640 | 0,057113 / 0,036392 | 0,062456 / 0,041630 |
-| 0 + 1 | 1.440 | 0,058323 / 0,037634 | 0,058387 / 0,037669 | 0,058783 / 0,037790 | 0,058744 / 0,037801 | 0,060210 / 0,038319 | 0,059450 / 0,038024 | 0,069071 / 0,044652 |
-| 2–4 | 2.220 | 0,056367 / 0,036552 | 0,056412 / 0,036596 | 0,056952 / 0,036699 | 0,056856 / 0,036741 | 0,060075 / 0,037845 | 0,059298 / 0,037547 | 0,065381 / 0,042205 |
-| Full | 3.660 | 0,057076 / 0,036947 | 0,057128 / 0,036987 | 0,057611 / 0,037097 | 0,057541 / 0,037128 | 0,060021 / 0,037980 | 0,059252 / 0,037683 | 0,066813 / 0,043166 |
+Der nachträgliche Vergleich beruht auf den gespeicherten Fallwerten beider Full-Läufe. Der Vorsprung von strongweight (B minus strongweight) bleibt bei allen 94 Gruppenauslassungen positiv. Nach außen gerundet reicht er bei der NRMSE von 0,000648 bis 0,000874 und beim CRPS von 0,000595 bis 0,000777. Ohne STEM wechseln beide Differenzen über die 75 Auslassungen das Vorzeichen.
+
+| Fold | Fälle | B | B4 | C | #39 | strongweight | harmonic | wavelet | axes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 720 | 0,058740 / 0,038660 | 0,058745 / 0,038661 | 0,059183 / 0,038777 | 0,059428 / 0,038949 | 0,056679 / 0,037009 | 0,059568 / 0,038448 | 0,058764 / 0,038163 | 0,071539 / 0,047561 |
+| 1 | 720 | 0,057905 / 0,036609 | 0,058030 / 0,036678 | 0,058383 / 0,036802 | 0,058061 / 0,036654 | 0,057136 / 0,036305 | 0,060851 / 0,038191 | 0,060136 / 0,037885 | 0,066604 / 0,041742 |
+| 2 | 720 | 0,053961 / 0,035187 | 0,053974 / 0,035206 | 0,054608 / 0,035361 | 0,054335 / 0,035295 | 0,054160 / 0,035272 | 0,057926 / 0,036916 | 0,057135 / 0,036618 | 0,062139 / 0,040065 |
+| 3 | 720 | 0,061839 / 0,038884 | 0,061958 / 0,038999 | 0,062216 / 0,038973 | 0,062479 / 0,039142 | 0,060712 / 0,038317 | 0,065361 / 0,040435 | 0,064425 / 0,040076 | 0,072279 / 0,045182 |
+| 4 | 780 | 0,054071 / 0,035952 | 0,054077 / 0,035954 | 0,054789 / 0,036127 | 0,054524 / 0,036146 | 0,054072 / 0,035007 | 0,057751 / 0,036640 | 0,057113 / 0,036392 | 0,062456 / 0,041630 |
+| 0 + 1 | 1.440 | 0,058323 / 0,037634 | 0,058387 / 0,037669 | 0,058783 / 0,037790 | 0,058744 / 0,037801 | 0,056908 / 0,036657 | 0,060210 / 0,038319 | 0,059450 / 0,038024 | 0,069071 / 0,044652 |
+| 2–4 | 2.220 | 0,056367 / 0,036552 | 0,056412 / 0,036596 | 0,056952 / 0,036699 | 0,056856 / 0,036741 | 0,056059 / 0,036048 | 0,060075 / 0,037845 | 0,059298 / 0,037547 | 0,065381 / 0,042205 |
+| Full | 3.660 | 0,057076 / 0,036947 | 0,057128 / 0,036987 | 0,057611 / 0,037097 | 0,057541 / 0,037128 | 0,056302 / 0,036240 | 0,060021 / 0,037980 | 0,059252 / 0,037683 | 0,066813 / 0,043166 |
 
 **Fold 0 allein ist irreführend.** B liegt dort bei der NRMSE nur 0,000024 vor wavelet. Beim CRPS sind sowohl wavelet als auch harmonic besser. Für die 20 STEM-Cutoff-Fälle dieses Folds erreicht B 0,243432 / 0,156894, harmonic 0,177198 / 0,108159. In Fold 1 ist der NRMSE-Vorsprung von B vor #39 mit 0,000156 am kleinsten. Die Folds 0 und 1 zusammen ergeben ohne STEM 0,051539 / 0,033325 für B und 0,052012 / 0,033524 für #39.
 
@@ -32,16 +36,16 @@ Alle Methoden und Kontrollen erhalten je Rotation und Kanal ihre eigene [konstan
 <details>
 <summary>Ohne STEM</summary>
 
-| Fold | Fälle | B | B4 | C | #39 | harmonic | wavelet | axes |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 600 | 0,055381 / 0,035327 | 0,055386 / 0,035327 | 0,055957 / 0,035461 | 0,056134 / 0,035615 | 0,059178 / 0,036950 | 0,058293 / 0,036653 | 0,063318 / 0,039632 |
-| 1 | 600 | 0,047697 / 0,031324 | 0,047856 / 0,031412 | 0,048233 / 0,031523 | 0,047891 / 0,031434 | 0,050527 / 0,032828 | 0,049861 / 0,032569 | 0,055309 / 0,035686 |
-| 2 | 630 | 0,043316 / 0,029460 | 0,043330 / 0,029482 | 0,044031 / 0,029627 | 0,043809 / 0,029620 | 0,047239 / 0,031018 | 0,046458 / 0,030753 | 0,050249 / 0,033260 |
-| 3 | 600 | 0,054098 / 0,034381 | 0,054186 / 0,034482 | 0,054542 / 0,034479 | 0,054880 / 0,034674 | 0,057707 / 0,035881 | 0,056758 / 0,035558 | 0,062611 / 0,038880 |
-| 4 | 660 | 0,046953 / 0,030527 | 0,046960 / 0,030529 | 0,047680 / 0,030686 | 0,047516 / 0,030703 | 0,049900 / 0,031799 | 0,049337 / 0,031588 | 0,053839 / 0,034112 |
-| 0 + 1 | 1.200 | 0,051539 / 0,033325 | 0,051621 / 0,033370 | 0,052095 / 0,033492 | 0,052012 / 0,033524 | 0,054853 / 0,034889 | 0,054077 / 0,034611 | 0,059313 / 0,037659 |
-| 2–4 | 1.890 | 0,047936 / 0,031315 | 0,047970 / 0,031354 | 0,048570 / 0,031459 | 0,048547 / 0,031524 | 0,051400 / 0,032758 | 0,050651 / 0,032496 | 0,055349 / 0,035251 |
-| Full | 3.090 | 0,049310 / 0,032086 | 0,049362 / 0,032127 | 0,049915 / 0,032238 | 0,049868 / 0,032291 | 0,052715 / 0,033574 | 0,051956 / 0,033306 | 0,056866 / 0,036178 |
+| Fold | Fälle | B | B4 | C | #39 | strongweight | harmonic | wavelet | axes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 600 | 0,055381 / 0,035327 | 0,055386 / 0,035327 | 0,055957 / 0,035461 | 0,056134 / 0,035615 | 0,055537 / 0,035383 | 0,059178 / 0,036950 | 0,058293 / 0,036653 | 0,063318 / 0,039632 |
+| 1 | 600 | 0,047697 / 0,031324 | 0,047856 / 0,031412 | 0,048233 / 0,031523 | 0,047891 / 0,031434 | 0,047677 / 0,031487 | 0,050527 / 0,032828 | 0,049861 / 0,032569 | 0,055309 / 0,035686 |
+| 2 | 630 | 0,043316 / 0,029460 | 0,043330 / 0,029482 | 0,044031 / 0,029627 | 0,043809 / 0,029620 | 0,043771 / 0,029660 | 0,047239 / 0,031018 | 0,046458 / 0,030753 | 0,050249 / 0,033260 |
+| 3 | 600 | 0,054098 / 0,034381 | 0,054186 / 0,034482 | 0,054542 / 0,034479 | 0,054880 / 0,034674 | 0,053393 / 0,034025 | 0,057707 / 0,035881 | 0,056758 / 0,035558 | 0,062611 / 0,038880 |
+| 4 | 660 | 0,046953 / 0,030527 | 0,046960 / 0,030529 | 0,047680 / 0,030686 | 0,047516 / 0,030703 | 0,047120 / 0,030484 | 0,049900 / 0,031799 | 0,049337 / 0,031588 | 0,053839 / 0,034112 |
+| 0 + 1 | 1.200 | 0,051539 / 0,033325 | 0,051621 / 0,033370 | 0,052095 / 0,033492 | 0,052012 / 0,033524 | 0,051607 / 0,033435 | 0,054853 / 0,034889 | 0,054077 / 0,034611 | 0,059313 / 0,037659 |
+| 2–4 | 1.890 | 0,047936 / 0,031315 | 0,047970 / 0,031354 | 0,048570 / 0,031459 | 0,048547 / 0,031524 | 0,047923 / 0,031254 | 0,051400 / 0,032758 | 0,050651 / 0,032496 | 0,055349 / 0,035251 |
+| Full | 3.090 | 0,049310 / 0,032086 | 0,049362 / 0,032127 | 0,049915 / 0,032238 | 0,049868 / 0,032291 | 0,049331 / 0,032091 | 0,052715 / 0,033574 | 0,051956 / 0,033306 | 0,056866 / 0,036178 |
 
 </details>
 
@@ -172,7 +176,7 @@ Jede Zeile zieht den Fehler des rechten Verfahrens vom Fehler des linken ab. Pos
 
 **Alle gleich** gibt allen für B in der jeweiligen Rotation und im jeweiligen Kanal zugelassenen Mitgliedern denselben Anteil. **Aktive gleich** verwendet nur diejenigen mit positivem Gewicht in B und setzt deren Anteile gleich. Diese zweite Kontrolle übernimmt einen Teil der Anpassung auf Train. Sie isoliert, wie viel die Beträge der Gewichte nach Auswahl der Mitglieder beitragen. Eine isolierte Wirkung einzelner neuer Kandidaten lässt sich daraus nicht ableiten.
 
-SSIM, Kantenfehler, Intervallabdeckung und Zeit beziehen sich auf Full. Der [Kantenfehler](../research/fixedweight_metrics.py) misst die normierte RMSE der ersten Differenzen für bekannte Pixelpaare mit mindestens einem H-Pixel. Die Abdeckung zählt den Anteil innerhalb des nominellen 90-%-Intervalls. Bei aus vorhandenen Mittelwerten berechneten Kontrollen gibt es keine eigene Inferenzzeit. Die Zeiten der Einzelverfahren und von #39 stammen aus ihren jeweiligen Läufen. Die STEM-Spezialisten sind nur auf STEM vergleichbar und stehen unten bei diesen Fällen.
+SSIM, Kantenfehler, Intervallabdeckung und Zeit beziehen sich auf Full. Der [Kantenfehler](../research/fixedweight_metrics.py) misst die normierte RMSE der ersten Differenzen für bekannte Pixelpaare mit mindestens einem H-Pixel. Die Abdeckung zählt den Anteil innerhalb des nominellen 90-%-Intervalls. Bei aus vorhandenen Mittelwerten berechneten Kontrollen gibt es keine eigene Inferenzzeit. Die Zeiten der Einzelverfahren, von #39 und von strongweight stammen aus ihren jeweiligen Läufen. Für strongweight enthält der vorhandene Bericht keinen Kantenfehler. Die STEM-Spezialisten sind nur auf STEM vergleichbar und stehen unten bei diesen Fällen.
 
 | Verfahren | Full | Ohne STEM | SSIM | Kantenfehler | Abdeckung 90 % | Inferenz (s) | s/Bild |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -180,6 +184,7 @@ SSIM, Kantenfehler, Intervallabdeckung und Zeit beziehen sich auf Full. Der [Kan
 | B4 | 0,057128 / 0,036987 | 0,049362 / 0,032127 | 0,69416 | 0,039834 | 91,69 % | 1331,57 | 0,3638 |
 | C | 0,057611 / 0,037097 | 0,049915 / 0,032238 | 0,69187 | 0,040365 | 91,71 % | 2170,32 | 0,5930 |
 | #39 | 0,057541 / 0,037128 | 0,049868 / 0,032291 | 0,69224 | 0,040129 | 91,71 % | 1414,85 | 0,3866 |
+| strongweight | 0,056302 / 0,036240 | 0,049331 / 0,032091 | 0,69612 | – | 91,77 % | 3439,68 | 0,9398 |
 | Aktive gleich | 0,057601 / 0,037097 | 0,050136 / 0,032390 | 0,69081 | 0,040220 | 91,70 % | – | – |
 | Alle gleich | 0,059556 / 0,038530 | 0,050967 / 0,032827 | 0,68468 | 0,040603 | 91,49 % | – | – |
 | wavelet | 0,059252 / 0,037683 | 0,051956 / 0,033306 | 0,67950 | 0,041116 | 91,55 % | 621,69 | 0,1699 |
