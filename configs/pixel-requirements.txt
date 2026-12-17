@@ -1,0 +1,4 @@
+# Install torch from https://download.pytorch.org/whl/cu130 first (see docs/pixel.md).
+# Also needs requirements-eval.txt. Reuse #35's PredefinedSplit.
+-r selector-requirements.txt
+torch==2.14.1+cu130
