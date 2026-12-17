@@ -140,7 +140,7 @@
   .member .pct { position: absolute; left: 440px; top: 94px; font-size: 32px; font-weight: 700; color: var(--ink); opacity: 0; transition: opacity .5s ease; }
   .pipe.s2 .member .pct { opacity: 1; }
   .member { transition: opacity .6s ease; }
-  .pipe.s2 .member.low .fig { opacity: .38; transition: opacity .6s ease; }
+  .pipe:not(.s1) .member .fig, .pipe:not(.s2) .member .bar, .pipe:not(.s3) .wire-res { visibility: hidden; }
   .out { position: absolute; left: 1262px; width: 466px; height: 280px; opacity: 0; transition: opacity .6s ease .3s; }
   .pipe.s3 .out { opacity: 1; }
   .out .fig { position: absolute; left: 0; top: 0; width: 280px; height: 280px; }
@@ -157,6 +157,7 @@
   .res h3 small, .bk h3 small { font-weight: 400; color: var(--ink-soft); font-size: 26px; }
   table.t { border-collapse: collapse; width: 100%; }
   table.t th { font-size: 26px; font-weight: 600; color: var(--ink-soft); text-align: right; padding: 0 14px 10px; border-bottom: 2px solid var(--ink-soft); white-space: nowrap; }
+  table.t th:nth-child(2) { padding-right: 163px; }
   table.t th:first-child, table.t td:first-child { text-align: left; padding-left: 0; }
   table.t td { font-size: 29px; padding: 0 10px; height: 62px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   table.t tr.grp td { border-top: 2px solid var(--line); }
@@ -276,49 +277,49 @@
   <!-- Title -->
   <section class="slide title-slide" data-title="Title">
     <div class="big">Trust the Fill</div>
-    <div class="sub">Filling the gaps in microscope images, and saying how far to trust every filled pixel</div>
+    <div class="sub">Filling gaps in microscopy images and estimating uncertainty</div>
     <div class="meta">TU Wien · Group 15 · Microscopy Hackathon 3<br>Jan · Leonie · Philipp · Tobias</div>
-    <div class="notes">(~5 s) We are group 15 from TU Wien. Our challenge: fill in the missing parts of microscope images and say, for every pixel, how sure we are.</div>
+    <div class="notes">Tobias · 0:00–0:06 · How much can we trust a reconstructed microscope image?</div>
   </section>
 
   <!-- 1 · Problem -->
   <section class="slide" data-title="Problem">
     <div class="kicker">The problem</div>
-    <h1>Scanning microscopes lose data all the time</h1>
+    <h1>What happens when a scan stops early?</h1>
     <div class="body">
       <div class="masks">
         <div class="mask-tile"><div class="crop" data-panel="1"></div><div class="lab">Skipped lines<small>fast scanning</small></div></div>
         <div class="mask-tile"><div class="crop" data-panel="2"></div><div class="lab">Random streaks<small>tip glitches</small></div></div>
         <div class="mask-tile"><div class="crop" data-panel="3"></div><div class="lab">Lakes<small>large regions lost</small></div></div>
-        <div class="mask-tile"><div class="crop" data-panel="4"></div><div class="lab">Blobs<small>dirt, dead pixels</small></div></div>
+        <div class="mask-tile"><div class="crop" data-panel="4"></div><div class="lab">Blobs<small>dead pixels, dirt</small></div></div>
         <div class="mask-tile"><div class="crop" data-panel="5"></div><div class="lab">Dropped pixels<small>single pixels</small></div></div>
         <div class="mask-tile"><div class="crop" data-panel="6"></div><div class="lab">Scan cut off<small>predict the rest</small></div></div>
       </div>
       <div class="mask-key"><i></i>red = missing · the six gap types of the challenge, shown on one PFM image</div>
       <div class="cards">
-        <div class="card"><h3>Five kinds of images</h3><p>AFM height, PFM, topography, KPFM and STEM: smooth heights, sharp domain walls, periodic atom lattices.</p></div>
-        <div class="card"><h3>Why fill them?</h3><p>Scan faster by skipping lines on purpose, and rescue measurements that a tip change or dirt has damaged.</p></div>
-        <div class="card"><h3>A fill is not enough</h3><p>For every missing pixel we give a value <b>and</b> an uncertainty σ: where is the fill a guess?</p></div>
+        <div class="card"><h3>Five kinds of images</h3><p>AFM height, PFM amplitude, AFM topography, KPFM surface potential and HAADF-STEM.</p></div>
+        <div class="card"><h3>Why fill them?</h3><p>Skipping lines can speed up a scan. Reconstruction can also help recover an interrupted scan.</p></div>
+        <div class="card"><h3>How reliable is the fill?</h3><p>For every missing pixel, we predict a value and estimate its <b>uncertainty σ</b>.</p></div>
       </div>
     </div>
-    <div class="notes">(~35 s) A scanning probe microscope builds its image line by line and constantly loses data: lines are skipped to scan faster, scans stop early, dirt and tip changes leave holes. The challenge has six gap types and five kinds of images, from smooth height maps to sharp ferroelectric domain walls and periodic atom lattices in STEM. Filling the gaps lets you scan faster and rescue damaged measurements. But a fill alone is dangerous: a scientist needs to know where it is a guess. So for every missing pixel we deliver a value and an uncertainty.</div>
+    <div class="notes">Tobias · 0:06–0:22 · Red marks missing data. We might skip lines to scan faster, or the scan might stop early. For each missing pixel, we predict a value and its uncertainty.</div>
   </section>
 
   <!-- 2 · Why hard -->
   <section class="slide" data-title="Why it is hard">
     <div class="kicker">Why it is harder than it looks</div>
-    <h1>No single winner, no ground truth, too little data</h1>
+    <h1>How do we test a prediction inside a gap?</h1>
     <div class="body">
       <div class="hard">
         <div>
           <div class="vis">
             <div class="duo">
-              <div><div class="crop" data-panel="5" data-size="200"></div><div class="lab">thin gaps: neighbours know the answer<br><b>→ interpolation</b></div></div>
-              <div><div class="crop" data-panel="6" data-size="200"></div><div class="lab">large gaps: nothing nearby<br><b>→ learned models</b></div></div>
+              <div><div class="crop" data-panel="5" data-size="200"></div><div class="lab">Near a measurement<br><b>→ interpolation</b></div></div>
+              <div><div class="crop" data-panel="6" data-size="200"></div><div class="lab">Deep inside a gap<br><b>→ learned models</b></div></div>
             </div>
           </div>
-          <h3>1 · No method wins everywhere</h3>
-          <p>Interpolation is excellent on single pixels and lines, but smears large holes. Generative networks invent structure in large holes. The gap type and the microscope decide.</p>
+          <h3>1 · Gap size matters</h3>
+          <p>Nearby measurements help us fill thin gaps. In larger gaps, models rely more on patterns learned from other images.</p>
         </div>
         <div>
           <div class="vis">
@@ -331,29 +332,29 @@
               </g>
             </svg>
           </div>
-          <h3>2 · No ground truth</h3>
-          <p>The true values behind real gaps stay on the scoring server. So we <b>hide measured pixels ourselves</b> and score only there: 3,660 local test cases.</p>
+          <h3>2 · Hidden reference values</h3>
+          <p>We keep the original gaps, <b>hide additional measured pixels</b> and score only those pixels. This gives us 3,660 local cases.</p>
         </div>
         <div>
           <div class="vis">
             <div class="hero">
-              <div class="row"><div class="num">122</div><div class="txt">challenge images,<br>in total</div></div>
+              <div class="row"><div class="num">122</div><div class="txt">challenge<br>images</div></div>
               <div class="row"><div class="num alt">5,236</div><div class="txt">external images<br>for pretraining</div></div>
             </div>
           </div>
-          <h3>3 · Far too few images</h3>
-          <p>122 images are not enough to train deep networks. We pretrain on public AFM and STEM data and simulated graphene, then fine-tune on the challenge.</p>
+          <h3>3 · Limited training data</h3>
+          <p>We pretrained on public AFM and STEM data and simulated graphene. We then fine-tuned on each training split.</p>
         </div>
       </div>
-      <div class="answer"><b>Our answer:</b> an ensemble, so that every gap is filled by the methods that suit it.</div>
+      <div class="answer">We combine four predictions and adjust their weights for each gap type.</div>
     </div>
-    <div class="notes">(~45 s) When we started we thought: inpainting, there are great generative models, just take one. It turned out to be harder. First, no single method wins: interpolation is excellent on single pixels and thin lines, where neighbours carry the answer, but smears large lakes and cut-off scans. Generative networks are the other way round. Second, there is no ground truth: the true values behind the real gaps never leave the scoring server, and tuning on it would be cheating. So we hid measured pixels ourselves and built our own local benchmark of 3,660 test cases. Third, 122 images are far too few to train deep networks, so we pretrained on public microscopy data and simulations. Our answer: an ensemble.</div>
+    <div class="notes">Tobias · 0:22–0:42 · We cannot check the original gaps directly. So we hide measured pixels and compare our predictions with the values we hid. This gives us 3,660 local cases from 122 images.</div>
   </section>
 
   <!-- 3 · Ensemble (animated) -->
   <section class="slide" data-title="Our ensemble" data-steps="4">
     <div class="kicker">Our approach</div>
-    <h1>An ensemble: four fillers, weighted by gap type</h1>
+    <h1>DLBlend weights four predictions by gap type</h1>
     <div class="tabs"><button class="tab on" data-ex="0">PFM · lakes</button><button class="tab" data-ex="1">STEM · cut-off</button></div>
     <div class="body">
       <div class="pipe" id="pipe">
@@ -372,36 +373,37 @@
         </div>
         <div id="members"></div>
         <div class="out mean" style="top:36px"><div class="fig" data-k="mix"></div><div class="lab"><b>Mean</b><span>the final fill</span></div></div>
-        <div class="out" style="top:386px"><div class="fig" data-k="sigma"></div><div class="lab"><b>σ</b><span>light = less sure</span></div></div>
+        <div class="out" style="top:386px"><div class="fig" data-k="sigma"></div><div class="lab"><b>σ</b><span>bright = higher uncertainty</span></div></div>
       </div>
       <div class="pipe-cap" id="pipe-cap"></div>
     </div>
-    <div class="notes">(~50 s, press → to step) Here is one real image from our benchmark: PFM amplitude with lakes, the grey regions are missing. [→] Four fillers each propose a complete image: our classical ensemble, which mixes interpolation methods and checks itself on the same image, a diffusion model, a residual U-Net that corrects a simple interpolation, and LaMa, a large inpainting network. [→] Weights per gap type are learned on separate calibration images. For lakes LaMa gets almost 80 %. On thin gaps it is the other way round; you will see that on the next slide. [→] The weighted sum is our final image, and a calibrated σ map says how far to trust each pixel: small near measurements, large deep inside holes. [→] The same for a STEM image whose scan stopped early: LaMa continues the atom lattice into the missing part.</div>
+    <div class="notes">Tobias · 0:42–1:26 · Here, the thin lines were already missing. We hid the larger grey areas. [→] Four methods see the same input. We combine Strongweight, our classical ensemble, with diffusion, a residual U-Net and LaMa. [→] We fit weights by gap type on separate calibration images. Here LaMa gets 79 percent. [→] The weighted average fills the gaps. Brighter colours below mean greater uncertainty. [→] In this simulated scan interruption, the predicted lattice looks convincing. Individual atoms remain uncertain.</div>
   </section>
 
   <!-- 4 · Results -->
   <section class="slide" data-title="Results">
     <div class="kicker">Results</div>
-    <h1>20 % less error, ahead of every single model</h1>
+    <h1>About 20 % lower error than axis interpolation</h1>
     <div class="body">
       <div class="res">
         <div>
-          <h3>Error on pixels we hid <small>· lower is better</small></h3>
+          <h3>Local results <small>· lower NRMSE and CRPS are better</small></h3>
           <table class="t" id="res-table">
-            <thead><tr><th>Method</th><th>NRMSE</th><th>CRPS</th><th>Coverage 90 %</th></tr></thead>
+            <thead><tr><th>Method</th><th>NRMSE</th><th>CRPS</th><th>90 % coverage</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
         <div>
-          <h3>Who gets the weight <small>· mean of 5 folds</small></h3>
+          <h3>Weights <small>· rounded means across five rotations</small></h3>
           <div class="legend" id="w-legend"></div>
           <div id="w-stacks"></div>
-          <div class="axis-note"><span>thin gaps</span><span>large gaps</span></div>
+          <div class="axis-note"><span>0 %</span><span>Share of the blend</span><span>100 %</span></div>
         </div>
       </div>
-      <div class="foot-note">Local benchmark: 3,660 cases on pixels we hid ourselves, 5-fold rotation over 122 images, same σ calibration for every row. Not official server scores.</div>
+      <div class="foot-note">3,660 local cases across 122 images and five rotations. Each method used its own distance-based uncertainty calibration.</div>
+      <div class="answer">Our 90 % intervals covered <b>88.5 %</b> on average, but only <b>41 %</b> in the PFM example.</div>
     </div>
-    <div class="notes">(~35 s) On all 3,660 local test cases our blend has 20 % less error than simple interpolation, in NRMSE and in CRPS, which also scores the uncertainty. It is ahead of every single model, including LaMa and our classical ensemble. The weights tell the story of the problem slide: on single pixels and lines the classical ensemble and diffusion carry most of the weight, on lakes and cut-off scans LaMa takes over. Our 90 % intervals cover 88.5 % of the true values, close to the target. Thank you.</div>
+    <div class="notes">Tobias · 1:26–1:53 · Compared with axis interpolation, DLBlend reduces both scores by about twenty percent. NRMSE measures pixel error. CRPS also accounts for uncertainty. Our ninety percent intervals cover about eighty-nine percent on average, but only forty-one percent in the first example.</div>
   </section>
 
   <!-- Thank you -->
@@ -413,7 +415,7 @@
       <div class="head">Backup slides</div>
       <div class="grid" id="bk-index"></div>
     </div>
-    <div class="notes">Click a backup topic to jump there. T returns to this slide.</div>
+    <div class="notes">Tobias · 1:53–1:55 · Thank you.</div>
   </section>
 
   <!-- ===================== BACKUP ===================== -->
@@ -421,22 +423,22 @@
   <!-- B1 · Evaluation -->
   <section class="slide" data-title="Evaluation without ground truth" data-backup="B1">
     <div class="kicker backup">Backup · Evaluation</div>
-    <h1>Our own ground truth: hide measured pixels, score only there</h1>
+    <h1>We score predictions only where we hid measurements</h1>
     <div class="body">
       <div class="bk two">
         <div>
           <ul class="bl">
             <li><b>Test gaps</b> are cut into measured areas with the challenge's six mask types. The real gaps stay gaps, and a method sees only the remaining pixels.</li>
             <li><b>3,660 cases</b> = 122 images × 6 mask types × 5 random repeats.</li>
-            <li>Images that belong together (same sample, AFM and PFM of one scan) form <b>94 groups</b> that are never split.</li>
-            <li>The scoring server is used <b>once per frozen finalist</b>. No tuning on its scores or error maps.</li>
+            <li>We split <b>94 groups</b> of images. Known pairs stay together. The original frames of individual STEM tiles are unknown.</li>
+            <li>The <b>local benchmark</b> measures accuracy on artificial gaps. Performance on original gaps remains unknown.</li>
           </ul>
         </div>
         <div>
           <h3>5-fold rotation over the groups</h3>
           <table class="rot" id="rot"></table>
           <div class="rot-key"><span><i class="T" style="background:var(--tu-blue-light)"></i>Train: fit models</span><span><i style="background:#7fb2cc"></i>Calibration: σ, weights</span><span><i style="background:var(--tu-blue)"></i>Validation: score</span></div>
-          <p class="note" style="margin-top:18px">Every image is predicted exactly once, by models that never saw it. About 60 / 20 / 20 % of the groups.</p>
+          <p class="note" style="margin-top:18px">Each image enters validation in one rotation. About 60 % of groups go to training, 20 % to calibration and 20 % to validation.</p>
         </div>
       </div>
     </div>
@@ -445,12 +447,12 @@
   <!-- B2 · Metrics -->
   <section class="slide" data-title="Metrics" data-backup="B2">
     <div class="kicker backup">Backup · Metrics</div>
-    <h1>Three numbers: accuracy, accuracy with σ, and honesty of σ</h1>
+    <h1>How we measure error and uncertainty</h1>
     <div class="body">
       <div class="bk wide-left">
         <div>
-          <div class="formula"><span class="k">NRMSE</span>√ mean (μ − y)² / R
-            <span class="ex">μ our fill, y the truth, R = max − min of the image</span></div>
+          <div class="formula"><span class="k">NRMSE</span>√[mean((μ − y)²)] / R
+            <span class="ex">μ is the prediction, y the measurement and R the measured range</span></div>
           <div class="formula"><span class="k">CRPS</span>how far the predicted N(μ, σ²) is from the truth, divided by R
             <span class="ex">rewards being accurate and knowing how accurate you are</span></div>
           <div class="formula"><span class="k">Coverage</span>share of pixels with |y − μ| ≤ 1.645 σ
@@ -464,7 +466,7 @@
             <li>mean over images → per dataset × mask type (30 cells)</li>
             <li>equal-weight mean over the 30 cells</li>
           </ul>
-          <p class="note" style="margin-top:8px">CRPS is flat near the optimum, so we also look at coverage to see in which direction σ is wrong.</p>
+          <p class="note" style="margin-top:8px">A small pixel error can hide a blurred lattice. Checking the predicted structure against the reference remains important.</p>
         </div>
       </div>
     </div>
@@ -473,48 +475,49 @@
   <!-- B3 · Classical methods -->
   <section class="slide" data-title="Classical methods" data-backup="B3">
     <div class="kicker backup">Backup · Classical methods</div>
-    <h1>Classical methods: each assumes something about the image</h1>
+    <h1>Classical methods make different assumptions</h1>
     <div class="body">
       <table class="m">
         <thead><tr><th>Method</th><th>Assumption</th><th>What we saw</th></tr></thead>
         <tbody>
-          <tr><td>Axis interpolation</td><td>linear along rows and columns</td><td>reference baseline (NRMSE 0.0668)</td></tr>
-          <tr><td>Harmonic, biharmonic</td><td>the smoothest fill (Δu = 0, Δ²u = 0)</td><td>harmonic within 1.3 % of the best single method</td></tr>
-          <tr><td>TV, GMRF</td><td>piecewise flat; smooth per scan axis</td><td>GMRF best single method in 17 of 30 cells</td></tr>
-          <tr><td>Wavelet, DCT</td><td>sparse details</td><td>94 % of the wavelet gain comes from its harmonic start</td></tr>
-          <tr><td>Fourier lattice</td><td>periodic atom lattice (STEM)</td><td>best single method on STEM</td></tr>
+          <tr><td>Axis interpolation</td><td>along each axis, median fallback</td><td>reference baseline (NRMSE 0.0668)</td></tr>
+          <tr><td>Harmonic, biharmonic</td><td>smooth fields (Δu = 0, Δ²u = 0)</td><td>harmonic within 1.3 % of wavelets in NRMSE</td></tr>
+          <tr><td>TV, GMRF</td><td>piecewise flat or smooth by axis</td><td>anisotropic GMRF led in 17 of 30 cells by NRMSE</td></tr>
+          <tr><td>Wavelet, DCT</td><td>sparse details</td><td>harmonic start explains 94 % of the wavelet gain over axes¹</td></tr>
+          <tr><td>Fourier lattice</td><td>periodic atom lattice (STEM)</td><td>lowest STEM NRMSE in the classical audit (0.0881)</td></tr>
           <tr><td>NLM, PatchMatch</td><td>the image repeats itself</td><td>little to copy behind a cut-off</td></tr>
-          <tr><td>GP, Kalman</td><td>correlated statistics along scan lines</td><td>Kalman alone: twice the error of axis interpolation</td></tr>
+          <tr><td>GP, Kalman</td><td>correlated statistics along scan lines</td><td>forward Kalman¹ 0.1431 vs axes 0.0715 NRMSE</td></tr>
         </tbody>
       </table>
-      <p class="formula" style="margin-top:26px;font-size:29px"><span class="k" style="min-width:0">Classical ensemble:</span> hide a few extra known pixels in the same image, fill them with harmonic, biharmonic, NLM (+ Fourier on STEM), weight each method by its error there. NRMSE 0.0563.</p>
+      <p class="formula" style="margin-top:22px;font-size:29px"><b>Strongweight</b> hides two sets of visible pixels to weight harmonic, biharmonic and non-local means, plus Fourier on STEM. Local NRMSE is 0.0563.</p>
+      <p class="note" style="margin-top:16px">¹ Standard benchmark. Janbase separately combines a Gaussian process and a Kalman/RTS smoother.</p>
     </div>
   </section>
 
   <!-- B4 · Deep learning -->
   <section class="slide" data-title="Deep learning members" data-backup="B4">
     <div class="kicker backup">Backup · Deep learning</div>
-    <h1>Three networks with different priors</h1>
+    <h1>Three neural methods for filling missing pixels</h1>
     <div class="body">
       <table class="m dl">
         <thead><tr><th></th><th><span class="dot" style="display:inline-block;width:18px;height:18px;border-radius:4px;background:var(--c-lama);margin-right:10px"></span>LaMa</th><th><span style="display:inline-block;width:18px;height:18px;border-radius:4px;background:var(--c-unet);margin-right:10px"></span>Residual U-Net</th><th><span style="display:inline-block;width:18px;height:18px;border-radius:4px;background:var(--c-diffusion);margin-right:10px"></span>Diffusion</th></tr></thead>
         <tbody>
-          <tr><td>Model</td><td>large-mask inpainting with Fourier convolutions (big-lama)</td><td>ResNet-34 U-Net, learns a correction to axis interpolation</td><td>small conditional U-Net (3 M parameters), mean of 8 samples</td></tr>
+          <tr><td>Model</td><td>large-mask inpainting with Fourier convolutions (big-lama)</td><td>ResNet-34 U-Net, learns a correction to axis interpolation</td><td>small conditional U-Net (3.03 M parameters), mean of 8 samples</td></tr>
           <tr><td>Starts from</td><td>photo weights (Places2)</td><td>ImageNet encoder</td><td>scratch</td></tr>
           <tr><td>Pretraining</td><td>10,000 steps on external data</td><td>10,000 steps</td><td>20,000 steps</td></tr>
           <tr><td>Fine-tuning</td><td>4,000 steps on Train</td><td>1,000 steps</td><td>5,000 steps</td></tr>
           <tr><td>NRMSE alone</td><td class="num">0.0560 · −16 %</td><td class="num">0.0579 · −13 %</td><td class="num">0.0594 · −11 %</td></tr>
-          <tr><td>Time per image</td><td class="num">0.04 s</td><td class="num">0.02 s</td><td class="num">1.6 s</td></tr>
+          <tr><td>GPU time per case</td><td class="num">0.037 s</td><td class="num">0.015 s</td><td class="num">1.551 s</td></tr>
         </tbody>
       </table>
-      <p class="note" style="margin-top:22px">−x % = less error than axis interpolation (0.0668). Fine-tuning uses only the Train images of each rotation; the loss counts only pixels we hid. Times are GPU inference per case.</p>
+      <p class="note" style="margin-top:22px">Percentages show the reduction in NRMSE relative to axis interpolation (0.0668). We fine-tune on training images and calculate the loss on hidden measurements. Times cover inference only.</p>
     </div>
   </section>
 
   <!-- B5 · Data -->
   <section class="slide" data-title="Pretraining data" data-backup="B5">
     <div class="kicker backup">Backup · Data</div>
-    <h1>Where the networks learn microscopy: external data</h1>
+    <h1>We pretrained on 5,236 external images</h1>
     <div class="body">
       <div class="flow">
         <div class="st"><b>1 · Photos</b><span>public inpainting or ImageNet weights</span></div>
@@ -544,7 +547,7 @@
   <!-- B6 · Ensembles tried -->
   <section class="slide" data-title="Ensembles we tried" data-backup="B6">
     <div class="kicker backup">Backup · Ensembles</div>
-    <h1>Letting each image grade its candidates beat learned rules</h1>
+    <h1>How the ensembles compare on the same benchmark</h1>
     <div class="body">
       <div class="bk wide-left">
         <div>
@@ -553,16 +556,16 @@
           <div class="dot-axis"><span></span><div><span>0.052</span><span>0.061</span></div><span></span></div>
         </div>
         <div>
-          <h3>What did not work</h3>
+          <h3>Alternatives to harmonic</h3>
           <ul class="bl grey">
-            <li><b>Lookup table</b> of the best method per dataset and gap type: level with harmonic.</li>
-            <li><b>Classifier</b> that predicts the best method per image: also level with harmonic.</li>
-            <li><b>Serial cascade</b> patch fill → harmonic: worse than harmonic in every fold.</li>
+            <li><b>Lookup by dataset and gap</b> scored 0.06035 NRMSE versus 0.06002 for harmonic.</li>
+            <li>A <b>per-image classifier</b> matched harmonic to five decimals (0.06002).</li>
+            <li><b>PatchMatch then harmonic</b> had higher NRMSE in all five rotations.</li>
           </ul>
-          <h3 style="margin-top:20px">What did</h3>
+          <h3 style="margin-top:20px">What helped</h3>
           <ul class="bl">
             <li>Hide probe pixels in the image itself and weight members by their error there.</li>
-            <li>Adding deep networks for the large gaps.</li>
+            <li>Combine Strongweight with three networks using weights fitted per gap type.</li>
           </ul>
         </div>
       </div>
@@ -572,24 +575,24 @@
   <!-- B7 · Uncertainty -->
   <section class="slide" data-title="Uncertainty" data-backup="B7">
     <div class="kicker backup">Backup · Uncertainty</div>
-    <h1>σ = how large the error typically is at that distance from data</h1>
+    <h1>We estimate uncertainty from distance to measured data</h1>
     <div class="body">
       <div class="bk two" style="grid-template-columns: 900px 1fr; gap: 56px">
         <ul class="bl">
           <li>On separate <b>calibration images</b>, hide known pixels and fill them with the final blend.</li>
           <li>Record the typical error per dataset, gap type and <b>distance to the nearest measured pixel</b>.</li>
-          <li><b>σ</b> = that typical error × the image's value range. Far from any measurement, σ grows.</li>
-          <li>Distance won all 20 calibration decisions against a constant or per-mask σ.</li>
+          <li>We scale the relative error by the visible intensity range. In this example, <b>σ</b> rises deeper in the gap.</li>
+          <li>The right map shows errors only where we hid measurements. Grey pixels have no test value.</li>
         </ul>
         <div class="pair">
-          <div><div class="head">σ map <small>light = large</small></div><div class="fig" data-k2="sigma"></div></div>
-          <div><div class="head">|error| / σ <small>bright = too sure</small></div><div class="fig" data-k2="ratio"></div></div>
+          <div><div class="head">σ map <small>bright = high σ</small></div><div class="fig" data-k2="sigma"></div></div>
+          <div><div class="head">|error| / σ <small>bright = large ratio</small></div><div class="fig" data-k2="ratio"></div></div>
         </div>
       </div>
       <div class="stats">
-        <div class="stat"><div class="num">88.5 %</div><div class="txt">of true values inside our 90 % intervals, all 3,660 cases</div></div>
+        <div class="stat"><div class="num">88.5 %</div><div class="txt">mean coverage of 90 % intervals over 3,660 cases</div></div>
         <div class="stat"><div class="num">91 %</div><div class="txt">coverage in the STEM cut-off example shown here</div></div>
-        <div class="stat warn"><div class="num">41 %</div><div class="txt">on one hard PFM lakes image: overconfident. Only 2.3 % of cases are worse.</div></div>
+        <div class="stat warn"><div class="num">41 %</div><div class="txt">coverage on the first PFM example. The intervals are too narrow.</div></div>
       </div>
     </div>
   </section>
@@ -601,7 +604,7 @@
     <div class="body">
       <div class="bk two">
         <div>
-          <h3>Final blend, NRMSE per gap type <small>· lower is better</small></h3>
+          <h3>DLBlend, local NRMSE by gap type <small>· lower is better</small></h3>
           <div id="per-mask"></div>
         </div>
         <div>
@@ -609,9 +612,9 @@
           <ul class="bl grey">
             <li>Model steps and blend variants were chosen on the same validation cases, so the numbers may be optimistic.</li>
             <li>The 19 STEM tiles come from only two frames: STEM results are exploratory.</li>
-            <li>Our test gaps are artificial; the real gaps may behave differently.</li>
-            <li>Coverage is slightly below 90 %, and deep cut-offs are overconfident.</li>
-            <li>In single images LaMa alone is often about as good as the blend; the gain is an average.</li>
+            <li>We simulate test gaps. Original gaps may behave differently.</li>
+            <li>A low pixel error can hide missing structure. A plausible lattice can put atoms in the wrong places.</li>
+            <li>We scored each rotation separately. The export with averaged weights has no separate validation score.</li>
           </ul>
         </div>
       </div>
@@ -627,7 +630,7 @@
 
   /* ---------------- Data (sources in README.md) ---------------- */
   var MEMBERS = [
-    { key: "classical", name: "Classical ensemble", tag: "interpolations, self-weighted", color: "var(--c-classical)", file: "classical-mix" },
+    { key: "classical", name: "Classical ensemble", tag: "Strongweight · self-checks", color: "var(--c-classical)", file: "classical-mix" },
     { key: "diffusion", name: "Diffusion",          tag: "generative, mean of 8 samples", color: "var(--c-diffusion)", file: "diffusion" },
     { key: "unet",      name: "Residual U-Net",     tag: "corrects an interpolation",     color: "var(--c-unet)",      file: "residual-u-net" },
     { key: "lama",      name: "LaMa",               tag: "large-gap inpainting",          color: "var(--c-lama)",      file: "lama" }
@@ -636,26 +639,26 @@
   var EXAMPLES = [
     { dir: "figures/result/", sigma: "figures/uncertainty/sigma.png", sub: "PFM amplitude, lakes<br>grey = missing",
       w: { lama: 0.7892, unet: 0.0906, diffusion: 0.0, classical: 0.1202 },
-      cap: ["A real image from our benchmark: <b>PFM amplitude</b>, grey lakes are missing.",
-            "Four fillers each propose a complete image.",
-            "Weights for <b>lakes</b>, learned on calibration images: LaMa gets 79 %.",
-            "Weighted sum = final image, plus a calibrated <b>σ</b> for every pixel."] },
+      cap: ["The thin lines were already missing. We hid the larger grey regions to <b>test the fill</b>.",
+            "All four methods see the same measured pixels.",
+            "For <b>lakes</b> in this rotation, LaMa carries 79 % of the weight.",
+            "We combine the predictions and estimate <b>σ</b> from errors on separate calibration images."] },
     { dir: "figures/second/result/", sigma: "figures/second/uncertainty/sigma.png", sub: "STEM, scan cut off<br>grey = missing",
       w: { lama: 0.7462, unet: 0.1033, diffusion: 0.0794, classical: 0.0711 },
-      cap: ["A <b>STEM</b> image whose scan stopped early.",
-            "Four fillers each propose a complete image.",
-            "Weights for <b>cut-off scans</b>: LaMa gets 75 %.",
-            "LaMa's share continues the <b>atom lattice</b> into the missing part; σ grows with depth."] }
+      cap: ["We simulated an interrupted scan on a <b>STEM</b> image.",
+            "All four methods see the same measured pixels.",
+            "For <b>cut-offs</b> in this rotation, LaMa carries 75 % of the weight.",
+            "The predicted pattern is a <b>hypothesis</b>. We cannot confirm individual atoms inside the gap."] }
   ];
   // Full, 3,660 cases, distance calibration. docs/audit_tables.md, docs/finalists_tables.md, PRs #113, #114, #115, #117.
   var TABLE = [
-    { name: "Simple interpolation", n: 0.0668, c: 0.0404, cov: "88.6 %", grp: true },
+    { name: "Axis interpolation", n: 0.0668, c: 0.0404, cov: "88.6 %", grp: true },
     { name: "Harmonic",             n: 0.0600, c: 0.0358, cov: "88.4 %" },
     { name: "Diffusion",            n: 0.0594, c: 0.0357, cov: "88.5 %", color: "var(--c-diffusion)", grp: true },
     { name: "Residual U-Net",       n: 0.0579, c: 0.0344, cov: "88.9 %", color: "var(--c-unet)" },
     { name: "LaMa",                 n: 0.0560, c: 0.0333, cov: "88.8 %", color: "var(--c-lama)" },
     { name: "Classical ensemble",   n: 0.0563, c: 0.0336, cov: "88.5 %", color: "var(--c-classical)", grp: true },
-    { name: "Final blend (ours)",   n: 0.0537, c: 0.0322, cov: "88.5 %", ours: true }
+    { name: "DLBlend (ours)",   n: 0.0537, c: 0.0322, cov: "88.5 %", ours: true }
   ];
   // Blend weights per mask type, mean over 5 folds (docs/submission.md, PR #117). Order: classical, diffusion, U-Net, LaMa.
   var WEIGHTS = [
@@ -671,9 +674,9 @@
     { name: "Harmonic", sub: "single", v: 0.060021 },
     { name: "Fixed weights", sub: "learned on Train", v: 0.057541 },
     { name: "Classical ensemble", sub: "self-check", v: 0.056302 },
-    { name: "+ depth regions", sub: "", v: 0.055662 },
-    { name: "+ more probes", sub: "", v: 0.055503 },
-    { name: "Final blend", sub: "+ deep learning", v: 0.05368, ours: true }
+    { name: "Regionweight", sub: "depth bands", v: 0.055662 },
+    { name: "Regionprobe", sub: "four probes", v: 0.055503 },
+    { name: "DLBlend", sub: "four members", v: 0.05368, ours: true }
   ];
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -738,13 +741,11 @@
     setFig($('.out [data-k="mix"]'), ex.dir + "mix.png", "Mean");
     setFig($('.out [data-k="sigma"]'), ex.sigma, "σ map");
     $("#ex-sub").innerHTML = ex.sub;
-    var max = 0; MEMBERS.forEach(function (m) { max = Math.max(max, ex.w[m.key]); });
     MEMBERS.forEach(function (m) {
       var d = $('.member[data-m="' + m.key + '"]'), w = ex.w[m.key];
       setFig($(".fig", d), ex.dir + m.file + ".png", m.name);
       d.querySelector(".bar i").style.setProperty("--w", (w * 100).toFixed(1) + "%");
       d.querySelector(".pct").textContent = pct(w);
-      d.classList.toggle("low", w < max * 0.5);
       $('.wire-out[data-m="' + m.key + '"]').style.strokeWidth = (2 + 16 * w).toFixed(1);
     });
   }
@@ -795,9 +796,9 @@
   /* ---------------- Backup content ---------------- */
   // Rotation: validation fold k, calibration (k+1) mod 5, the rest train.
   (function () {
-    var t = '<tr><th></th>' + ["A", "B", "C", "D", "E"].map(function (g) { return "<th>group " + g + "</th>"; }).join("") + "</tr>";
+    var t = '<tr><th></th>' + ["A", "B", "C", "D", "E"].map(function (g) { return "<th>fold " + g + "</th>"; }).join("") + "</tr>";
     for (var k = 0; k < 5; k++) {
-      t += '<tr><td class="lab">rotation ' + (k + 1) + "</td>";
+      t += '<tr><td class="lab">rotation ' + k + "</td>";
       for (var g = 0; g < 5; g++) { var r = g === k ? "V" : g === (k + 1) % 5 ? "C" : "T"; t += '<td class="' + r + '">' + r + "</td>"; }
       t += "</tr>";
     }
@@ -852,13 +853,13 @@
     step = Math.max(0, Math.min(steps(current), st || 0));
     slides.forEach(function (s, k) { s.classList.toggle("active", k === current); });
     if (slides[current].querySelector("#pipe")) ensembleStep(step); else clearTimers();
-    $("#progress").style.width = ((current + 1) / slides.length * 100) + "%";
+    $("#progress").style.width = (Math.min(1, (current + 1) / (thanksIdx + 1)) * 100) + "%";
     var n = slides[current].querySelector(".notes");
     notesPanel.textContent = (current + 1) + " / " + slides.length + (steps(current) ? " · step " + step + "/" + steps(current) : "") + " · " + (n ? n.textContent : "");
     var h = "#" + (current + 1) + (step ? "." + step : "");
     if (location.hash !== h) history.replaceState(null, "", h);
   }
-  function next() { if (step < steps(current)) show(current, step + 1); else if (current < slides.length - 1) show(current + 1, 0); }
+  function next() { if (current === thanksIdx) return; if (step < steps(current)) show(current, step + 1); else if (current < slides.length - 1) show(current + 1, 0); }
   function prev() { if (step > 0) show(current, step - 1); else if (current > 0) show(current - 1, steps(current - 1)); }
   document.addEventListener("keydown", function (e) {
     var k = e.key;
@@ -868,7 +869,7 @@
     else if (k === "End") show(slides.length - 1, 0);
     else if (k === "t" || k === "T" || k === "Escape") show(thanksIdx, 0);
     else if (k === "n" || k === "N") notesPanel.classList.toggle("on");
-    else if (k === "f" || k === "F") { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+    else if (k === "f" || k === "F") { if (document.fullscreenEnabled) { var action = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); action.catch(function () { console.warn("Use the browser fullscreen key if fullscreen is unavailable."); }); } }
   });
   var m = /^#(\d+)(?:\.(\d+))?$/.exec(location.hash || "");
   show(m ? +m[1] - 1 : 0, m && m[2] ? +m[2] : 0);
