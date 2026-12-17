@@ -453,7 +453,7 @@
         <div>
           <div class="formula"><span class="k">NRMSE</span>√[mean((μ − y)²)] / R
             <span class="ex">μ is the prediction, y the measurement and R the measured range</span></div>
-          <div class="formula"><span class="k">CRPS</span>how far the predicted N(μ, σ²) is from the truth, divided by R
+          <div class="formula"><span class="k">CRPS</span>score for N(μ, σ²) against y, divided by R
             <span class="ex">rewards being accurate and knowing how accurate you are</span></div>
           <div class="formula"><span class="k">Coverage</span>share of pixels with |y − μ| ≤ 1.645 σ
             <span class="ex">target 90 %: below = overconfident, above = too cautious</span></div>
@@ -520,7 +520,7 @@
     <h1>We pretrained on 5,236 external images</h1>
     <div class="body">
       <div class="flow">
-        <div class="st"><b>1 · Photos</b><span>public inpainting or ImageNet weights</span></div>
+        <div class="st"><b>1 · Starting weights</b><span>Photo models or scratch for diffusion</span></div>
         <div class="ar">→</div>
         <div class="st"><b>2 · External microscopy</b><span>5,236 images with synthetic gaps</span></div>
         <div class="ar">→</div>
