@@ -5,31 +5,23 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from examples import nearprobe, nearweight, regionweight
+from research import (
+    finalists_add,
+    holeweight_report,
+    nearprobe_report,
+    nearweight_report,
+    regionweight_report,
+)
 from research import regionprobe_finalist as export
 from research import regionprobe_report as report
 from research.regionprobe_report import IMAGE, MAIN, OLD
+from tests.helpers import choice_file, winning_pairs
 from trustfill.storage import checksum, save_json
 
 
-def comparisons():
-    def block(n, groups):
-        return {
-            "cases": n,
-            "groups": groups,
-            "omissions": groups,
-            "delta": [-0.002, 0],
-            "width": [0.001, 0],
-            "high": [-0.001, 0],
-        }
-
-    return {
-        name: {"all": {"all": block(3660, 94), "without_stem": block(3090, 75)}}
-        for name in report.SIMPLE
-    }
-
-
 def test_package_requires_strict_win_and_all_without_stem_omissions():
-    paired = comparisons()
+    paired = winning_pairs(report.SIMPLE)
     summary = {
         "paired": paired,
         "decision": report.decision(paired),
@@ -37,10 +29,14 @@ def test_package_requires_strict_win_and_all_without_stem_omissions():
     }
     export.eligible(summary)
     for name in report.SIMPLE:
-        trial = comparisons()
+        trial = winning_pairs(report.SIMPLE)
         trial[name]["all"]["all"]["width"][0] = 0.002
         assert not report.decision(trial)["eligible"]
-    paired[OLD]["all"]["without_stem"]["high"][0] = 0.0
+    subset = paired[OLD]["all"]["without_stem"]
+    subset["omissions"] -= 1
+    assert not report.decision(paired)["eligible"]
+    subset["omissions"] += 1
+    subset["high"][0] = 0.0
     assert not report.decision(paired)["eligible"]
     with pytest.raises(ValueError, match="verified win"):
         export.eligible(summary)
@@ -84,29 +80,57 @@ def test_overlapping_reasons_and_empty_regions_count_once():
     assert result["change"]["released"]["axes"] == [3, 1.5]
 
 
-def test_calibration_choice_rejects_leakage_and_uses_tolerance(tmp_path):
-    save_json(tmp_path / "run.json", {})
-    record = {
-        "run_sha256": checksum(tmp_path / "run.json"),
-        "folds": {
-            str(k): {
-                "calibration_fold": (k + 1) % 5,
-                "inner_crps": {"constant": 1.0009, "mask": 1.0, "distance": 1.0},
-                "selected": "constant",
-            }
-            for k in range(5)
-        },
-    }
-    for n in (MAIN, IMAGE):
-        save_json(tmp_path / report.FOLDER / f"calibration-{n}.json", record)
-    assert report.choices(tmp_path)[MAIN] == record
-    for bad in ({"selected": "distance"}, {"calibration_fold": 0}):
-        modified = dict(
-            record, folds=record["folds"] | {"0": record["folds"]["0"] | bad}
+@pytest.mark.parametrize(
+    "reader,folder,names",
+    [
+        (regionweight_report.choices, "regionweight_report", regionweight.VARIANTS),
+        (nearweight_report.choices, "nearweight_report", nearweight.VARIANTS),
+        (nearprobe_report.decisions, nearprobe_report.FOLDER, nearprobe.VARIANTS),
+        (
+            holeweight_report.decisions,
+            holeweight_report.FOLDER,
+            holeweight_report.METHODS,
+        ),
+        (report.choices, report.FOLDER, (MAIN, IMAGE)),
+    ],
+)
+def test_calibration_choice_checks_run_rotation_and_tolerance(
+    tmp_path, reader, folder, names
+):
+    full, strong = tmp_path / "full", tmp_path / "strong"
+    save_json(full / "run.json", {"method": names[0]})
+    losses = dict(constant=1.0009, mask=1.0, distance=1.0)
+    folds = {
+        str(k): dict(
+            calibration_fold=(k + 1) % 5,
+            inner_crps=losses,
+            selected="constant",
+            states=dict.fromkeys(losses, {}),
         )
-        save_json(tmp_path / report.FOLDER / f"calibration-{MAIN}.json", modified)
-        with pytest.raises(ValueError, match="Calibration"):
-            report.choices(tmp_path)
+        for k in range(5)
+    }
+    record = dict(run_sha256=checksum(full / "run.json"), folds=folds)
+    args = (full,)
+    if reader in (regionweight_report.choices, nearweight_report.choices):
+        save_json(strong / "run.json", {"method": "strongweight"})
+        source = dict(record, run_sha256=checksum(strong / "run.json"))
+        path = choice_file(
+            strong, finalists_add.strongweight_spec(), {"strongweight": source}
+        )
+        args = full, strong, path
+    for name in names:
+        save_json(full / folder / f"calibration-{name}.json", record)
+    choices = reader(*args)
+    assert all(choices[n] == record for n in names)
+    target = full / folder / f"calibration-{names[0]}.json"
+    for bad in ({"selected": "distance"}, {"calibration_fold": 4}):
+        changed = dict(record, folds=folds | {"4": folds["4"] | bad})
+        save_json(target, changed)
+        with pytest.raises(ValueError, match="(?i)calibration"):
+            reader(*args)
+    save_json(target, dict(record, run_sha256="wrong"))
+    with pytest.raises(ValueError, match="(?i)calibration source"):
+        reader(*args)
 
 
 def test_reject_modified_control_file_before_reading_any_results(tmp_path):

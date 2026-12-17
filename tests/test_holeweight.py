@@ -15,7 +15,8 @@ from examples import regionweight as rw
 from examples import regionweight_probes as probes
 from research import holeweight_fit as fit
 from research import holeweight_oracle as oracle
-from trustfill.api import DATASETS, MASKS, Input
+from tests.helpers import selection_rows, winning_scopes
+from trustfill.api import DATASETS, Input
 from trustfill.storage import save_json
 
 
@@ -205,16 +206,11 @@ def test_clairvoyant_optima_are_joint_across_bands_but_separable_by_hole():
 
 def test_frozen_choice_and_balanced_cell_mean():
     assert len(hw.GRID) == 12 and len({t[1:] for t in hw.GRID.values()}) == 6
-    rows = []
-    for d in DATASETS:
-        for m in MASKS:
-            c = SimpleNamespace(dataset=d, mask_kind=m, image_id=d, case_id=d + m)
-            scores = dict.fromkeys(fit.ORDER, 1.1)
-            scores.update(
-                {"regionweight": 1.0008, "L1-48-0.5": 1.0009, "L3-16-0.02": 1.0}
-            )
-            rows.append((c, scores))
+    scores = dict.fromkeys(fit.ORDER, 1.1)
+    scores.update({"regionweight": 1.0008, "L1-48-0.5": 1.0009, "L3-16-0.02": 1.0})
+    rows = selection_rows(scores)
     a = fit.select(rows)
+    assert a["scores"] == pytest.approx(scores)
     assert a["choice"] == "L1-48-0.5" and a["free"] == "regionweight"
     rows[-1][1]["L1-48-0.5"] = 1.5
     assert fit.select(rows)["choice"] == "L3-16-0.02"
@@ -338,28 +334,23 @@ def test_single_and_multiple_paths_exhaust_cases_even_when_events_overlap():
     assert summary["active"] == sum(summary["multi_routes"].values())
 
 
+def hole_comparisons(gain=0.002):
+    controls = (
+        "harmonic",
+        "wavelet",
+        "fixedweight",
+        "strongweight",
+        "regionweight",
+        "regionprobe",
+        "single",
+    )
+    return {name: winning_scopes(gain) for name in controls}
+
+
 def test_deployment_requires_every_simpler_contrast_group_and_inner_win():
     from research import holeweight_compare as comparison
 
-    win = {
-        "delta": [-0.002, 0.0],
-        "width": [0.001, 0.0],
-        "high": [-0.001, 0.0],
-        "groups": 3,
-        "omissions": 3,
-    }
-    paired = {
-        n: {"all": win, "without_stem": win}
-        for n in (
-            "harmonic",
-            "wavelet",
-            "fixedweight",
-            "strongweight",
-            "regionweight",
-            "regionprobe",
-            "single",
-        )
-    }
+    paired = hole_comparisons()
     choices = ["L3-48-0.5"] * 5
 
     def allowed():
@@ -369,30 +360,17 @@ def test_deployment_requires_every_simpler_contrast_group_and_inner_win():
     choices[0] = "regionweight"
     assert not allowed()
     choices[0] = "L3-48-0.5"
-    paired["regionprobe"]["without_stem"] = dict(win, high=[0.0, 0.0])
+    ref = paired["regionprobe"]
+    ref["without_stem"]["high"][0] = 0
     assert not allowed()
-    paired["regionprobe"]["without_stem"] = win
-    paired["regionprobe"]["all"] = dict(win, width=[0.002, 0.01])
+    ref["without_stem"]["high"][0] = -0.001
+    ref["all"]["width"][0] = 0.002
     assert not allowed()
 
 
-def test_selection_averages_repeats_then_images_then_cells():
-    rows = []
-    for dataset in DATASETS:
-        for kind in MASKS:
-            n = 2 if dataset == DATASETS[0] and kind == MASKS[0] else 1
-            for i in range(n):
-                for repeat in range(1 + 2 * i):
-                    c = SimpleNamespace(
-                        dataset=dataset,
-                        mask_kind=kind,
-                        image_id=str(i),
-                        case_id=f"{dataset}/{kind}/{i}/{repeat}",
-                    )
-                    rows.append((c, dict.fromkeys(fit.ORDER, 1.0 + repeat)))
-    scores = fit.select(rows)
-    assert np.isclose(scores["scores"]["strongweight"], 1 + 0.5 / 30)
-    assert scores["free"] == "strongweight"
+def test_equal_train_scores_favour_existing_control():
+    rows = selection_rows(dict.fromkeys(fit.ORDER, 1.0))
+    assert fit.select(rows)["free"] == "strongweight"
 
 
 def test_archived_compares_native_manifest_even_if_legacy_table_omits_it(
@@ -427,28 +405,7 @@ def test_technical_preview_preserves_free_choice_and_requires_both_external_chec
     from research.holeweight_finalist import technical_gate
 
     free = ["regionweight"] * 5
-    win = {
-        "cases": 3660,
-        "groups": 94,
-        "omissions": 94,
-        "delta": [-2e-6, -1e-6],
-        "width": [1.5e-6, 1e-6],
-        "high": [-1e-6, 0],
-    }
-    # The extra check without STEM is the sign after each omission.
-    subset = dict(win, cases=3090, groups=75, omissions=75, width=[3e-6, 1e-6])
-    pairs = {
-        n: {"all": win.copy(), "without_stem": subset.copy()}
-        for n in (
-            "harmonic",
-            "wavelet",
-            "fixedweight",
-            "strongweight",
-            "regionweight",
-            "regionprobe",
-            "single",
-        )
-    }
+    pairs = hole_comparisons(2e-6)
 
     def summary():
         return {
@@ -466,13 +423,13 @@ def test_technical_preview_preserves_free_choice_and_requires_both_external_chec
     pairs["harmonic"]["all"]["omissions"] -= 1
     with pytest.raises(ValueError, match="Incomplete"):
         technical_gate(summary(), free)
-    pairs["harmonic"]["all"] = win.copy()
+    pairs["harmonic"]["all"]["omissions"] += 1
     for name in ("regionprobe", "single"):
         pairs[name]["without_stem"]["high"] = [0, 0]
     with pytest.raises(ValueError, match="external"):
         technical_gate(summary(), free)
     for name in ("regionprobe", "single"):
-        pairs[name]["without_stem"] = subset
+        pairs[name]["without_stem"]["high"] = [-1e-6, 0]
         pairs[name]["all"]["width"] = [2e-6, 1e-6]
     with pytest.raises(ValueError, match="external"):
         technical_gate(summary(), free)

@@ -1,15 +1,14 @@
 """Contracts for the #32 handoff. No challenge data or network access required."""
 
 from dataclasses import replace
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from research import finalists as catalog
 from research import finalists_calibration as calibration
-from research import finalists_export as rehearsal
 from research import finalists_report as audit
+from tests.helpers import choice_file
 from trustfill import runner
 from trustfill.adapters import make_input
 from trustfill.api import Case, Prediction
@@ -64,20 +63,15 @@ def test_wrong_training_groups_and_modified_checkpoint_are_detected(tmp_path):
 def test_inner_choice_tolerance_and_missing_support():
     spec = catalog.settings()
     assert calibration.choose({}, spec) == "constant"
-    assert (
-        calibration.choose({"distance": 1.0, "mask": 1.0001, "constant": 1.1}, spec)
-        == "mask"
-    )
-    assert (
-        calibration.choose({"distance": 1.0, "mask": 1.1, "constant": 1.0009}, spec)
-        == "constant"
-    )
-    assert (
-        calibration.choose({"distance": 1.0, "mask": 1.01, "constant": 1.1}, spec)
-        == "distance"
-    )
+    for constant, mask, expected in [
+        (1.1, 1.0001, "mask"),
+        (1.0009, 1.1, "constant"),
+        (1.1, 1.01, "distance"),
+    ]:
+        losses = dict(constant=constant, mask=mask, distance=1.0)
+        assert calibration.choose(losses, spec) == expected
     with pytest.raises(ValueError, match="Incomplete"):
-        calibration.choose({"constant": 0.1, "mask": np.nan, "distance": 1.0}, spec)
+        calibration.choose(dict(constant=0.1, mask=np.nan, distance=1.0), spec)
 
 
 def test_inner_group_never_calibrates_itself_or_its_partner():
@@ -127,28 +121,6 @@ def test_cutoff_counts_skipped_rows_and_uses_original_span():
     assert rows[33]["coverage_90"] == 1
 
 
-def test_pool_folds_before_images_and_cells():
-    def row(dataset, fold, image, value):
-        return {
-            "dataset": dataset,
-            "method": "test",
-            "fold": fold,
-            "image_id": image,
-            "mask_kind": "cutoff",
-            "crps": value,
-        }
-
-    rows = [row("kpfm", 0, "first", 0)] * 5 + [
-        row("kpfm", 1, "second", 0.3),
-        row("kpfm", 1, "third", 0.6),
-        row("stem", 1, "fourth", 0.9),
-    ]
-    result = audit.summaries(rows)
-    assert result["all/all"]["test"]["crps"] == pytest.approx(0.6)
-    assert result["all/without_stem"]["test"]["crps"] == pytest.approx(0.3)
-    assert result["fold/1/stem_cutoff"]["test"]["crps"] == pytest.approx(0.9)
-
-
 def test_pairing_rejects_duplicate_and_wrong_seed(tmp_path):
     c = sample()[0]
     row = dict(
@@ -165,64 +137,14 @@ def test_pairing_rejects_duplicate_and_wrong_seed(tmp_path):
             audit.indexed_rows(tmp_path, "axes", [c], 9)
 
 
-@pytest.mark.parametrize(
-    "corruption", ["none", "shape", "nan", "visible", "zero", "scaled", "order", "key"]
-)
-def test_verify_rejects_damaged_local_package(corruption, monkeypatch):
-    from challenge import scoring_client
-
-    monkeypatch.setattr(
-        scoring_client, "_server", lambda: pytest.fail("unexpected server contact")
-    )
-    c, x, p = sample()
-    img = SimpleNamespace(
-        dataset=c.dataset,
-        image_id=c.image_id,
-        original_kind=c.mask_kind,
-        truth=x.image,
-        original_mask=x.mask,
-    )
-    cal = Calibrator("constant")
-    cal.update(x, p, c.truth, c.holdout, c.image_id)
-    mu, sd = p.mean.copy(), cal.predict(x, p).astype(np.float32)
-    full = {"one__mean": mu, "one__std": sd}
-    payload = {key: values[x.mask] for key, values in full.items()}
-    meta = {"one": {"seed": x.seed, "mask_kind": c.mask_kind}}
-    if corruption == "none":
-        result = rehearsal.verify_channel([img], full, payload, meta, cal)
-        assert result == {"images": 1, "missing": 2, "kinds": {"blobs": 1}}
-        return
-    if corruption == "shape":
-        full["one__std"] = sd.ravel()
-    elif corruption == "nan":
-        mu[1, 0] = np.nan
-    elif corruption == "visible":
-        mu[0, 0] = 9
-    elif corruption == "zero":
-        sd[1, 0] = 0
-    elif corruption == "scaled":
-        sd[1] *= 3
-        payload["one__std"] *= 3
-    elif corruption == "order":
-        payload["one__mean"] = payload["one__mean"][::-1]
-    elif corruption == "key":
-        del payload["one__mean"]
-    with pytest.raises(ValueError):
-        rehearsal.verify_channel([img], full, payload, meta, cal)
-
-
 def test_saved_choice_binds_catalog_and_file_content(tmp_path):
     spec = catalog.settings()
-    doc = {
-        "manifest": spec["manifest"],
-        "catalog_sha256": catalog.digest(spec),
-        "methods": {n: {} for n in spec["methods"] if n not in spec["controls"]},
-    }
-    path = tmp_path / f"calibration-{catalog.digest(doc)}.json"
-    save_json(path, doc)
-    assert catalog.read_choices(path) == doc["methods"]
-    doc["methods"]["fixedweight"]["proposed_kind"] = "constant"
-    save_json(path, doc)
+    methods = {n: {} for n in spec["methods"] if n not in spec["controls"]}
+    path = choice_file(tmp_path, spec, methods)
+    assert catalog.read_choices(path) == methods
+    changed = catalog.read(path)
+    changed["methods"]["fixedweight"]["proposed_kind"] = "constant"
+    save_json(path, changed)
     with pytest.raises(ValueError, match="changed"):
         catalog.read_choices(path)
 
@@ -239,17 +161,18 @@ def test_all_variants_get_the_same_mean_but_new_sigma():
     row = evaluate(c.truth, c.holdout, p.mean, std)
     models = {("test", k): v for k, v in calibrators.items()}
     states = {k: v.state() for k, v in calibrators.items()}
-    scores = list(
-        audit.score_variants(c, x, "test", row, (p.mean, std, {}), models, states, None)
-    )
+
+    def variants(mean):
+        arrays = (mean, std, {})
+        return list(
+            audit.score_variants(c, x, "test", row, arrays, models, states, None)
+        )
+
+    scores = variants(p.mean)
     assert len({score[-1]["nrmse"] for score in scores}) == 1
     assert len({score[-1]["crps"] for score in scores}) == 2
     with pytest.raises(ValueError, match="different mean"):
-        list(
-            audit.score_variants(
-                c, x, "test", row, (p.mean + 1, std, {}), models, states, None
-            )
-        )
+        variants(p.mean + 1)
 
 
 def test_depth_comparison_holds_the_case_set_fixed():

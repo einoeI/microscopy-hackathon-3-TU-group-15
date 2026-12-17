@@ -7,28 +7,14 @@ import pytest
 
 from research import finalists
 from research import regionweight_finalist as finalist
+from tests.helpers import winning_pairs
 from trustfill.storage import checksum, save_json
 
 
 def sample_report():
-    def comparison(n):
-        return {
-            "cases": n,
-            "groups": 75 if n == 3090 else 94,
-            "omissions": 75 if n == 3090 else 94,
-            "delta": [-0.002, 0],
-            "high": [-0.0015, 0],
-            "width": [0.001, 0],
-        }
-
     return {
         "decision": {"free_prefers_image_regions": True},
-        "paired": {
-            "regionweight-" + name: {
-                "all": {"all": comparison(3660), "without_stem": comparison(3090)}
-            }
-            for name in finalist.SIMPLER
-        },
+        "paired": winning_pairs("regionweight-" + n for n in finalist.SIMPLER),
     }
 
 

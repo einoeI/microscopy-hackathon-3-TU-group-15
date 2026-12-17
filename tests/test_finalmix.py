@@ -9,6 +9,7 @@ from examples import equal, finalmix, finalmix_gmrf, fixedweight, gmrf, wavelet
 from research import finalmix_fit as fit
 from research import finalmix_generate as gen
 from research import fixedweight_fit as original
+from tests.helpers import assert_masked_prediction, fixed_model, mixture_policy
 from trustfill import runner
 from trustfill.adapters import checked_prediction, make_input
 from trustfill.api import DATASETS, MASKS, Case, Prediction
@@ -24,27 +25,13 @@ def sample(d="topography", mask="blobs", fold=2, i=0, rep=0):
     return Case(f"{img}/{mask}/{rep}", d, img, img, fold, mask, rep, 137, values, h)
 
 
-def policy(keys, tv=False):
-    return {
-        "tv": tv,
-        "cells": {
-            d: {
-                m: {
-                    "route": "channel",
-                    "weights": dict.fromkeys(keys(d, tv), 0.0) | {"axes": 1.0},
-                }
-                for m in MASKS
-            }
-            for d in DATASETS
-        },
-    }
-
-
 def model(start="finalmix"):
     return {
-        "fixedweight": policy(fixedweight.names),
-        "finalmix": policy(lambda d, tv: finalmix.names(d, tv, True)),
-        "finalmix4": policy(lambda d, tv: finalmix.names(d, tv, True)[:4]),
+        "fixedweight": mixture_policy(fixedweight.names, axes=1.0),
+        "finalmix": mixture_policy(lambda d, tv: finalmix.names(d, tv, True), axes=1.0),
+        "finalmix4": mixture_policy(
+            lambda d, tv: finalmix.names(d, tv, True)[:4], axes=1.0
+        ),
         "start": start,
         "cs": True,
     }
@@ -210,33 +197,40 @@ def test_runner_resources_and_metadata_cover_every_dynamic_adapter(tmp_path):
     assert fit.experiment(tmp_path, "quick")["methods"] != methods
 
 
-def test_skip_zero_and_hide_values_even_with_dirty_placeholders(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "adapter,recipe,active,expected",
+    [
+        (fixedweight, fixed_model, {"axes": 1.25, "harmonic": 2.5}, 2.125),
+        (finalmix, model, {"axes": 7.0}, 7.0),
+    ],
+)
+def test_only_active_members_see_masked_input(
+    tmp_path, monkeypatch, adapter, recipe, active, expected
+):
     path = tmp_path / "model.pt"
-    save_json(path, model())
-    cfg = fit.experiment(tmp_path, "full")["methods"]["finalmix"]
-    params = dict(cfg["params"], checkpoint=str(path))
-    x = make_input(sample(), params, 42)
-    dirty = replace(x, image=np.where(x.mask, 1e9, x.image))
-    actual = equal.load_candidates(params["candidates"])
+    save_json(path, recipe())
+    x = make_input(sample(), {}, 42)
+    calls = []
 
-    def only_axes(child):
+    def member(child):
         assert np.isnan(child.image[child.mask]).all()
-        assert not child.image.flags.writeable
-        return Prediction(np.full_like(child.image, 7.0))
+        assert not child.image.flags.writeable and child.seed == x.seed
+        assert set(child.config) == {"name"}
+        name = child.config["name"]
+        calls.append(name)
+        return Prediction(np.full_like(child.image, active[name]))
 
-    def fail(_):
-        pytest.fail("Zero-weight candidate ran")
-
-    fake = {
-        n: replace(m, predict=only_axes if n == "axes" else fail)
-        for n, m in actual.items()
+    candidates = {
+        n: equal.Candidate(member, {"name": n}, DATASETS, MASKS)
+        for n in finalmix.names("stem", True, True)
     }
-    monkeypatch.setattr(equal, "load_candidates", lambda paths: fake)
-    monkeypatch.setattr(finalmix_gmrf, "predict", fail)
-    p = finalmix.build(params)(dirty)
-    np.testing.assert_array_equal(p.mean[~x.mask], x.image[~x.mask])
-    assert np.all(p.mean[x.mask] == 7.0)
-    assert set(p.metadata["candidates"]) == {"axes"}
+    monkeypatch.setattr(equal, "load_candidates", lambda _: candidates)
+    monkeypatch.setattr(finalmix_gmrf, "predict", member)
+    params = dict(checkpoint=path, variant="finalmix", candidates={})
+    p = assert_masked_prediction(adapter.build(params), x)
+    assert sorted(calls) == sorted(list(active) * 2)
+    assert p.metadata["candidates"].keys() == active.keys()
+    np.testing.assert_allclose(p.mean[x.mask], expected)
 
 
 @pytest.mark.parametrize("dataset,partner", [("stem", "fourier"), ("kpfm", "nlm")])

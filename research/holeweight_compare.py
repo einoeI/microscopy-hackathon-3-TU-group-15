@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from examples import holeweight as hw
+from research import ensemble_report as ensemble
 from research import holeweight_diagnostics as diag
 from research import holeweight_fit as fit
 from research import holeweight_report as report
@@ -13,7 +14,6 @@ from research import lookup_oof as oof
 from research import regionweight_report as previous
 from research import regionweight_stats as stats
 from research.lookup_fit import id_hash
-from research.lookup_report import scores as pair_scores
 from trustfill.api import MASKS
 from trustfill.metrics import METRICS
 from trustfill.storage import checksum, save_json
@@ -223,16 +223,11 @@ def compare(cases, scores, records, name):
                     "multiple",
                 ):
                     continue
-                rows = [
-                    (c, pair_scores(scores[c.case_id], (left, right))) for c in selected
-                ]
+                rows = ensemble.paired_rows(selected, scores, left, right)
                 result[right][scope] = stats.paired(rows)
-    stem = [
-        (c, pair_scores(scores[c.case_id], (MAIN, "fourier")))
-        for c in cases
-        if c.dataset == "stem"
-    ]
-    result["fourier"] = {"stem": stats.paired(stem)}
+    stem = [c for c in cases if c.dataset == "stem"]
+    rows = ensemble.paired_rows(stem, scores, MAIN, "fourier")
+    result["fourier"] = {"stem": stats.paired(rows)}
     return result
 
 
@@ -255,17 +250,15 @@ def combine(
         raise ValueError("Use the matching probe count")
     name = REGIONS[gate["count"]]
     selected = report.decisions(full)
-    runs, pairs = report.native(root, cases, quick, standard, full)
+    pairs, runs = ensemble.native_runs(
+        fit.experiment, root, cases, quick, standard, full
+    )
     prior, proof = references(
         cases, pairs, region, four, strong, stage1, stage2, finalists
     )
     folder = full / report.FOLDER
-    records, scores = {}, {}
-    for k in range(5):
-        part = oof.read(folder / f"checked-{k}.json")
-        if part.keys() != {c.case_id for c in cases if c.fold == k}:
-            raise ValueError("Incomplete #79 replay")
-        records.update(part)
+    records = ensemble.checked_records(folder, cases)
+    scores = {}
     for c in cases:
         key = c.case_id
         checked = records[key]
@@ -284,7 +277,7 @@ def combine(
                 raise ValueError(f"{key}: changed one-group control")
         for suffix in ("", "_distance"):
             row["single" + suffix] = row[control + suffix]
-        scores[key] = {n: {m: v[m] for m in previous.FIELDS} for n, v in row.items()}
+        scores[key] = ensemble.report_scores(row)
     paired = compare(cases, scores, records, name)
     free = [
         oof.read(fit.folder(root, "full", k) / "training.json")["free"]

@@ -44,7 +44,7 @@ def sample(tmp_path, monkeypatch):
     source.mkdir()
     folder = tmp_path / "staging"
     folder.mkdir()
-    channels = {}
+    channels, archives = {}, {}
     state = {
         "input_scale": "visible_range_or_one",
         "images": 35,
@@ -62,17 +62,19 @@ def sample(tmp_path, monkeypatch):
         for i, kind in enumerate((*MASKS, MASKS[0])):
             sid = f"{ds}_{i}"
             meta.append({"id": sid, "mask_kind": kind})
-            raw[sid + "__masked"] = np.array([[1, 5], [2, np.nan]], np.float32)
+            raw[sid + "__masked"] = np.array([[1, 5], [np.nan, np.nan]], np.float32)
             raw[sid + "__mask"] = np.isnan(raw[sid + "__masked"])
             full[sid + "__mean"] = np.array([[1, 5], [2, 3]], np.float32)
-            full[sid + "__std"] = np.array([[0, 0], [0, 1]], np.float32)
-            payload[sid + "__mean"] = np.array([3], np.float32)
-            payload[sid + "__std"] = np.array([1], np.float32)
-        channels[ds] = {"images": 7, "missing": 7, "kinds": kinds}
+            full[sid + "__std"] = np.array([[0, 0], [1, 1]], np.float32)
+            payload[sid + "__mean"] = np.array([2, 3], np.float32)
+            payload[sid + "__std"] = np.ones(2, np.float32)
+        channels[ds] = {"images": 7, "missing": 14, "kinds": kinds}
         np.savez(source / f"{ds}.npz", **raw)
         save_json(source / f"{ds}_manifest.json", meta)
-        np.savez(folder / f"{ds}-full.npz", **full)
-        np.savez(folder / f"{ds}-payload.npz", **payload)
+        archives[f"{ds}-full.npz"] = full
+        archives[f"{ds}-payload.npz"] = payload
+    for name, arrays in archives.items():
+        np.savez(folder / name, **arrays)
     spec = finalists.settings()
     proof = {
         "method": "harmonic",
@@ -99,22 +101,11 @@ def sample(tmp_path, monkeypatch):
             list(map(json.loads, log.read_text().splitlines())) if log.exists() else []
         )
 
-    def send(ds="all", *options):
-        official.main(
-            [
-                "send",
-                str(package),
-                "--root",
-                str(root),
-                "--source",
-                str(source),
-                "--dataset",
-                ds,
-                "--confirm",
-                package.name[:8],
-                *options,
-            ]
-        )
+    def send(ds="all", *options, confirm=package.name[:8]):
+        cmd = ["send", str(package), "--root", str(root), "--source", str(source)]
+        if confirm is not None:
+            cmd.extend(["--confirm", confirm])
+        official.main([*cmd, "--dataset", ds, *options])
 
     def report():
         official.main(["report", "--root", str(root), "--local", str(base)])
@@ -155,6 +146,7 @@ def sample(tmp_path, monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", disconnected)
     monkeypatch.setattr(socket, "getaddrinfo", disconnected)
     monkeypatch.setattr(ch, "_show_png", disconnected)
+    monkeypatch.setattr(ch, "_server", disconnected)
     monkeypatch.setattr(ch, "SCORING_SPACE", "ATTRAPPE")
     monkeypatch.setenv("HF_TOKEN", "test-token")
     monkeypatch.setitem(
@@ -164,6 +156,7 @@ def sample(tmp_path, monkeypatch):
         source=source,
         package=package,
         proof=proof,
+        archives=archives,
         calls=calls,
         send=send,
         response=reply,
@@ -177,20 +170,12 @@ def sample(tmp_path, monkeypatch):
 
 
 def test_preflight_confirmation_and_checksum_fail_before_client(sample):
-    cmd = [
-        "send",
-        str(sample.package),
-        "--source",
-        str(sample.source),
-        "--dataset",
-        "stem",
-        "--root",
-        str(sample.directory.parent),
-    ]
     with pytest.raises(SystemExit):
-        official.main(cmd)
+        sample.send("stem", confirm=None)
     with pytest.raises(ValueError, match="Paket-ID"):
-        official.main([*cmd, "--confirm", "WRONG"])
+        sample.send("stem", confirm="WRONG")
+    with pytest.raises(ValueError, match="--again.*all"):
+        sample.send("all", "--again", "Test")
     with pytest.raises(ValueError, match="Begründung"):
         sample.send("stem", "--again", " ")
     (sample.package / "stem-full.npz").write_bytes(b"other package")
@@ -200,31 +185,56 @@ def test_preflight_confirmation_and_checksum_fail_before_client(sample):
 
 
 @pytest.mark.parametrize(
-    "defect", ["visible", "sigma", "units", "float64", "nan", "payload"]
+    "defect,reason",
+    [
+        ("visible", "modified measurements"),
+        ("sigma", "invalid sigma"),
+        ("units", "original measurement scale"),
+        ("float64", "precision"),
+        ("nan", "nonfinite"),
+        ("shape", "wrong shape"),
+        ("payload", "mask order"),
+        ("order", "mask order"),
+        ("key", "archive keys"),
+        ("file", "Changed preview"),
+    ],
 )
-def test_check_reads_arrays_even_if_checksums_are_consistent(sample, defect):
-    path = sample.package / (
-        "stem-payload.npz" if defect == "payload" else "stem-full.npz"
-    )
-    with np.load(path) as archive:
-        values = dict(archive)
+def test_check_reads_arrays_even_if_checksums_are_consistent(sample, defect, reason):
+    files = sample.proof["files"]
     mean, std = "stem_0__mean", "stem_0__std"
-    if defect == "float64":
-        values[mean] = values[mean].astype(np.float64)
-    elif defect == "visible":
-        values[mean][0, 0] = 2
-    elif defect == "nan":
-        values[mean][-1, -1] = np.nan
+    full = sample.archives["stem-full.npz"]
+    payload = sample.archives["stem-payload.npz"]
+    if defect == "file":
+        del files["stem-full.npz"]
+    elif defect == "key":
+        del payload[mean]
+    elif defect == "order":
+        payload[mean] = payload[mean][::-1]
     elif defect == "payload":
-        values[std][0] = 3
-    else:
-        values[std][-1, -1] = 0 if defect == "sigma" else 2
-    np.savez(path, **values)
-    sample.proof["files"][path.name] = checksum(path)
+        payload[std][0] = 3
+    elif defect == "units":  # Full and payload agree, but in the wrong units.
+        full[std] *= 3
+        payload[std] *= 3
+    elif defect == "float64":
+        full[mean] = full[mean].astype(np.float64)
+    elif defect == "visible":
+        full[mean][0, 0] = 2
+    elif defect == "nan":
+        full[mean][-1, -1] = np.nan
+    elif defect == "shape":
+        full[std] = full[std].ravel()
+    elif defect == "sigma":
+        full[std][-1, -1] = 0
+
+    for name in files:
+        if name.startswith("stem-"):
+            np.savez(sample.package / name, **sample.archives[name])
+            files[name] = checksum(sample.package / name)
     save_json(sample.package / "proposal.json", sample.proof)
     new = sample.package.rename(sample.package.with_name(digest(sample.proof)))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=reason):
         official.main(["check", str(new), "--source", str(sample.source)])
+    assert not sample.calls and not sample.log.exists()
 
 
 @pytest.mark.parametrize(
@@ -304,12 +314,6 @@ def test_received_without_completion_blocks_and_does_not_count(sample, capsys):
     assert "Bewertungen 0" in out and "Fehlt harmonic stem" in out
 
 
-def test_again_is_for_one_dataset_only(sample):
-    with pytest.raises(ValueError, match="--again.*all"):
-        sample.send("all", "--again", "Test")
-    assert not sample.calls and not sample.log.exists()
-
-
 def test_maps_are_private_never_displayed_and_repeats_preserve_original(sample):
     sample.send("stem", "--maps")
     first = sample.log.read_bytes()
@@ -364,6 +368,7 @@ def reference(sample):
 
 def test_legacy_log_unfinished_attempt_and_report_by_complete_package(sample, capsys):
     reference(sample)
+    assert official.check(sample.package, sample.source)[0] == sample.proof
     sample.send()
     assert sample.calls == [(d, 0) for d in DATASETS]
     assert not list(sample.directory.glob("*.png"))

@@ -7,7 +7,8 @@ import pytest
 
 from research import wavelet_report as diagnostics
 from research import wavelet_train as train
-from trustfill.api import DATASETS, MASKS, Prediction
+from tests.helpers import grouped_cells
+from trustfill.api import Prediction
 from trustfill.storage import encode, save_prediction
 
 
@@ -69,17 +70,7 @@ def test_paired_averages_preserve_image_and_cell_weights():
 
 
 def test_selection_uses_candidate_order_and_excludes_controls(monkeypatch):
-    cases = [
-        SimpleNamespace(
-            dataset=d,
-            mask_kind=m,
-            image_id=d,
-            case_id=f"{d}/{m}",
-            holdout=np.ones((1, 1), dtype=bool),
-        )
-        for d in DATASETS
-        for m in MASKS
-    ]
+    cases = [c for _, c in grouped_cells([1])]
     nrmse = [0.0] * 3 + [2.0, 1.0, 1.0] + [4.0] * 9
     monkeypatch.setattr(train, "compare", lambda _: (nrmse, ["limit"] * 12))
     result = train.select(cases)

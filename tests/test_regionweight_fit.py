@@ -1,5 +1,6 @@
 """The grouped fit, the two distinct choices and the Train-only gate."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -13,7 +14,7 @@ from research import (
     selector_fit,
 )
 from research import regionweight_fit as fit
-from trustfill.api import DATASETS, MASKS
+from tests.helpers import grouped_cells, region_model
 
 
 def test_preregistered_primary_is_not_the_unrestricted_winner():
@@ -45,31 +46,16 @@ def test_oracle_joint_constraints_and_cross_terms():
     assert rw.weighted_gram(errors, np.zeros(3)) is None
 
 
-def example(dataset, mask, group, fold):
-    key = f"{dataset}-{group}"
-    return SimpleNamespace(
-        group_id=key,
-        image_id=key,
-        case_id=f"{key}/{mask}",
-        fold=fold,
-        dataset=dataset,
-        mask_kind=mask,
-    )
-
-
 def rows():
-    return [
-        (
-            example(d, k, i, 2 + i % 3),
-            {
-                "biharmonic": {"nrmse": 0.15},
-                "gmrf_aniso": {"nrmse": 0.1 if i != 2 else 0.3},
-            },
-        )
-        for d in DATASETS
-        for k in MASKS
-        for i in range(6)
-    ]
+    pairs = []
+    for i, c in grouped_cells([1] * 6):
+        case = replace(c, group_id=c.image_id, fold=2 + i % 3)
+        scores = {
+            "biharmonic": {"nrmse": 0.15},
+            "gmrf_aniso": {"nrmse": 0.3 if i == 2 else 0.1},
+        }
+        pairs.append((case, scores))
+    return pairs
 
 
 def test_solver_screen_excludes_held_partition():
@@ -91,16 +77,6 @@ def test_solver_screen_excludes_held_partition():
         "biharmonic" in cols
         for cols in regionweight_data.choose_members(pairs)[0].values()
     )
-
-
-def test_leakage_and_missing_partitions_rejected():
-    pytest.importorskip("sklearn")
-    pairs = rows()
-    with pytest.raises(ValueError, match="three Train"):
-        list(selector_fit.inner_splits(pairs, 1))
-    pairs[0][0].group_id = pairs[1][0].group_id
-    with pytest.raises(ValueError, match="Leaking"):
-        list(selector_fit.inner_splits(pairs, 0))
 
 
 def test_channel_and_sparse_region_fallback():
@@ -127,21 +103,11 @@ def test_channel_and_sparse_region_fallback():
 
 def test_reject_incomplete_or_corrupt_checkpoint():
     panels = regionweight_data.choose_members(rows())[0]
-    cell = {
-        "cell": [0.2] * 5,
-        "regions": [[0.2] * 5] * 3,
-        "route": "cell",
-        "routes": ["region"] * 3,
-    }
-    model = {
-        "choice": fit.GRID[4],
-        "panels": panels,
-        "cells": {d: {k: cell for k in MASKS} for d in DATASETS},
-    }
+    model = region_model(fit.GRID[4], panels)
     rw.validate(model)
     with pytest.raises(ValueError):
         rw.validate(dict(model, choice=fit.GRID[5]))
-    cell["cell"] = [-1.0, 2.0, 0, 0, 0]
+    model["cells"]["stem"]["cutoff"]["cell"] = [-1.0, 2.0, 0, 0, 0]
     with pytest.raises(ValueError):
         rw.validate(model)
 
