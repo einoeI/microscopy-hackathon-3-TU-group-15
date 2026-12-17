@@ -1,6 +1,6 @@
 # Presentation · Trust the Fill (#110)
 
-Short HTML deck (about 2:20 min) in English, 16:9, TU Wien blue. Open `index.html` in a browser, no server or network needed.
+Short HTML deck (about 2:45 min) in English, 16:9, TU Wien blue. Open `index.html` in a browser, no server or network needed.
 
 | Key | Action |
 |---|---|
@@ -16,8 +16,9 @@ Short HTML deck (about 2:20 min) in English, 16:9, TU Wien blue. Open `index.htm
 
 1. Problem (mask types from `challenge/assets/mask_types.png`)
 2. Why an ensemble: large and thin gaps need different models
-3. The four models on one STEM cut-off example, with weights
-4. Results: input, blend, truth, NRMSE, coverage and limits
+3. Ensemble diagram and list of methods
+4. The four models on one STEM cut-off example, with weights
+5. Results: input, blend, truth, NRMSE, coverage and limits
 
 The deck loads `figures/figures-second.js` (STEM cut-off example).
 
@@ -25,7 +26,7 @@ Numbers for the final blend and the best classical ensemble come from Philipp's 
 
 ## Result images from #109
 
-Images stay local and are not committed (`presentation/figures/` is gitignored). Until they exist, slides 3 and 4 show hatched placeholders. #109 writes `presentation/figures/figures.js`:
+Images stay local and are not committed (`presentation/figures/` is gitignored). Until they exist, slides 4 and 5 show hatched placeholders. #109 writes `presentation/figures/figures.js`:
 
 ```js
 window.TRUSTFILL_FIGURES = {

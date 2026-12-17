@@ -204,6 +204,44 @@
   .final-grid .bar-row { grid-template-columns: 290px 1fr; height: 78px; }
   .stats.duo { grid-template-columns: 1fr 1fr; margin-top: 56px; }
 
+  .lists { display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; margin-top: 36px; }
+  .lists h3 { font-size: 32px; color: var(--tu-blue); } .lists p { font-size: 29px; line-height: 1.35; margin-top: 6px; }
+
+  /* ---------- Animations, restart on every slide change; off with ?static or ?check ---------- */
+  @keyframes rise { from { opacity: 0; transform: translateY(36px); } }
+  @keyframes pop { 0% { opacity: 0; transform: scale(.6); } 70% { opacity: 1; transform: scale(1.06); } }
+  @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes unmask { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(100% 0 0 0); } }
+  @keyframes scan { 0% { top: 0; opacity: 1; } 96% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+  @keyframes grow { from { width: 0; } }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes fade { from { opacity: 0; } }
+  .figure .cover { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); }
+  .figure .beam { position: absolute; left: 0; right: 0; top: 0; height: 6px; background: #fff; box-shadow: 0 0 22px 8px #33b5ff; opacity: 0; }
+  .dot { display: none; }
+  .anim .slide.active h1 { animation: rise .6s both; }
+  .anim .active .strip { animation: wipe 1.8s .3s ease-in-out both; }
+  .anim .active .strip-labels span { animation: fade .5s both; animation-delay: calc(.4s + var(--i) * .24s); }
+  .anim .active .why > div { animation: rise .6s both; animation-delay: calc(2s + var(--i) * .3s); }
+  .anim .active .combo > * { animation: pop .6s both; animation-delay: calc(2.8s + var(--i) * .3s); }
+  .anim .active .need { animation: rise .7s both; animation-delay: calc(.3s + var(--i) * .9s); }
+  .anim .active .needs + .task { animation: rise .7s 2.4s both; }
+  .anim .active .diagram [data-node=input] { animation: fade .6s .3s both; }
+  .anim .active .diagram .wire { animation: fade .6s 1s both; }
+  .anim .active .diagram [data-node=members] > * { animation: fade .5s both; animation-delay: calc(1.1s + var(--i) * .11s); }
+  .anim .active .diagram [data-node=blend] { animation: fade .6s 2.7s both; }
+  .anim .active .diagram [data-node=output] { animation: fade .6s 3.3s both; }
+  .anim .active .diagram [data-node=calib] { animation: fade .6s 3.9s both; }
+  .anim .active .dot { display: block; animation: fade .5s 3.5s both; fill: #ff8a00; }
+  .anim .active .lists > div { animation: rise .6s both; animation-delay: calc(4.2s + var(--i) * .4s); }
+  .anim .active .card { animation: rise .6s both; animation-delay: calc(var(--i) * .15s); }
+  .anim .active .cover { animation: unmask 2.2s both linear; animation-delay: calc(1s + var(--i, 0) * .5s); }
+  .anim .active .beam { animation: scan 2.2s both linear; animation-delay: calc(1s + var(--i, 0) * .5s); }
+  .anim .active .card .wbar i { animation: grow 1s both; animation-delay: calc(3.2s + var(--i) * .5s); }
+  .anim .active .bar { animation: grow 1s both; animation-delay: calc(3s + var(--i) * .4s); }
+  .anim .active .val { animation: fade .4s both; animation-delay: calc(3.9s + var(--i) * .4s); }
+  .anim .active .stats.duo .stat { animation: rise .6s both; animation-delay: calc(4.8s + var(--i) * .4s); }
+
   /* ---------- Presenter overlay ---------- */
   #notes-panel {
     position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto;
@@ -266,7 +304,90 @@
     <div class="notes">(~30 s) With 30 different problems, no one method fits all. The type of gap alone changes a lot. In a large hole nothing is measured nearby, so a model has to know what such images look like. There, LaMa gets 62 to 74 percent of the weight. In a thin gap, the neighbours already tell us a lot. There, our classical mix and diffusion carry 72 to 92 percent. So we blend four models and learn the weights for each type of gap.</div>
   </section>
 
-  <!-- 3 · Models -->
+  <!-- 3 · Ensemble -->
+  <section class="slide" data-title="Ensemble">
+    <div class="kicker">Our ensemble</div>
+    <h1>Four models, one blend</h1>
+    <div class="body">
+      <svg class="diagram" viewBox="0 0 1728 540" role="img" aria-label="Final model: four models blended per mask type">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#4a5562"/>
+          </marker>
+          <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#006699"/>
+          </marker>
+        </defs>
+
+        <g data-node="input">
+          <rect class="box" x="0" y="186" width="290" height="200" rx="14"/>
+          <text class="t-main" x="145" y="270" text-anchor="middle">Masked image</text>
+          <text class="t-sub" x="145" y="310" text-anchor="middle">known pixels</text>
+          <text class="t-sub" x="145" y="344" text-anchor="middle">+ gaps</text>
+        </g>
+
+        <text class="t-head" x="380" y="56">1 · Four models fill the gaps</text>
+        <g data-node="members">
+          <rect class="member" x="380" y="78"  width="480" height="92" rx="10"/>
+          <text class="t-main" x="404" y="118">LaMa</text>
+          <text class="t-sub" x="404" y="154">knows what images look like</text>
+          <rect class="member" x="380" y="186" width="480" height="92" rx="10"/>
+          <text class="t-main" x="404" y="226">Diffusion</text>
+          <text class="t-sub" x="404" y="262">samples plausible fills</text>
+          <rect class="member" x="380" y="294" width="480" height="92" rx="10"/>
+          <text class="t-main" x="404" y="334">Residual U-Net</text>
+          <text class="t-sub" x="404" y="370">corrects a simple interpolation</text>
+          <rect class="member" x="380" y="402" width="480" height="92" rx="10"/>
+          <text class="t-main" x="404" y="442">Classical mix</text>
+          <text class="t-sub" x="404" y="478">tests itself on each image</text>
+        </g>
+
+        <path class="wire" d="M290,286 H335"/>
+        <path class="wire" d="M335,124 V448"/>
+        <path class="wire" d="M335,124 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,232 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,340 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,448 H378" marker-end="url(#ah)"/>
+
+        <path class="wire" d="M860,124 H905"/>
+        <path class="wire" d="M860,232 H905"/>
+        <path class="wire" d="M860,340 H905"/>
+        <path class="wire" d="M860,448 H905"/>
+        <path class="wire" d="M905,124 V448"/>
+        <path class="wire" d="M905,286 H948" marker-end="url(#ah)"/>
+
+        <text class="t-head" x="950" y="186">2 · Blend</text>
+        <g data-node="blend">
+          <rect class="box" x="950" y="206" width="300" height="160" rx="14"/>
+          <text class="t-main" x="1100" y="266" text-anchor="middle">Weighted blend</text>
+          <text class="t-sub" x="1100" y="306" text-anchor="middle">weights learned</text>
+          <text class="t-sub" x="1100" y="340" text-anchor="middle">per type of gap</text>
+        </g>
+        <path class="wire" d="M1250,286 H1328" marker-end="url(#ah)"/>
+
+        <g data-node="output">
+          <rect class="box strong" x="1330" y="206" width="398" height="160" rx="14"/>
+          <text class="t-main t-white" x="1529" y="276" text-anchor="middle">Mean + σ</text>
+          <text class="t-sub t-white" x="1529" y="318" text-anchor="middle">for every pixel</text>
+        </g>
+
+        <g data-node="calib">
+          <rect class="box soft" x="1330" y="420" width="398" height="120" rx="14"/>
+          <text class="t-head" x="1356" y="466">3 · Calibrate σ</text>
+          <text class="t-sub" x="1356" y="508">error vs. distance to data</text>
+        </g>
+        <path class="wire loop" d="M1529,420 V368" marker-end="url(#ahb)"/>
+        <circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M290,286 H335 V124 H378"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M290,286 H335 V232 H378"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M290,286 H335 V340 H378"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M290,286 H335 V448 H378"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M860,124 H905 V286 H948"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M860,232 H905 V286 H948"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M860,340 H905 V286 H948"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M860,448 H905 V286 H948"/></circle><circle class="dot" r="9"><animateMotion dur="1.6s" repeatCount="indefinite" path="M1250,286 H1328"/></circle>
+      </svg>
+      <div class="lists">
+        <div><h3>Inside the classical mix</h3><p>harmonic · biharmonic · non-local means · Fourier (STEM only)</p></div>
+        <div><h3>Also tried</h3><p>wavelets · PatchMatch · total variation · compressed sensing · GMRF · Gaussian process · Kalman filter</p></div>
+      </div>
+    </div>
+    <div class="notes">(~25 s) This is our ensemble. The image with gaps goes into four models. Each one fills the gaps in its own way. Then we blend the four results, with weights learned for each type of gap. At the end, we calibrate the uncertainty: the further away from a measurement, the larger it usually gets. The classical mix is a small ensemble of its own. We also tried many other methods.</div>
+  </section>
+
+  <!-- 4 · Models -->
   <section class="slide" data-title="Models">
     <div class="kicker">The four models</div>
     <h1>Same gap, four proposals</h1>
@@ -277,7 +398,7 @@
     <div class="notes">(~40 s) Here is one STEM image where the scan stopped early. LaMa is a large inpainting network. It learned from photos first, then from microscopy images. Diffusion starts from noise and turns it step by step into a plausible fill. The residual U-Net corrects a simple interpolation. And our classical mix needs no training: it hides known pixels in the same image, tests several classical methods there, and weights them. For cut-off scans, LaMa gets about three quarters of the weight.</div>
   </section>
 
-  <!-- 4 · Results -->
+  <!-- 5 · Results -->
   <section class="slide" data-title="Results">
     <div class="kicker">Results</div>
     <h1>20 % less error than simple interpolation</h1>
@@ -377,6 +498,17 @@
     var f = document.createElement("div"); f.className = "footer";
     f.innerHTML = "<span><b>TU Wien</b> · Group 15 · Trust the Fill</span><span>" + (i + 1) + " / " + slides.length + "</span>";
     s.appendChild(f);
+  });
+
+  // ---- Animations ----
+  if (!/[?&](static|check)\b/.test(location.search)) document.documentElement.classList.add("anim");
+  document.querySelectorAll(".strip-labels, .why, .combo, .needs, .lists, .cards, .duo, [data-node=members], .bars").forEach(function (g) {
+    Array.prototype.forEach.call(g.children, function (c, i) { c.style.setProperty("--i", i); });
+  });
+  // The masked input covers each fill and is wiped away from top to bottom.
+  if (R && R.input) document.querySelectorAll('.cards .figure, [data-fig="mix"]').forEach(function (f) {
+    var c = new Image(); c.src = R.input; c.alt = ""; c.className = "cover"; f.appendChild(c);
+    var b = document.createElement("div"); b.className = "beam"; f.appendChild(b);
   });
 
   // ---- Scaling and navigation ----
