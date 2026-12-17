@@ -16,6 +16,7 @@ stay bit-identical. Only the offline routines below read Calibration targets.
 """
 
 import argparse
+import hashlib
 import json
 import time
 from collections import defaultdict
@@ -179,6 +180,24 @@ def grid(rowcase, mean_h, sigma_h, r, reference):
     return out, ks
 
 
+def misfit(case, mean, sigma):
+    """log of the realised RMSE on H over the RMS of the given sigma."""
+    h = case.holdout
+    error = mean[h].astype(np.float64) - case.truth[h]
+    spread = sigma[h].astype(np.float64)
+    return 0.5 * log(np.mean(error**2) / np.mean(spread**2))
+
+
+def association(pairs):
+    """Pearson r and OLS slope of the misfit on log k (descriptive only)."""
+    pairs = np.array([(a, b) for a, b in pairs if np.isfinite(b)])
+    if len(pairs) < 3 or not pairs[:, 0].std():
+        return None
+    x, y = pairs.T
+    slope = float(np.polyfit(x, y, 1)[0])
+    return {"n": len(x), "pearson": float(np.corrcoef(x, y)[0, 1]), "slope": slope}
+
+
 def choose(scores):
     """#32 rule: smallest γ within 0.1 % of the minimum mean CRPS."""
     if not scores:
@@ -248,7 +267,7 @@ def calibration_fold(run, info, cases, fold, mode):
         if len(gs) >= MIN_GROUPS
         for g in gs
     }
-    rows = []
+    rows, pairs = [], []
     for c in selected:
         if (c.dataset, c.group_id) not in inner:
             continue
@@ -257,8 +276,10 @@ def calibration_fold(run, info, cases, fold, mode):
         sigma = checked_array(cal.predict(x, p), x, "std", sigma=True)
         r_bar = ref.value(c.dataset, c.mask_kind)
         h = c.holdout
-        metrics, _ = grid(compact(c), p.mean[h], sigma[h], probes[c.case_id], r_bar)
+        metrics, ks = grid(compact(c), p.mean[h], sigma[h], probes[c.case_id], r_bar)
         rows.append((c, metrics))
+        if probes[c.case_id] is not None and r_bar is not None:
+            pairs.append((log(ks["raw"]), misfit(c, p.mean, sigma)))
     weights = case_weights(rows) if rows else np.zeros(0)
     scores = {
         variant: {
@@ -282,6 +303,7 @@ def calibration_fold(run, info, cases, fold, mode):
         "skipped": sorted(d for d, gs in groups.items() if len(gs) < MIN_GROUPS),
         "gamma": {v: choose(s) for v, s in scores.items()},
         "inner_crps": scores,
+        "inner_association": association(pairs),
         "inner": coverage,
         "reference": reference.state(),
         "r_quantiles": np.quantile(values, QUANTILES).tolist()
@@ -292,15 +314,44 @@ def calibration_fold(run, info, cases, fold, mode):
     }
 
 
+def permutation(cases, values):
+    """Control: r of another validation image in the same cell, fixed seed.
+
+    Images are shuffled, then shifted by one, so no image keeps its own r.
+    Replicate j receives replicate j of the partner (cyclically).
+    """
+    cells = defaultdict(lambda: defaultdict(list))
+    for c in cases:
+        cells[c.dataset, c.mask_kind][c.image_id].append(c.case_id)
+    out = {}
+    for images in cells.values():
+        names = sorted(images)
+        seed = hashlib.sha256(("106/" + "/".join(names)).encode()).digest()[:8]
+        rng = np.random.default_rng(int.from_bytes(seed, "little"))
+        order = [str(n) for n in rng.permutation(names)]
+        for own, partner in zip(order, order[1:] + order[:1], strict=True):
+            source = images[partner]
+            for j, case_id in enumerate(images[own]):
+                out[case_id] = values[source[j % len(source)]]
+    return out
+
+
 def validation_fold(run, info, cases, fold, mode, choice):
     seed = info["config"]["seed"]
     cache = raw_folder(run, info, METHOD, fold)
     selected = data.select(cases, mode, fold, "validation")
     cal, ref = choice["calibrator"], choice["reference_fit"]
     state = ref.state()
+    folder = run / METHOD / str(fold)
+    probes = {}
+    for c in selected:
+        with np.load(folder / f"{c.case_id}.npz", allow_pickle=False) as z:
+            probes[c.case_id] = probe_error(json.loads(str(z["metadata"])))
+    shuffled = permutation(selected, probes)
+    gamma = choice["gamma"]["clip"]
     rows, records = [], []
     for c in selected:
-        path = run / METHOD / str(fold) / f"{c.case_id}.npz"
+        path = folder / f"{c.case_id}.npz"
         with np.load(path, allow_pickle=False) as z:
             mean, std = z["mean"], z["std"]
             metadata = json.loads(str(z["metadata"]))
@@ -314,11 +365,15 @@ def validation_fold(run, info, cases, fold, mode, choice):
             raise ValueError(f"{c.case_id}: stored sigma differs from the refit")
         r, h = probe_error(metadata), c.holdout
         r_bar = ref.value(c.dataset, c.mask_kind, state)
-        metrics, ks = grid(compact(c), mean[h], std[h], r, r_bar)
+        rowcase = compact(c)
+        metrics, ks = grid(rowcase, mean[h], std[h], r, r_bar)
+        k = factor(shuffled[c.case_id], r_bar)
+        metrics["perm_clip"] = row_metrics(rowcase, mean[h], scaled(std[h], k, gamma))
         for field in FIELDS:
             if metrics["clip", 0.0][field] != saved[field]:
                 raise ValueError(f"{c.case_id}: γ = 0 does not reproduce {field}")
         rows.append((c, metrics))
+        known = r is not None and r_bar is not None
         records.append(
             {
                 "case_id": c.case_id,
@@ -326,6 +381,7 @@ def validation_fold(run, info, cases, fold, mode, choice):
                 "r": r,
                 "k_raw": ks["raw"],
                 "k": ks["clip"],
+                "misfit": misfit(c, mean, std) if known else None,
                 "mean_sha256": mean_hash(mean),
             }
         )
@@ -346,7 +402,7 @@ def label(key):
 
 def tables(keyed):
     """Selected γ per outer fold, plus every fixed γ as a description only."""
-    keys = ["selected_clip", "selected_raw"]
+    keys = ["selected_clip", "selected_raw", "perm_clip"]
     keys += [(v, g) for v in VARIANTS for g in GAMMAS]
     subsets = {
         "full": keyed,
@@ -437,11 +493,15 @@ def main(argv=None):
         "tolerance": TOLERANCE,
         "choices": choices,
         "validation": tables(keyed),
-        "robustness": {v: robustness(keyed, f"selected_{v}") for v in VARIANTS},
+        "robustness": {v: robustness(keyed, f"selected_{v}") for v in VARIANTS}
+        | {"selected_vs_perm": robustness(keyed, "selected_clip", "perm_clip")},
         "k_quantiles": {
             v: np.quantile([r[f"k{s}"] for r in records], QUANTILES).tolist()
             for v, s in (("clip", ""), ("raw", "_raw"))
         },
+        "association": association(
+            (log(r["k_raw"]), r["misfit"]) for r in records if r["misfit"] is not None
+        ),
         "k_clipped_share": float(np.mean([r["k"] != r["k_raw"] for r in records])),
         "probe_missing": sum(r["r"] is None for r in records),
         "means": digest({r["case_id"]: r["mean_sha256"] for r in records}),

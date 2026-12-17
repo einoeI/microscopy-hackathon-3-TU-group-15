@@ -122,3 +122,24 @@ def test_compact_scores_match_the_full_evaluation():
     # A per-image factor leaves the sigma-error correlation unchanged.
     assert metrics["clip", 1.0]["unc_err_corr"] == pytest.approx(row["unc_err_corr"])
     assert metrics["clip", 1.0]["coverage_90"] >= row["coverage_90"]
+
+
+def test_permutation_control_never_keeps_the_own_image():
+    truth, holdout = np.zeros((2, 2)), np.ones((2, 2), dtype=bool)
+    cases = [
+        Case(f"{i}/{j}", "afm_height", f"i{i}", "g", 0, "blobs", j, 0, truth, holdout)
+        for i in range(4)
+        for j in range(2)
+    ]
+    cases.append(Case("x/0", "stem", "x", "gx", 0, "blobs", 0, 0, truth, holdout))
+    values = {c.case_id: float(i) for i, c in enumerate(cases)}
+    out = ps.permutation(cases, values)
+    assert out.keys() == values.keys()
+    assert out["x/0"] == values["x/0"]  # a single image has no partner
+    for c in cases[:-1]:
+        partner = next(d for d in cases if values[d.case_id] == out[c.case_id])
+        assert partner.image_id != c.image_id
+        assert partner.replicate == c.replicate
+    assert sorted(out[c.case_id] for c in cases[:-1]) == sorted(
+        values[c.case_id] for c in cases[:-1]
+    )
