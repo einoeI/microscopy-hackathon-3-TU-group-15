@@ -1,5 +1,11 @@
 # Finalisten vor der Teamentscheidung · #32
 
+> [!IMPORTANT]
+> **Bis 17:30 Uhr Wien am 17.12. klären, wie und durch wen die formale Abgabe erfolgt.**
+> Abgabekanal ___ · Verantwortliche Person ___ · Gegenprüfung ___
+>
+> Die zuständige Person klärt auch, wie der Empfang bestätigt wird. Eine erfolgreiche Wertung allein belegt keine formale Abgabe.
+
 ## Wer gewinnt nach der vorgeschlagenen Regel?
 
 **strongweight mit `distance` liegt nach der vorgeschlagenen Regel vorn.** Auf 3.660 lokalen Fällen erreicht es die kleinste NRMSE und den kleinsten CRPS. Gegenüber fixedweight sinken die Fehler um 2,15 % und 2,36 %, ohne STEM um 1,08 % und 0,89 %. Die Abstände zu allen drei einfacheren Kandidaten sind größer als die jeweiligen Spannweiten. **#69 steht noch aus.** Es gibt weder eine endgültige Wahl noch eine offizielle Wertung.
@@ -11,11 +17,13 @@
 | wavelet | 0,059252 | 0,035382 | 88,47 % | 0,002950 | 0,000198 |
 | harmonic | 0,060021 | 0,035791 | 88,41 % | 0,003719 | 0,000236 |
 
+Unter den vier Kandidaten führt strongweight bei [sechs von neun Kennzahlen](finalists_tables.md#neun-kennzahlen-im-vergleich). Beim Kalibrierfehler ist harmonic besser (0,1532 gegenüber 0,1573). Bei der Nähe zur 90-%-Abdeckung und der Korrelation zwischen Streuung und absolutem Fehler liegt fixedweight knapp vorn (88,55 % gegenüber 88,53 % und 0,1412 gegenüber 0,1388).
+
 **Regel.** Erst Wiederholungen, dann Bilder über alle fünf Folds, dann die 30 Zellen gleich mitteln. Das Verfahren mit der kleinsten NRMSE mit jedem einfacheren Kandidaten vergleichen. Je eine von 94 Herkunftsgruppen weglassen und die gepaarte Differenz neu mitteln. Ist der Full-Abstand höchstens so groß wie die Spannweite (Maximum minus Minimum) oder wechselt das Vorzeichen, gewinnt die einfachere Lösung. Die Reihenfolge nach Aufwand ist harmonic, wavelet, fixedweight, strongweight. Bei gleicher Komplexität entscheiden kleinerer CRPS und anschließend Nähe zu 90 % Abdeckung. Die [Challenge](../challenge/Introduction.md#scoring) gewichtet die sechs Maskenarten je Datensatz gleich und nennt neun Kennzahlen. Ein Gesamtscore fehlt. Die Gleichgewichtung der fünf Datensätze und die Priorität der NRMSE sind Teamvorschläge.
 
 **Risiken.** Bei 95 simulierten STEM-Scanabbrüchen erzielt harmonic eine kleinere NRMSE als strongweight (0,144423 gegenüber 0,145554). Bei einem von drei echten STEM-Abbrüchen dominiert Fourier mit rund 74 %, bei zwei bleibt es inaktiv. Die Zielwerte fehlen. Keine Sonderregel. Ab Zeile 33 erreicht das 90-%-Intervall über alle Kanäle lokal nur 84,35 % Abdeckung. Viele Vergleiche auf denselben Bildern begünstigen den jeweils besten Wert.
 
-**Nächste Schritte.** [Finalmix B aus #69 prüfen](#finalmix-nach-der-übergabe), Einwände und unabhängiges Review einholen, Auswahl samt Datensätzen festhalten, lokale Prüfsummen zu zweit abgleichen. Nur ein freigegebener Mensch übernimmt die offizielle Wertung in [#36](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/36). Bei technischen Problemen vor der ersten Wertung bleibt harmonic als einziger Notfallweg.
+**Nächste Schritte.** [Finalmix B aus #69 prüfen](#finalmix-nach-der-übergabe), Einwände und Reviewbefunde klären, Auswahl samt Datensätzen festhalten, lokale Prüfsummen zu zweit abgleichen. Nur ein freigegebener Mensch übernimmt die offizielle Wertung in [#36](https://github.com/einoeI/microscopy-hackathon-3-TU-group-15/issues/36). Bei technischen Problemen vor der ersten Wertung bleibt harmonic als einziger Notfallweg.
 
 [Alle Folds und Teilmengen](finalists_tables.md) · [Gepaarte Differenzen](finalists_tables.md#gepaarter-vergleich-mit-fixedweight) · [Streuung und Cutoff](finalists_tables.md#kalibrierung) · [Rückfälle gegen axes](finalists_tables.md#rückfälle-und-sonderpfade) · [Checkliste](#checkliste-bis-19-uhr) · [Reproduktion](#lokal-reproduzieren)
 
@@ -38,6 +46,8 @@ Der [Kalibrator](../trustfill/calibration.py) schätzt den relativen RMSE je Kan
 Für [fixedweight](fixedweight.md) schlagen wir das arithmetische Mittel der fünf eingefrorenen Gewichtsvektoren je Zelle vor. Fehlende Mitglieder zählen als null. Jedes Bild lag in drei Trainingsmengen. Für dieses Mittel fehlt deshalb eine unabhängige lokale Messung. Die Zahlen oben gelten für die jeweiligen Fold-Modelle.
 
 **Gemeinsame Kalibrierung als Vorschlag.** Die Mehrheit der fünf inneren Entscheidungen legt die Art fest. Für jedes Verfahren die Fehler aller fünf Calibration-Folds zusammenführen, pro Bild genau einen gruppenfremden Vorhersagesatz, insgesamt 3.660 Fälle. σ in Originaleinheiten belassen, keine Division durch √5. Auch diese gemeinsame Streuung hat keine eigene unabhängige Wertung.
+
+**Übertragung auf die Originale.** Bei der Abgabe ist nur M verdeckt, sodass eine größere sichtbare Spannweite bei festem relativem Fehler σ erhöht und die Intervalle tendenziell vorsichtiger macht ([Median je Maskenart 0 bis +1,06 %, Mittel über 610 Cutoffs +9,40 %](finalists_tables.md#sichtbare-spannweite)). Bei KPFM galt lokal wegen nur einer Kalibriergruppe je Fold eine konstante relative Kanalstreuung für alle 300 Fälle, während die strongweight-Vorschau `distance` aus fünf Gruppen ohne eigene unabhängige Messung nutzt.
 
 ## Was wird abgegeben?
 
@@ -64,20 +74,35 @@ Alle **122 Originale** haben genau eine der sechs bekannten Maskenarten. [Leser]
 | Bis 15:00 | 10 min | ___ | Zwischenstand, offene Kandidaten und Einwände in #32 prüfen. |
 | 15:00–16:30 | bis 90 min | ___ | Review, #69 B und rechtzeitige Übergaben mit vollständigem Full-Nachweis prüfen. |
 | 16:30–17:00 | 30 min | ___ | Team entscheidet über Regel, Strukturfehler, Kandidaten, Kalibrierung und Datensätze. Stand in #32 festhalten. |
-| 17:00–17:30 | 30 min | ___ | Commit, Modelle, Manifest, Kalibrierung, Paket-ID und Prüfsummen mit der lokalen Checkliste abgleichen. |
+| 17:00–17:30 | 30 min | ___ | Abgabekanal und Zuständigkeiten festhalten. Commit, Modelle, Manifest, Kalibrierung und Paket-ID samt Prüfsummen abgleichen. |
 | 17:30–18:00 | 30 min | ___ | Zweite Person prüft vollständige Bildlisten, Einheiten, Streuung, Methodentext und Freigabe. |
 | 18:00–18:40 | 40 min Puffer | ___ | Nur durch Menschen in #36. Vor jedem Paar Protokoll prüfen, bei unklarem Empfang zuerst Status klären. |
 | 18:40–19:00 | 20 min | ___ | Lokale und offizielle Zahlen trennen. Nur unter geprüften Ansätzen wählen. Formale Abgabe samt Empfang und Zeitpunkt dokumentieren. |
 
 ```bash
 P='<geprüfter Vorschauordner>'
-git rev-parse HEAD
-git status --short
-python -m research.finalists_preview verify "$P"
-sha256sum "$P/proposal.json" "$P"/*-payload.npz
+test "$(git rev-parse HEAD)" = '<geprüfter Commit>' || echo "ABWEICHUNG: Commit"
+test -z "$(git status --short)" || echo "ABWEICHUNG: Arbeitskopie"
+python -m research.finalists_preview verify "$P" || echo "ABWEICHUNG: Paket"
+sha256sum "$P/proposal.json" "$P"/*-payload.npz || echo "ABWEICHUNG: Dateien"
 ```
 
-**Notfallweg nur mit harmonic.** Vor der ersten Wertung auf das separat geprüfte harmonic-Paket mit eigener Streuung zurückgreifen und dessen Hashes abgleichen. Bei Bedarf unten nur die Paketbefehle für `M=harmonic` ausführen (rund 13 s). Scheitert die Prüfung, keine Wertung starten. Eine Wertung allein belegt noch keine formale Einreichung.
+**Notfallweg nur mit harmonic.** Vor der ersten Wertung auf das separat geprüfte harmonic-Paket mit eigener Streuung zurückgreifen und dessen Hashes abgleichen. Bei Bedarf mit der festgelegten Kalibrierwahl neu erzeugen (rund 13 s). Bei einer Abweichung keine Wertung starten.
+
+```bash
+PY='<Python der Prüfumgebung>'
+S='<Standard-Lauf im eigenen Laufordner>'
+C='<Entscheidungsdatei des Grundvergleichs>'
+if CHECK=$("$PY" -m research.finalists_export "$S" --method harmonic --choice "$C") &&
+   P=$("$PY" -m research.finalists_preview pack "$CHECK" --method harmonic --choice "$C") &&
+   "$PY" -m research.finalists_preview verify "$P"; then
+  sha256sum "$P"/*-full.npz "$P"/*-payload.npz
+else
+  echo "ABWEICHUNG: harmonic"
+fi
+```
+
+Die Laufzeit im Exportprotokoll kann die Paket-ID ändern. Vor einer Freigabe die zehn Archive mit den hinterlegten Hashes vergleichen und die tatsächlich geprüfte ID festhalten.
 
 ## Lokale Paketprobe
 
@@ -103,7 +128,7 @@ Der [ursprüngliche Katalog](../configs/finalists.json) ist durch die Paketprüf
 Die Pfade sind Platzhalter. In einer isolierten Python-Umgebung mit [Offline-Abhängigkeiten](../requirements-eval.txt) und [Zusatzpaketen](../configs/finalists-requirements.txt) arbeiten. `R` ist ein neuer eigener Ordner. `W` enthält die [Checkpoints von #39](fixedweight.md#reproduktion) mit `model.pt` und `training.json`. Caches, Quellen und Modelle der vorhandenen Läufe nur lesen.
 
 ```bash
-set -eo pipefail
+bash -e -o pipefail <<'REPRO'
 D='<lokale Challenge-Daten>'
 R='<eigener Laufordner>'
 W='<Laufordner von #39>'
@@ -143,6 +168,7 @@ S61="$A/standard-b17925b40fdc9bf7"
 F61="$A/full-58d8efdf085e8c1f"
 python -m research.finalists_add strongweight --root "$R" --source "$D" --runs "$Q61" "$S61" "$F61"
 python -m research.finalists_package strongweight --root "$R" --standard "$S61"
+REPRO
 ```
 
 `comparison/` enthält den Grundvergleich. `comparison-strongweight/` enthält die Ergänzung. `summary.json` enthält Kennzahlen, Tiefen und Pfade, `cases.json` die Einzelwerte, `paired.json` die gepaarten Differenzen und `rehearsal.json` die Paketordner. Der letzte Befehl bewahrt die 720 gewählten Standard-Vorhersagen auf. Die ursprünglichen 7.920 Vorhersagen bleiben erhalten. Bei einer Unterbrechung kann die gespeicherte Wahl beim Zusatzvergleich mit `--choice` übergeben werden. Vorhandene Ergebnisordner bleiben geschützt.

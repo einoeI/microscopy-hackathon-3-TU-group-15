@@ -71,6 +71,37 @@ Jeweils eine komplette Herkunftsgruppe entfällt, die Gewichte und Kalibrierunge
 | Full | mit | 94 | −0,001332 … −0,001108 | 0,000224 | −0,000868 … −0,000704 | 0,000164 |
 | Full | ohne | 75 | −0,000631 … −0,000465 | 0,000166 | −0,000310 … −0,000223 | 0,000087 |
 
+## Neun Kennzahlen im Vergleich
+
+Full mit 3.660 Fällen je Kandidat und vorab gewählter Kalibrierung. Je Zeile ist der beste ungerundete Wert unter den vier Kandidaten fett hervorgehoben. Die Anzahl der Bestwerte fließt nicht in die Auswahlregel ein.
+
+| Kennzahl | Ziel | strongweight | fixedweight | wavelet | harmonic |
+|---|---|---:|---:|---:|---:|
+| NRMSE | kleiner | **0,056302** | 0,057541 | 0,059252 | 0,060021 |
+| NMAE | kleiner | **0,041888** | 0,042761 | 0,044260 | 0,044919 |
+| PSNR (dB) | größer | **28,8927** | 28,6837 | 27,9528 | 27,6223 |
+| SSIM | größer | **0,6961** | 0,6922 | 0,6795 | 0,6756 |
+| Pearson-Korrelation | größer | **0,7800** | 0,7732 | 0,7571 | 0,7547 |
+| Normierter CRPS | kleiner | **0,033620** | 0,034431 | 0,035382 | 0,035791 |
+| Kalibrierfehler | kleiner | 0,1573 | 0,1570 | 0,1551 | **0,1532** |
+| Abdeckung | näher an 90 % | 88,53 % | **88,55 %** | 88,47 % | 88,41 % |
+| Korrelation von σ und absolutem Fehler | größer | 0,1388 | **0,1412** | 0,1317 | 0,1331 |
+
+## Sichtbare Spannweite
+
+Pro Bild und Zusatzmaske vergleichen wir die sichtbare Spannweite mit und ohne H. Der Faktor für σ bei einem festen relativen Fehler ist `Spannweite(nur M verdeckt) / Spannweite(M ∪ H verdeckt)`. Die Tabelle zeigt die prozentuale Änderung durch diesen Faktor allein. Jede Zeile fasst die 610 Einzelfälle der jeweiligen Zusatzmaske zusammen (122 Bilder × 5 Wiederholungen). Die Kennzahlen des Methodenvergleichs verwenden weiterhin gleiche Zellgewichte.
+
+| Zusatzmaske | Median | Mittel | Unverändert |
+|---|---:|---:|---:|
+| `scan_lines` | 1,06 % | 2,75 % | 140 |
+| `random_lines` | 0,00 % | 0,42 % | 496 |
+| `lakes` | 0,00 % | 0,25 % | 560 |
+| `blobs` | 0,00 % | 0,06 % | 583 |
+| `dropped_pixels` | 0,00 % | 0,74 % | 319 |
+| `cutoff` | 0,91 % | 9,40 % | 284 |
+
+Die tatsächliche Streuung hängt zusätzlich von Maskenart, Distanz und Kalibrierung ab. Die Spannweite allein sagt daher keine Abdeckung auf den unbekannten Zielpixeln voraus. Bei KPFM sind die neun lokalen Kennzahlen aller 300 Fälle je Kandidat identisch mit `constant`. In der gemeinsamen strongweight-Vorschau sind alle 121.937 fehlenden KPFM-Pixel einer gestützten Distanzklasse zugeordnet.
+
 ## Kalibrierung
 
 Der Mittelwert eines Falls bleibt bei allen drei Kalibrierungen bitgleich. Der Kalibrierfehler mittelt die absoluten Abweichungen für 50 %, 80 %, 90 % und 95 % Abdeckung. Die Fehlerkorrelation misst, ob die Vorhersage bei größeren Fehlern auch größere Streuungen angibt.
