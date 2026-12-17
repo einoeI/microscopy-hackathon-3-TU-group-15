@@ -21,7 +21,7 @@ python -m trustfill run --source challenge/data --root runs/resunet --config con
 
 Ein ResNet-34-Encoder (torchvision `IMAGENET1K_V1`, BatchNorm eingefroren) mit GroupNorm-Decoder erhält die Achsenfüllung, die Lückenmaske und den logarithmierten Abstand zur nächsten Messung. Der Ausgangskopf startet bei null. Das Netz lernt also eine Korrektur der [Achsenreferenz](../trustfill/reference.py). Je ein Netz für SPM-Kanäle und für STEM liegt im selben Checkpoint. Normierung und Vorfüllung nutzen nur sichtbare Pixel.
 
-Das Vortraining verwendet ausschließlich externe Daten (MoS2, BaSnO3, simuliertes Graphen, Warwick-STEM) mit künstlichen Lücken und ohne Challenge-Bilder. Laut Lauf: V100, float32, Batch 32, 10.000 Schritte, Lernrate 3·10⁻⁴. Die Feinabstimmung pro Rotation nutzt nur Train-Bilder und verlustbehaftet nur die Prüfmaske H. Calibration schätzt die Streuung. Die Varianten unterscheiden sich nur in der Schrittzahl: float32, Batch 8, Lernrate 3·10⁻⁴, Distanzkalibrierung.
+Das Vortraining verwendet ausschließlich externe Daten (MoS2, BaSnO3, simuliertes Graphen, Warwick-STEM) mit künstlichen Lücken und ohne Challenge-Bilder. Es startet vom ImageNet-Encoder und läuft 10.000 Schritte mit Batch 32 und Lernrate 3·10⁻⁴ (Tesla V100 oder T4, float32). Die Feinabstimmung pro Rotation nutzt nur Train-Bilder und verlustbehaftet nur die Prüfmaske H. Calibration schätzt die Streuung. Die Varianten unterscheiden sich nur in der Schrittzahl: float32, Batch 8, Lernrate 3·10⁻⁴, Distanzkalibrierung.
 
 ## Vergleich auf v3
 
@@ -36,6 +36,8 @@ Code-Stand `4dc9027`, Seed 152026, Manifest-SHA-256 `a0640ec1005c69fac91b12fd008
 | resunet_s10000 | 0,05806 | 0,03461 | **0,6951** | 0,8874 |
 | axes_distance | 0,06681 | 0,04040 | 0,6552 | 0,8859 |
 
+Im Full-Lauf brauchte `resunet_s1000` im Mittel je Rotation 1,9 min Feinabstimmung und 0,015 s Vorhersage pro Fall. Der Checkpoint ist 196 MB groß. Für die übrigen Varianten sind diese Werte nicht einzeln erfasst.
+
 **Standard, Rotation 0, 720 Validierungsfälle (Kontrolle für #22)**
 
 | Methode | NRMSE ↓ | CRPS ↓ |
@@ -48,6 +50,6 @@ Code-Stand `4dc9027`, Seed 152026, Manifest-SHA-256 `a0640ec1005c69fac91b12fd008
 
 - Die Schrittzahl wurde auf denselben Validierungsfällen verglichen, auf denen die Tabelle beruht. Die Unterschiede zwischen 1.000, 4.000 und 10.000 Schritten liegen unter 0,5 % und sind damit keine belastbare Rangfolge.
 - Nur lokale Zahlen, keine Serverergebnisse. Auf den ursprünglichen Lücken liegen keine lokalen Zielwerte vor.
-- Laufzeiten und GPU-Speicher von Vortraining, Feinabstimmung und Inferenz sind noch offen.
+- Der GPU-Speicher ist offen. Die Laufzeit des Vortrainings wurde nicht einzeln erfasst.
 - Die 19 STEM-Kacheln stammen aus zwei Frames mit unbekannter Einzelzuordnung. STEM-Ergebnisse sind deshalb nur explorativ. Weitere AFM/PFM-Abhängigkeiten sind möglich.
 - Die Kontrolle ohne externes Vortraining gibt es nur für Rotation 0 und 4.000 Schritte.
