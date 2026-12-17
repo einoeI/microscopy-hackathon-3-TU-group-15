@@ -1,0 +1,6 @@
+# Runs and grouped Train checks use the same dependencies as #76.
+-r regionweight-requirements.txt
+
+# Only for the optional #40 CPU tests in the full Linux test environment.
+--find-links https://download.pytorch.org/whl/cpu/torch/
+torch==2.14.1+cpu

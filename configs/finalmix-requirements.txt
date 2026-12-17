@@ -1,0 +1,3 @@
+# In addition to requirements-eval.txt. The selector dependency is fit-only.
+-r fixedweight-requirements.txt
+-r wavelet-requirements.txt

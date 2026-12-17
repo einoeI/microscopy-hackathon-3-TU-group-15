@@ -1,0 +1,2 @@
+# Optional for #15 in addition to requirements-eval.txt (Python >= 3.12).
+PyWavelets==1.10.0

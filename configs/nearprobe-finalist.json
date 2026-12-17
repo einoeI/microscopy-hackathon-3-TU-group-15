@@ -1,0 +1,17 @@
+{
+  "entry": "nearprobe_random",
+  "commit": "6d3d5d1a28311da5306acc25d768b7f6a9c05564",
+  "config": "configs/nearprobe.json",
+  "experiment": "research.nearprobe_fit:experiment",
+  "checkpoint": "nearprobe/{stage}/{fold}/model.pt",
+  "quick": [
+    "3ff0d1bdce5a9af63dea28f34bd14501e63ef45f9508ae5a34986cdd874931f9"
+  ],
+  "full": [
+    "39f5dc9b2969dc0b49b2606457ffb8b718bbc217a2bd615b5ca0415b5e63d834",
+    "3ff0d1bdce5a9af63dea28f34bd14501e63ef45f9508ae5a34986cdd874931f9",
+    "3ff0d1bdce5a9af63dea28f34bd14501e63ef45f9508ae5a34986cdd874931f9",
+    "39f5dc9b2969dc0b49b2606457ffb8b718bbc217a2bd615b5ca0415b5e63d834",
+    "39f5dc9b2969dc0b49b2606457ffb8b718bbc217a2bd615b5ca0415b5e63d834"
+  ]
+}
