@@ -112,9 +112,9 @@ def test_decision_needs_full_margin_train_consent_and_no_stem_stability():
         for n in ("wavelet", "fixedweight", "harmonic", fit.BASE, report.CONTROL)
         if name != n
     }
-    free = ["two"] * 5
+    free = {report.MAIN: ["four"] * 5, report.CONTROL: ["random_four"] * 5}
     assert report.decision(pairs, free)["proposal"] == report.MAIN
-    assert report.decision(pairs, [fit.BASE] + free[1:])["proposal"] is None
+    assert report.decision(pairs, {n: [fit.BASE] for n in free})["proposal"] is None
     # A tie in the ring comparison leaves the simpler control in front.
     pairs[report.MAIN + "-" + report.CONTROL]["all"]["all"]["width"] = [2.0]
     assert report.decision(pairs, free)["proposal"] == report.CONTROL
@@ -124,3 +124,17 @@ def test_decision_needs_full_margin_train_consent_and_no_stem_stability():
     pair["without_stem"] = win
     pair["all"]["width"] = [2.0]
     assert report.decision(pairs, free)["proposal"] is None
+
+
+def test_control_must_beat_baseline_itself_and_cannot_switch_to_better_r():
+    log = {
+        "free": fit.BASE,
+        "choice": "four",
+        "scores": {fit.BASE: 1.001, "random_four": 1.0, "random_four_r": 0.5},
+    }
+    assert report.train_decisions([log])[report.CONTROL] == [fit.BASE]
+    log["scores"][fit.BASE] = 1.002
+    assert report.train_decisions([log]) == {
+        report.MAIN: [fit.BASE],
+        report.CONTROL: ["random_four"],
+    }

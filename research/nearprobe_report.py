@@ -302,6 +302,18 @@ def diagnostics(cases, records):
     return support, {k: _summary(v, ("method", "axes")) for k, v in paths.items()}
 
 
+def train_decisions(logs):
+    """Test the matched control against #61, never search among controls."""
+    free = {MAIN: [], CONTROL: []}
+    for log in logs:
+        free[MAIN].append(log["free"])
+        control = method.CONTROL[log["choice"]]
+        scores = log["scores"]
+        tied = scores[BASE] <= 1.001 * scores[control]
+        free[CONTROL].append(BASE if tied else control)
+    return free
+
+
 def decision(contrasts, free):
     """#32, with the matched random control simpler than copying components."""
     simpler = ("harmonic", "wavelet", "fixedweight", BASE)
@@ -313,7 +325,7 @@ def decision(contrasts, free):
         stable = stats.stable_without_stem(
             contrasts[f"{candidate}-{BASE}"]["all"]["without_stem"]
         )
-        eligible = all(wins.values()) and stable and BASE not in free
+        eligible = all(wins.values()) and stable and BASE not in free[candidate]
         result[candidate] = {
             "wins": wins,
             "stable_without_stem": stable,
@@ -402,10 +414,9 @@ def combine(
             contrasts[f"{candidate}-{n}"] = previous.compare(
                 cases, scores, candidate, n, detail=False
             )
-    free = [
-        oof.read(fit.directory(root, "full", k) / "training.json")["free"]
-        for k in range(5)
-    ]
+    free = train_decisions(
+        oof.read(fit.directory(root, "full", k) / "training.json") for k in range(5)
+    )
     support, paths = diagnostics(cases, records)
     report = {
         "manifest": oof.settings()["manifest"],
