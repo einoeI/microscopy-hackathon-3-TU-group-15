@@ -110,6 +110,28 @@ window.addEventListener("load", function () {
       if (runs[a].node === runs[b].node) continue;
       if (overlap(runs[a].box, runs[b].box)) problems.push(tag + ": text overlaps: \"" + label(runs[a].el) + "\" / \"" + label(runs[b].el) + "\"");
     }
+    // separate text blocks on the same line that nearly touch, and labels that wrap unexpectedly
+    function block(el) {
+      while (el && getComputedStyle(el).display === "inline") el = el.parentElement;
+      return el;
+    }
+    for (var c = 0; c < runs.length; c++) for (var d = c + 1; d < runs.length; d++) {
+      var A = runs[c], B = runs[d];
+      if (block(A.el) === block(B.el)) continue;
+      var vov = Math.min(A.box.b, B.box.b) - Math.max(A.box.t, B.box.t);
+      if (vov < 0.5 * Math.min(A.box.b - A.box.t, B.box.b - B.box.t)) continue;
+      var gap = Math.max(A.box.l, B.box.l) - Math.min(A.box.r, B.box.r);
+      if (gap >= 0 && gap < 16) problems.push(tag + ": text blocks nearly touch (" + gap.toFixed(0) + "px): \"" + label(A.el) + "\" / \"" + label(B.el) + "\"");
+    }
+    slide.querySelectorAll(".bar-legend span, .legend .chip, .tile .name, .col-label").forEach(function (el) {
+      // count visual lines: rects that do not overlap vertically with the current line start a new one
+      var range = document.createRange(); range.selectNodeContents(el);
+      var rs = Array.prototype.filter.call(range.getClientRects(), function (r) { return r.width > 0 && r.height > 0; })
+        .sort(function (a, b) { return a.top - b.top; });
+      var lines = 0, bottom = -Infinity;
+      rs.forEach(function (r) { if (r.top >= bottom - 2) { lines++; bottom = r.bottom; } else bottom = Math.max(bottom, r.bottom); });
+      if (lines > 1) problems.push(tag + ": label wraps onto " + lines + " lines: " + label(el));
+    });
     // text over figures / images (except a placeholder's own label)
     slide.querySelectorAll(".figure, img, svg").forEach(function (f) {
       var fb = visible(f);

@@ -90,7 +90,7 @@
   .combine h3 { font-size: 30px; margin-bottom: 12px; }
 
   /* ---------- Slide 4: architecture ---------- */
-  .diagram { width: 1728px; height: 640px; margin-top: -16px; }
+  .diagram { width: 1728px; height: 540px; margin-top: -10px; }
   .diagram .box { fill: #fff; stroke: var(--tu-blue); stroke-width: 3; }
   .diagram .box.soft { fill: #f2f7fa; }
   .diagram .box.strong { fill: var(--tu-blue); }
@@ -103,11 +103,11 @@
   .diagram .t-white { fill: #fff; }
   .diagram .wire { stroke: var(--ink-soft); stroke-width: 3; fill: none; }
   .diagram .wire.loop { stroke: var(--tu-blue); stroke-dasharray: 10 8; }
-  .claim { font-size: 32px; margin-top: 34px; color: var(--ink); }
-  .claim b { color: var(--tu-blue); }
+  .arch-stats { margin-top: 26px; }
+  .arch-stats .num { font-size: 48px; }
 
   /* ---------- Slide 5: results ---------- */
-  .results { display: grid; grid-template-columns: 440px 56px 1fr 56px 440px; align-items: start; margin-top: 4px; }
+  .results { display: grid; grid-template-columns: 440px 1fr 480px 1fr 440px; align-items: start; margin-top: 4px; }
   .col-label { font-size: 30px; font-weight: 700; margin-bottom: 14px; height: 40px; }
   .col-label small { font-weight: 400; color: var(--ink-soft); font-size: 26px; }
   .big-img { width: 440px; height: 440px; }
@@ -116,10 +116,12 @@
   .tile { display: flex; flex-direction: column; align-items: center; }
   .tile .img { width: 196px; height: 196px; }
   .tile .name { font-size: 26px; margin-top: 8px; text-align: center; white-space: nowrap; }
+  .tile .weight { font-size: 26px; font-weight: 700; color: var(--tu-blue-dark); }
   .tile .wbar { width: 196px; height: 10px; background: var(--line); border-radius: 5px; margin-top: 6px; overflow: hidden; }
   .tile .wbar i { display: block; height: 100%; background: var(--tu-blue); border-radius: 5px; }
-  .tile.mix .img { outline: 5px solid var(--tu-blue); outline-offset: 2px; }
-  .tile.mix .name { font-weight: 700; color: var(--tu-blue); }
+  .tiles { grid-template-columns: repeat(2, 196px); justify-content: center; column-gap: 40px; }
+  .big-img.final { outline: 6px solid var(--tu-blue); outline-offset: 3px; }
+  .final-label { color: var(--tu-blue); }
   .figure { position: relative; background: #f0f3f5; overflow: hidden; }
   .figure img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
   .figure.placeholder {
@@ -139,7 +141,7 @@
   }
   .steps b { color: var(--tu-blue-dark); }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-  .pair .col-label { font-size: 28px; }
+  .pair .col-label { font-size: 28px; white-space: nowrap; }
   .pair .figure { width: 100%; aspect-ratio: 1 / 1; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 30px; }
   .stat { border-top: 6px solid var(--tu-blue); padding-top: 14px; }
@@ -153,7 +155,7 @@
   .chart-title { font-size: 30px; font-weight: 700; }
   .chart-title small { font-weight: 400; color: var(--ink-soft); font-size: 26px; }
   .bars { margin-top: 20px; }
-  .bar-row { display: grid; grid-template-columns: 330px 1fr; align-items: center; height: 62px; }
+  .bar-row { display: grid; grid-template-columns: 380px 1fr; align-items: center; height: 62px; }
   .bar-row .lab { font-size: 28px; text-align: right; padding-right: 20px; white-space: nowrap; }
   .bar-row .track { position: relative; height: 40px; border-left: 2px solid var(--ink-soft); }
   .bar-row .bar { position: absolute; left: 0; top: 0; height: 40px; border-radius: 0 4px 4px 0; background: var(--tu-blue-mid); }
@@ -161,7 +163,7 @@
   .bar-row.ours .bar { background: var(--tu-blue-dark); }
   .bar-row.ours .lab { font-weight: 700; color: var(--tu-blue-dark); }
   .bar-row .val { position: absolute; top: 2px; font-size: 28px; color: var(--ink); white-space: nowrap; }
-  .bar-legend { display: flex; gap: 32px; font-size: 26px; color: var(--ink-soft); margin: 18px 0 0 330px; }
+  .bar-legend { display: flex; gap: 32px; font-size: 26px; color: var(--ink-soft); margin: 22px 0 0 0; white-space: nowrap; }
   .bar-legend i { display: inline-block; width: 24px; height: 24px; border-radius: 3px; vertical-align: -4px; margin-right: 8px; }
   .take h3 { font-size: 34px; color: var(--tu-blue); margin-bottom: 18px; }
   .take ul { list-style: none; }
@@ -212,43 +214,12 @@
     <div class="notes">(~30 s) A scanning probe microscope builds an image line by line and constantly loses data: lines are skipped to scan faster, scans stop early, tip changes and dirt leave holes. If we can fill the gaps and know how much to trust the fill, scientists can scan faster and rescue damaged measurements. The challenge has five datasets and six mask types; for each image we deliver a reconstruction and a per-pixel uncertainty.</div>
   </section>
 
-  <!-- 3 · Approaches -->
-  <section class="slide" data-title="Approaches">
-    <div class="kicker">What we tried</div>
-    <h1>Many single methods first, then ways to combine them</h1>
-    <div class="body">
-      <div class="legend">
-        <span class="chip final">in final ensemble</span>
-        <span class="chip">tested, not used</span>
-        <span class="chip open">in progress</span>
-      </div>
-      <div class="families">
-        <div class="family"><h3>Smooth filling</h3><div class="chips">
-          <span class="chip final">Harmonic</span><span class="chip final">Anisotropic GMRF</span><span class="chip">Biharmonic</span><span class="chip">Total variation</span></div></div>
-        <div class="family"><h3>Frequency &amp; sparsity</h3><div class="chips">
-          <span class="chip final">Wavelet</span><span class="chip final">Fourier (STEM)</span><span class="chip">Compressed sensing</span></div></div>
-        <div class="family"><h3>Copying similar patches</h3><div class="chips">
-          <span class="chip final">Non-local means</span><span class="chip final">PatchMatch</span></div></div>
-        <div class="family"><h3>Probabilistic &amp; sequential</h3><div class="chips">
-          <span class="chip open">Gaussian process</span><span class="chip open">Kalman + RTS</span></div></div>
-        <div class="family"><h3>Deep learning</h3><div class="chips">
-          <span class="chip open">Residual U-Net</span><span class="chip open">LaMa</span><span class="chip open">Diffusion</span></div></div>
-        <div class="family"><h3>Simple baselines</h3><div class="chips">
-          <span class="chip">Median</span><span class="chip">Line / axis interpolation</span></div></div>
-      </div>
-      <div class="combine"><h3>Combining methods</h3><div class="chips">
-        <span class="chip">Equal weights</span><span class="chip">Lookup table</span><span class="chip">Learned selector</span><span class="chip">Fixed weights</span><span class="chip">Pixel weights</span><span class="chip">Cascades</span><span class="chip">Per-image self-check</span><span class="chip star">★ Per-region self-check</span></div></div>
-      <div class="caption">All single methods and combinations were scored on the same 3,660 local test cases from 122 images.</div>
-    </div>
-    <div class="notes">(~25 s) We compared every method on the same 3,660 local test cases. Smooth filling, frequency methods and patch copying each win somewhere, but none wins everywhere. So we tried many ways of combining them; the winner weights the methods per image and per depth into the gap. Gaussian process, Kalman and the neural networks are still being integrated and were not part of the shared comparison.</div>
-  </section>
-
-  <!-- 4 · Architecture -->
-  <section class="slide" data-title="Ensemble">
+  <!-- 3 · Architecture -->
+  <section class="slide" data-title="Approach">
     <div class="kicker">Our approach</div>
-    <h1>Each image decides which methods to trust</h1>
+    <h1>Four models, blended with weights per type of gap</h1>
     <div class="body">
-      <svg class="diagram" viewBox="0 0 1728 640" role="img" aria-label="Ensemble architecture">
+      <svg class="diagram" viewBox="0 0 1728 540" role="img" aria-label="Final model: four models blended per mask type">
         <defs>
           <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="#4a5562"/>
@@ -258,84 +229,75 @@
           </marker>
         </defs>
 
-        <!-- input -->
         <g data-node="input">
-          <rect class="box" x="0" y="180" width="290" height="200" rx="14"/>
-          <text class="t-main" x="145" y="262" text-anchor="middle">Masked image</text>
-          <text class="t-sub" x="145" y="302" text-anchor="middle">known pixels</text>
-          <text class="t-sub" x="145" y="336" text-anchor="middle">+ gaps</text>
+          <rect class="box" x="0" y="186" width="290" height="200" rx="14"/>
+          <text class="t-main" x="145" y="270" text-anchor="middle">Masked image</text>
+          <text class="t-sub" x="145" y="310" text-anchor="middle">known pixels</text>
+          <text class="t-sub" x="145" y="344" text-anchor="middle">+ gaps</text>
         </g>
 
-        <!-- members -->
-        <text class="t-head" x="380" y="72" data-node="head1">1 · Fill in with five methods</text>
+        <text class="t-head" x="380" y="56">1 · Four models fill the gaps</text>
         <g data-node="members">
-          <rect class="member" x="380" y="96"  width="440" height="60" rx="10"/><text class="t-member" x="600" y="136" text-anchor="middle">Harmonic</text>
-          <rect class="member" x="380" y="172" width="440" height="60" rx="10"/><text class="t-member" x="600" y="212" text-anchor="middle">Anisotropic GMRF</text>
-          <rect class="member" x="380" y="248" width="440" height="60" rx="10"/><text class="t-member" x="600" y="288" text-anchor="middle">Wavelet</text>
-          <rect class="member" x="380" y="324" width="440" height="60" rx="10"/><text class="t-member" x="600" y="364" text-anchor="middle">Non-local means</text>
-          <rect class="member" x="380" y="400" width="440" height="60" rx="10"/><text class="t-member" x="600" y="440" text-anchor="middle">PatchMatch (STEM: Fourier)</text>
+          <rect class="member" x="380" y="78"  width="480" height="92" rx="10"/>
+          <text class="t-main" x="404" y="118">LaMa</text>
+          <text class="t-sub" x="404" y="154">photos → microscopy → our images</text>
+          <rect class="member" x="380" y="186" width="480" height="92" rx="10"/>
+          <text class="t-main" x="404" y="226">Diffusion</text>
+          <text class="t-sub" x="404" y="262">samples plausible fills</text>
+          <rect class="member" x="380" y="294" width="480" height="92" rx="10"/>
+          <text class="t-main" x="404" y="334">Residual U-Net</text>
+          <text class="t-sub" x="404" y="370">corrects a simple interpolation</text>
+          <rect class="member" x="380" y="402" width="480" height="92" rx="10"/>
+          <text class="t-main" x="404" y="442">Classical ensemble</text>
+          <text class="t-sub" x="404" y="478">smooth and patch fills, self-weighted</text>
         </g>
 
-        <!-- wires input -> members (bus) -->
-        <path class="wire" d="M290,280 H335"/>
-        <path class="wire" d="M335,126 V430"/>
-        <path class="wire" d="M335,126 H378" marker-end="url(#ah)"/>
-        <path class="wire" d="M335,202 H378" marker-end="url(#ah)"/>
-        <path class="wire" d="M335,278 H378" marker-end="url(#ah)"/>
-        <path class="wire" d="M335,354 H378" marker-end="url(#ah)"/>
-        <path class="wire" d="M335,430 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M290,286 H335"/>
+        <path class="wire" d="M335,124 V448"/>
+        <path class="wire" d="M335,124 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,232 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,340 H378" marker-end="url(#ah)"/>
+        <path class="wire" d="M335,448 H378" marker-end="url(#ah)"/>
 
-        <!-- wires members -> mix (bus) -->
-        <path class="wire" d="M820,126 H865"/>
-        <path class="wire" d="M820,202 H865"/>
-        <path class="wire" d="M820,278 H865"/>
-        <path class="wire" d="M820,354 H865"/>
-        <path class="wire" d="M820,430 H865"/>
-        <path class="wire" d="M865,126 V430"/>
-        <path class="wire" d="M865,280 H908" marker-end="url(#ah)"/>
+        <path class="wire" d="M860,124 H905"/>
+        <path class="wire" d="M860,232 H905"/>
+        <path class="wire" d="M860,340 H905"/>
+        <path class="wire" d="M860,448 H905"/>
+        <path class="wire" d="M905,124 V448"/>
+        <path class="wire" d="M905,286 H948" marker-end="url(#ah)"/>
 
-        <!-- mix -->
-        <text class="t-head" x="910" y="168" data-node="head3">3 · Mix</text>
-        <g data-node="mix">
-          <rect class="box" x="910" y="190" width="300" height="180" rx="14"/>
-          <text class="t-main" x="1060" y="252" text-anchor="middle">Weighted mix</text>
-          <text class="t-sub" x="1060" y="294" text-anchor="middle">own weights for</text>
-          <text class="t-sub" x="1060" y="330" text-anchor="middle">near · middle · deep</text>
+        <text class="t-head" x="950" y="186">2 · Blend</text>
+        <g data-node="blend">
+          <rect class="box" x="950" y="206" width="300" height="160" rx="14"/>
+          <text class="t-main" x="1100" y="266" text-anchor="middle">Weighted blend</text>
+          <text class="t-sub" x="1100" y="306" text-anchor="middle">weights learned</text>
+          <text class="t-sub" x="1100" y="340" text-anchor="middle">per mask type</text>
         </g>
-        <path class="wire" d="M1210,280 H1298" marker-end="url(#ah)"/>
+        <path class="wire" d="M1250,286 H1328" marker-end="url(#ah)"/>
 
-        <!-- output -->
         <g data-node="output">
-          <rect class="box strong" x="1300" y="190" width="428" height="180" rx="14"/>
-          <text class="t-main t-white" x="1514" y="266" text-anchor="middle">Mean + σ</text>
-          <text class="t-sub t-white" x="1514" y="310" text-anchor="middle">for every pixel</text>
+          <rect class="box strong" x="1330" y="206" width="398" height="160" rx="14"/>
+          <text class="t-main t-white" x="1529" y="276" text-anchor="middle">Mean + σ</text>
+          <text class="t-sub t-white" x="1529" y="318" text-anchor="middle">for every pixel</text>
         </g>
 
-        <!-- self-check -->
-        <g data-node="selfcheck">
-          <rect class="box soft" x="380" y="500" width="830" height="140" rx="14"/>
-          <text class="t-head" x="412" y="546">2 · Self-check on the same image</text>
-          <text class="t-sub" x="412" y="584">Hide extra known pixels, refill them with every method:</text>
-          <text class="t-sub" x="412" y="618">methods with small errors there get large weights.</text>
-        </g>
-        <path class="wire loop" d="M145,380 V570 H378" marker-end="url(#ahb)"/>
-        <path class="wire loop" d="M1110,500 V372" marker-end="url(#ahb)"/>
-
-        <!-- calibration -->
         <g data-node="calib">
-          <rect class="box soft" x="1300" y="500" width="428" height="140" rx="14"/>
-          <text class="t-head" x="1330" y="546">4 · Calibrate σ</text>
-          <text class="t-sub" x="1330" y="584">typical error vs. distance</text>
-          <text class="t-sub" x="1330" y="618">to the nearest measurement</text>
+          <rect class="box soft" x="1330" y="420" width="398" height="120" rx="14"/>
+          <text class="t-head" x="1356" y="466">3 · Calibrate σ</text>
+          <text class="t-sub" x="1356" y="508">error vs. distance to data</text>
         </g>
-        <path class="wire loop" d="M1514,500 V372" marker-end="url(#ahb)"/>
+        <path class="wire loop" d="M1529,420 V368" marker-end="url(#ahb)"/>
       </svg>
-      <div class="claim">Weights come <b>from each image itself</b>. No network has to be trained for the final prediction.</div>
+      <div class="stats arch-stats">
+        <div class="stat"><div class="num">74 %</div><div class="txt">LaMa's weight on lakes (62 % on cut-off scans)</div></div>
+        <div class="stat"><div class="num">72–92 %</div><div class="txt">classical ensemble + diffusion on thin gaps (lines, single pixels)</div></div>
+        <div class="stat"><div class="num">small</div><div class="txt">contribution of the residual U-Net</div></div>
+      </div>
     </div>
-    <div class="notes">(~35 s) Our final method, regionweight, is an ensemble. Five simple methods each fill the gaps. To decide how much to trust each method, the image checks itself: we hide additional known pixels, refill them with every method and compare with the true values. Methods with small errors there get large weights, separately near the edge of a gap, in the middle and deep inside. The weighted mix is the mean. A calibration step, explained in a moment, turns the expected error into a σ for every pixel.</div>
+    <div class="notes">(~40 s) Our final model blends four models. LaMa is a large inpainting network, pretrained on photos, then on public microscopy data, and fine-tuned on the challenge images. A diffusion model, a residual U-Net and our classical ensemble, which weights smooth and patch-based fills by checking itself on each image, complete the set. The blend weights depend on the type of gap: LaMa dominates large gaps, 74 % on lakes and 62 % on cut-off scans. On thin gaps like lines and single pixels, the classical ensemble and diffusion together carry 72 to 92 %. The U-Net adds a small contribution. Finally, a calibration step turns the expected error into a σ for every pixel.</div>
   </section>
 
-  <!-- 5 · Results -->
+  <!-- 4 · Results -->
   <section class="slide" data-title="Results">
     <div class="kicker">Results</div>
     <h1 id="result-title">Example reconstruction</h1>
@@ -347,72 +309,71 @@
         </div>
         <div class="arrow">→</div>
         <div>
-          <div class="col-label">Methods and their weights <small>→ mix</small></div>
+          <div class="col-label">Four models and their weights</div>
           <div class="tiles" id="tiles"></div>
         </div>
         <div class="arrow">→</div>
         <div>
-          <div class="col-label">True values</div>
-          <div class="figure big-img" data-fig="truth"></div>
+          <div class="col-label final-label">Our final result</div>
+          <div class="figure big-img final" data-fig="mix"></div>
         </div>
       </div>
-      <div class="caption" id="result-caption">True values: measured pixels we hid ourselves for the local evaluation.</div>
+      <div class="caption" id="result-caption">Here LaMa alone is about as good as the blend. The blend's advantage shows on average over all 3,660 test cases.</div>
     </div>
-    <div class="notes">(~30 s) Left the masked input, right the measured values we hid. In the middle what each method proposes and the weight it got from the self-check, and the blue-framed mix we submit. Point out where single methods fail (blurry or wrong texture) and how the mix follows the best one locally.</div>
+    <div class="notes">(~35 s) A STEM image whose scan stopped early: left what the microscope delivered, grey is missing. In the middle what each of the four models proposes and the weight the blend gives it; for cut-off scans LaMa gets three quarters. Right our final result: the atomic lattice continues into the missing part. Honest note: in this example LaMa alone is about as good as the blend. The blend pays off on average over all test cases, not in every single image.</div>
   </section>
 
-  <!-- 6 · Uncertainty -->
+  <!-- 5 · Uncertainty -->
   <section class="slide" data-title="Uncertainty">
     <div class="kicker">Uncertainty</div>
     <h1>How we get σ: learn how large the error typically is</h1>
     <div class="body">
       <div class="unc">
         <ol class="steps">
-          <li>On separate <b>calibration images</b>, hide known pixels and fill them with the same method.</li>
-          <li>Measure the typical error per dataset and mask type, by <b>distance to the nearest measured pixel</b> (≤2, 4, 8, 16, 32, &gt;32 px).</li>
+          <li>On separate <b>calibration images</b>, hide known pixels and fill them with the same model.</li>
+          <li>Measure the typical error per dataset and mask type, by <b>distance to the nearest measured pixel</b>.</li>
           <li><b>σ</b> = that typical error × the image's value range. Far from any measurement, σ grows.</li>
         </ol>
         <div class="pair">
-          <div><div class="col-label">σ map</div><div class="figure" data-fig="sigma"></div></div>
-          <div><div class="col-label">|error| / σ</div><div class="figure" data-fig="ratio"></div></div>
+          <div><div class="col-label">σ map <small>light = large</small></div><div class="figure" data-fig="sigma"></div></div>
+          <div><div class="col-label">|error| / σ <small>bright = too confident</small></div><div class="figure" data-fig="ratio"></div></div>
         </div>
       </div>
       <div class="stats">
-        <div class="stat"><div class="num">88.5 %</div><div class="txt">of true values lie inside our 90 % interval</div></div>
-        <div class="stat"><div class="num">−7.5 %</div><div class="txt">CRPS compared with one constant σ per dataset and mask type</div></div>
-        <div class="stat warn"><div class="num">Cut-off</div><div class="txt">Deep inside stopped scans σ is still too small</div></div>
+        <div class="stat"><div class="num">88.5 %</div><div class="txt">of true values lie inside our 90 % interval (all 3,660 cases)</div></div>
+        <div class="stat"><div class="num">91 %</div><div class="txt">coverage in this STEM example</div></div>
+        <div class="stat warn"><div class="num">41 %</div><div class="txt">In hard cases the model is overconfident: on one PFM image the 90 % intervals cover only 41 %.</div></div>
       </div>
     </div>
-    <div class="notes">(~30 s) The mean stays exactly the same; only σ is learned. On calibration images we hide known pixels and record how large the error typically is, split by dataset, mask type and distance to the nearest measurement. That error, scaled by the image range, is our σ. 88.5 % of the true values fall inside the nominal 90 % interval. Compared with a single constant σ the CRPS drops by 7.5 %. Weak spot: far into a cut-off scan, the intervals are still too narrow.</div>
+    <div class="notes">(~35 s) The mean stays fixed; only σ is learned. On calibration images we hide known pixels and record how large the error typically is, split by dataset, mask type and distance to the nearest measurement. The σ map shows exactly that: small next to measured lines, large deep inside the cut-off part. Over all cases 88.5 % of the true values fall inside the nominal 90 % interval, in this example 91 %. But in hard cases the model is overconfident: on one PFM image only 41 %.</div>
   </section>
 
-  <!-- 7 · Numbers & takeaways -->
+  <!-- 6 · Numbers & takeaways -->
   <section class="slide" data-title="Numbers">
     <div class="kicker">Numbers</div>
-    <h1>The combination beats every single method</h1>
+    <h1>20 % less error than simple interpolation</h1>
     <div class="body">
       <div class="numbers">
         <div>
-          <div class="chart-title">Reconstruction error (NRMSE) <small>· lower is better · 3,660 local cases</small></div>
+          <div class="chart-title">Reconstruction error (NRMSE) <small>· lower is better · 3,660 local cases, 5 folds</small></div>
           <div class="bars" id="bars"></div>
-          <div class="bar-legend"><span><i style="background:var(--tu-blue-mid)"></i>single method</span><span><i style="background:var(--tu-blue)"></i>ensemble</span><span><i style="background:var(--tu-blue-dark)"></i>final</span></div>
+          <div class="bar-legend"><span><i style="background:var(--tu-blue-mid)"></i>single classical method</span><span><i style="background:var(--tu-blue)"></i>classical ensemble</span><span><i style="background:var(--tu-blue-dark)"></i>final blend</span></div>
         </div>
         <div class="take">
           <h3>Takeaways</h3>
           <ul>
-            <li><b>−17 %</b> error vs. the simple axis baseline, <b>−6 %</b> vs. the best single method (wavelet)</li>
-            <li>Calibrated σ: 88.5 % coverage for a 90 % target</li>
-            <li>Simple, explainable methods, no training at prediction time</li>
+            <li><b>−20 %</b> NRMSE (0.0537 vs. 0.0668) and <b>−20 %</b> CRPS (0.0322 vs. 0.0404) vs. simple interpolation</li>
+            <li>The networks improve on the best classical ensemble (0.0555 / 0.0332)</li>
+            <li>90 % intervals cover 88.5 % of the true values</li>
           </ul>
           <ul class="limits">
-            <li>Local test on pixels we hid ourselves</li>
-            <li>STEM: 19 tiles from only 2 frames</li>
-            <li>Cut-off scans remain the hardest case</li>
+            <li>Scan cut-offs and STEM remain hardest</li>
+            <li>All numbers are local, not official scores</li>
           </ul>
         </div>
       </div>
     </div>
-    <div class="notes">(~20 s) On the same 3,660 local cases our final ensemble has 17 % less error than the axis baseline and 6 % less than the best single method, wavelet. Limits: the test uses pixels we hid ourselves, STEM has very few independent frames, and cut-off scans stay hardest. Thank you.</div>
+    <div class="notes">(~25 s) On 3,660 local test cases over five folds, our blend has 20 % less error than simple interpolation, both in NRMSE and in CRPS, which also scores the uncertainty. It also beats our best classical ensemble. Limits: scan cut-offs and STEM remain hardest, and all numbers are local, not official scores. Thank you.</div>
   </section>
 
 </div>
@@ -425,14 +386,14 @@
   "use strict";
 
   // ---- Data from docs/finalists.md and docs/audit_tables.md (Full, 3,660 cases, mean only) ----
+  // Final blend and best classical ensemble from Philipp's summary (17.12.2026);
+  // single methods from docs/audit_tables.md. Full, 3,660 local cases, 5 folds.
   var NRMSE = [
-    { name: "Axis baseline",          v: 0.066813, kind: "single" },
-    { name: "Total variation",        v: 0.066029, kind: "single" },
-    { name: "Non-local means",        v: 0.064021, kind: "single" },
-    { name: "Harmonic",               v: 0.060021, kind: "single" },
-    { name: "Wavelet",                v: 0.059252, kind: "single" },
-    { name: "Per-image mix",          v: 0.056302, kind: "ens" },
-    { name: "Per-region mix (ours)",  v: 0.055662, kind: "ours" }
+    { name: "Simple interpolation",      v: 0.066813, kind: "single" },
+    { name: "Harmonic",                  v: 0.060021, kind: "single" },
+    { name: "Wavelet",                   v: 0.059252, kind: "single" },
+    { name: "Best classical ensemble",   v: 0.0555,   kind: "ens" },
+    { name: "Final blend (ours)",        v: 0.0537,   kind: "ours" }
   ];
   var bars = document.getElementById("bars");
   var max = 0.075; // axis from 0 to 0.075
@@ -451,7 +412,7 @@
   var R = F && F.result;
   var U = F && F.uncertainty;
   var MEMBERS = (R && R.members) || [
-    { name: "Harmonic" }, { name: "GMRF" }, { name: "Wavelet" }, { name: "Non-local means" }, { name: "PatchMatch" }
+    { name: "LaMa" }, { name: "Residual U-Net" }, { name: "Diffusion" }, { name: "Classical mix" }
   ];
   function figure(el, src, label, short) {
     el.innerHTML = "";
@@ -467,23 +428,19 @@
   MEMBERS.forEach(function (m) {
     var t = document.createElement("div"); t.className = "tile";
     var w = typeof m.weight === "number" ? m.weight : null;
-    t.innerHTML = '<div class="figure img"></div><div class="name">' + m.name + (w !== null ? " · " + Math.round(w * 100) + " %" : "") +
+    t.innerHTML = '<div class="figure img"></div><div class="name">' + m.name + '</div><div class="weight">' +
+      (w !== null ? Math.round(w * 100) + " %" : "–") +
       '</div><div class="wbar"><i style="width:' + (w !== null ? Math.round(w * 100) : 0) + '%"></i></div>';
     figure(t.querySelector(".figure"), m.src, m.name, true);
     tiles.appendChild(t);
   });
-  var mix = document.createElement("div"); mix.className = "tile mix";
-  mix.innerHTML = '<div class="figure img"></div><div class="name">Mix (submitted)</div>';
-  figure(mix.querySelector(".figure"), R && R.mix, "Mix", true);
-  tiles.appendChild(mix);
   document.querySelectorAll("[data-fig]").forEach(function (el) {
     var key = el.getAttribute("data-fig");
     var src = (R && R[key]) || (U && U[key]) || null;
-    var label = { input: "Masked input", truth: "True values", sigma: "σ map", ratio: "|error| / σ" }[key];
+    var label = { input: "Masked input", mix: "Final result", sigma: "σ map", ratio: "|error| / σ" }[key];
     figure(el, src, label);
   });
-  if (R && R.title) document.getElementById("result-title").textContent = R.title;
-  if (R && R.caption) document.getElementById("result-caption").textContent = R.caption;
+  if (R && R.title) document.getElementById("result-title").textContent = "Example: " + R.title;
 
   // ---- Footer on every content slide ----
   var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));

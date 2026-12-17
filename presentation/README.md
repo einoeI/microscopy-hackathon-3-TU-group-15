@@ -16,17 +16,16 @@ Three-minute HTML deck in English, 16:9, TU Wien blue. Open `index.html` in a br
 
 1. Title
 2. Problem and why it matters (mask types from `challenge/assets/mask_types.png`)
-3. Overview of all tested approaches
-4. Ensemble architecture (regionweight)
-5. Example result: masked input · members with weights → mix · true values
-6. Uncertainty: how σ is calibrated
-7. Numbers and takeaways
+3. Final model: LaMa, diffusion, residual U-Net and the classical ensemble, blended with weights per mask type
+4. Example result (STEM, cutoff): masked input · four models with weights · final result
+5. Uncertainty: how σ is calibrated, coverage, overconfident hard case
+6. Numbers and takeaways
 
-The numbers on slides 6 and 7 come from `docs/finalists.md`, `docs/regionweight.md` and `docs/audit_tables.md` (Full, 3,660 local cases, manifest `a0640ec1…`). If the team picks a different finalist, update the bar data in `index.html` and the texts on slides 4, 6 and 7.
+Numbers for the final blend and the best classical ensemble come from Philipp's summary (17.12.2026, 3,660 local cases, 5 folds); single methods from `docs/audit_tables.md`. Example weights and coverage come from `figures/summary.json`.
 
 ## Result images from #109
 
-Images stay local and are not committed (`presentation/figures/` is gitignored). Until they exist, slides 5 and 6 show hatched placeholders. #109 writes `presentation/figures/figures.js`:
+Images stay local and are not committed (`presentation/figures/` is gitignored). Until they exist, slides 4 and 5 show hatched placeholders. #109 writes `presentation/figures/figures.js`:
 
 ```js
 window.TRUSTFILL_FIGURES = {
